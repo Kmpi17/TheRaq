@@ -77,3 +77,5 @@ Semillas: `System.Random(1999)` (este) y `2001` (oeste).
 | `CalleCasas` | `Road` de 10 m | |
 
 Con color liso: `PiedraCornisa`, `PuertaCasa`, `Contrachapado`, `MaderaPorche`, `PuertaGaraje`, `BloqueVidrio`, `Garaje*`, `CuboAzul`, `CuboNegro`, `PinturaAzulOscuro` y `LetreroRojo`. Reutiliza `AceraBarrio`, `CespedSeco`, `VallaHierro`, `MallaMetalica`, `TejadoAlquitran`, `Grafiti_*`, `Barro`, `Charco` y `Aceite` (`LoadMat`).
+
+- **Casas abiertas (2026-11-29)**: unas pocas casas tienen interior con gente (salón y cocina). Ver [interiores.md](interiores.md).

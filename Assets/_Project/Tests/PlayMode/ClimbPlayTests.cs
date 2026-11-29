@@ -49,7 +49,7 @@ namespace GTAChiraq.Tests
             var climb = player.AddComponent<PlayerClimb>();
             player.layer = 2;
 
-            for (int i = 0; i < 10; i++) yield return null; // que se asiente en el suelo
+            yield return Settle(); // que se asiente en el suelo
             Assert.That(climb.Available, Is.EqualTo(ClimbKind.Vault));
 
             Press(keyboard.spaceKey);
@@ -62,6 +62,16 @@ namespace GTAChiraq.Tests
         }
 
         GameObject car;
+
+        /// <summary>
+        /// Que la física vea dónde ha quedado lo recién creado (los cubos nacen en el origen) y que el jugador se asiente.
+        /// Por tiempo, no por fotogramas: en batchmode van a miles por segundo.
+        /// </summary>
+        static IEnumerator Settle()
+        {
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(0.3f);
+        }
 
         PlayerClimb MakePlayer()
         {
@@ -94,7 +104,7 @@ namespace GTAChiraq.Tests
             wall.transform.position = new Vector3(0f, 0.55f, 0.9f);
             wall.transform.localScale = new Vector3(4f, 1.1f, 0.03f);
 
-            for (int i = 0; i < 10; i++) yield return null;
+            yield return Settle();
             Assert.That(climb.Available, Is.EqualTo(ClimbKind.Vault));
             yield return PressSpaceAndWait();
 
@@ -118,7 +128,7 @@ namespace GTAChiraq.Tests
             cabin.center = new Vector3(0f, 1.2f, 0f);
             cabin.size = new Vector3(2.5f, 0.4f, 1.8f);
 
-            for (int i = 0; i < 10; i++) yield return null;
+            yield return Settle();
             Assert.That(climb.Available, Is.EqualTo(ClimbKind.SlideOver));
             yield return PressSpaceAndWait();
 

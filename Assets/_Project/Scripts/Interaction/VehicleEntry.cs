@@ -29,10 +29,23 @@ namespace GTAChiraq
         void Awake()
         {
             if (!followCamera) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
+            if (!GetComponent<CarRadio>()) gameObject.AddComponent<CarRadio>(); // la radio con tus temas
             movement = GetComponent<PlayerMovement>();
             vitals = GetComponent<PlayerVitals>();
             interactor = GetComponent<PlayerInteractor>();
         }
+
+        // Subir y bajar con los clips de Mixamo "Entering Car" / "Exiting Car" (2026-11-28): solo el tramo de sentarse y el
+        // de levantarse para salir, deprisa; mientras, no se anda. Con F; EnterVehicle/ExitVehicle a secas son instantáneos
+        // (los usan los tests y las misiones).
+        public const float EnterSeconds = 0.85f, ExitSeconds = 0.75f;
+        const float EnterFrom = 0.42f, EnterTo = 0.6f, ExitFrom = 0.3f, ExitTo = 0.6f;
+        VehicleController entering;
+        float enterAt, exitLockUntil = -1f;
+        PlayerAnimator animator;
+
+        /// <summary>Subiéndose (el clip de sentarse), antes de tener el volante.</summary>
+        public bool Entering => entering;
 
         void Update()
         {
@@ -42,12 +55,22 @@ namespace GTAChiraq
                 TickForcing();
                 return;
             }
+            if (entering)
+            {
+                TickEntering();
+                return;
+            }
+            if (exitLockUntil > 0f && Time.time >= exitLockUntil)
+            {
+                exitLockUntil = -1f;
+                if (movement && !(vitals && vitals.Dead)) movement.Locked = false;
+            }
 
             Nearby = null;
             if (GameUi.MenuOpen) return;
             if (IsDriving)
             {
-                if (actions.Interact.WasPressedThisFrame()) ExitVehicle();
+                if (actions.Interact.WasPressedThisFrame()) ExitAnimated();
                 return;
             }
             // Escalando, en cobertura o muerto no se sube al coche.
@@ -59,7 +82,7 @@ namespace GTAChiraq
             Nearby = FindNearest(transform.position, VehicleController.All, enterRange);
             if (!Nearby || !actions.Interact.WasPressedThisFrame()) return;
             if (Nearby.TryGetComponent(out VehicleLock carLock) && carLock.Locked) StartForcing(carLock);
-            else EnterVehicle(Nearby);
+            else EnterAnimated(Nearby);
         }
 
         void StartForcing(VehicleLock carLock)
@@ -88,7 +111,7 @@ namespace GTAChiraq
             }
             if (!forcing.Force(Time.deltaTime)) return;
             StopForcing(unlockMovement: true);
-            EnterVehicle(car);
+            EnterAnimated(car);
         }
 
         void StopForcing(bool unlockMovement)
@@ -114,6 +137,68 @@ namespace GTAChiraq
                 }
             }
             return best;
+        }
+
+        PlayerAnimator Animator => animator ? animator : animator = GetComponentInChildren<PlayerAnimator>();
+
+        /// <summary>Se pone en la puerta, de cara al coche, hace el tramo de sentarse y entonces coge el volante.</summary>
+        void EnterAnimated(VehicleController vehicle)
+        {
+            var clip = JointClips.Get("Entering Car");
+            if (!clip || !Animator || !vehicle || vehicle.HasDriver)
+            {
+                EnterVehicle(vehicle);
+                return;
+            }
+            entering = vehicle;
+            enterAt = Time.time + EnterSeconds;
+            Nearby = null;
+            if (movement)
+            {
+                movement.Locked = true;
+                movement.ResetMotion();
+            }
+            if (movement && movement.Crouching) movement.ForceStand();
+            var door = vehicle.ExitPoint.position;
+            var toCar = vehicle.transform.position - door;
+            toCar.y = 0f;
+            var cc = GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            transform.SetPositionAndRotation(new Vector3(door.x, transform.position.y, door.z),
+                toCar.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toCar) : transform.rotation);
+            if (cc) cc.enabled = true;
+            Animator.PlayAction(clip, EnterSeconds, EnterFrom, EnterTo);
+        }
+
+        void TickEntering()
+        {
+            bool dead = vitals && vitals.Dead;
+            if (dead || !entering || entering.HasDriver)
+            {
+                entering = null;
+                if (movement && !dead) movement.Locked = false;
+                return;
+            }
+            if (Time.time < enterAt) return;
+            var car = entering;
+            entering = null;
+            if (movement) movement.Locked = false;
+            EnterVehicle(car);
+        }
+
+        /// <summary>Baja por la puerta del conductor con el tramo de levantarse del clip; un momento sin andar.</summary>
+        void ExitAnimated()
+        {
+            ExitVehicle();
+            var clip = JointClips.Get("Exiting Car");
+            if (!clip || !Animator || IsDriving) return;
+            Animator.PlayAction(clip, ExitSeconds, ExitFrom, ExitTo);
+            if (movement)
+            {
+                movement.Locked = true;
+                movement.ResetMotion();
+            }
+            exitLockUntil = Time.time + ExitSeconds;
         }
 
         public void EnterVehicle(VehicleController vehicle)

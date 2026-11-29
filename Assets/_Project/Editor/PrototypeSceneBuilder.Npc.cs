@@ -19,19 +19,36 @@ namespace GTAChiraq.Editor
         /// <summary>
         /// Lo llama <see cref="Storefront"/>: horario del local (cerrado apaga el OPEN y baja una persiana entera; la
         /// tienda de licores, FOOD &amp; LIQUOR, nunca cierra), un sitio de recado en la puerta para los civiles y, en la
-        /// de licores, una esquina de venta para el grupo del barrio (la de la franja de negocios, de Ash Block).
+        /// de licores, una esquina de venta para el grupo del barrio (la de la franja de negocios, de Ash Block; la de
+        /// KINGSLEY PLAZA, que está en disputa, de Holloway, porque cae en el ala oeste).
         /// </summary>
-        static void ShopLife(Transform root, ShopKind kind, float width, float doorX, float front, GameObject openSign)
+        static void ShopLife(Transform root, ShopKind kind, float width, float doorX, float front, GameObject openSign, ShopInterior interior = null)
         {
             ShopHours hours = null;
             if (kind != ShopKind.Church)
             {
+                // Con interior, la persiana cerrada tapa también la puerta de verdad: lleva collider.
                 var shutter = TexturedBox("PersianaCerrada", root, new Vector3(0f, 1.55f, front - 0.17f), new Vector3(width - 0.2f, 3.1f, 0.03f),
-                    shopShutter, new Vector2(width, 3f), collider: false);
+                    shopShutter, new Vector2(width, 3f), collider: interior);
                 shutter.SetActive(false);
                 hours = root.gameObject.AddComponent<ShopHours>();
-                hours.Configure(kind == ShopKind.Market, openSign, shutter);
+                hours.Configure(kind is ShopKind.Market or ShopKind.Bar, openSign, shutter); // el bar, como la de licores, no cierra
+                // La gente de dentro (barbería, bar) solo va con el local abierto.
+                foreach (var s in root.GetComponentsInChildren<NpcSpot>(true))
+                    if (s.name.StartsWith("SitioDentro")) s.SetShop(hours);
             }
+            ShopRobbery robbery = null;
+            if (interior)
+            {
+                interior.Configure(hours, interior.RoomCenter, interior.RoomSize, interior.ClerkPost);
+                // Solo se atraca la de licores (petición del usuario): ShopRobbery.
+                if (kind == ShopKind.Market)
+                {
+                    robbery = root.gameObject.AddComponent<ShopRobbery>();
+                    robbery.Configure(interior);
+                }
+            }
+            ShopCounterAt(root, kind, doorX, front, hours, interior, robbery);
             var errand = Spot(root, "SitioRecado", new Vector3(doorX, 0f, front - 1.3f), 0f, NpcActivity.Errand, 2, 0.6f,
                 civilians: true, gang: false);
             errand.Configure(NpcActivity.Errand, 2, 0.6f, false, true, false, shop: hours);
@@ -40,10 +57,39 @@ namespace GTAChiraq.Editor
             {
                 var pos = root.TransformPoint(new Vector3(doorX + (doorX > 0f ? -3.2f : 3.2f), 0f, -2.2f));
                 var f = FactionCatalog.TerritoryAt(pos);
-                if (f == Faction.None) f = Faction.AshBlock;
+                if (f == Faction.None) f = pos.z > 300f ? (pos.x < 35f ? Faction.Holloway : Faction.Merrin) : Faction.AshBlock;
                 Spot(root, "EsquinaLicores", new Vector3(doorX + (doorX > 0f ? -3.2f : 3.2f), 0f, -2.2f), 180f, NpcActivity.Sell, 3, 1.4f,
                     civilians: false, gang: true, habitual: true, faction: f);
             }
+        }
+
+        /// <summary>
+        /// Mostrador de los locales que venden algo (dentro, delante del dependiente, si tienen interior) (<see cref="ShopCounter"/>, con su marca en el mapa):
+        /// comida en el pollo frito, las alitas y la pizzería; comida, bebida y botiquín en la de licores y en la de la
+        /// gasolinera; armas en la casa de empeños; ropa en el todo a un dólar; gorras, gafas y cadenas en la de belleza.
+        /// </summary>
+        static void ShopCounterAt(Transform root, ShopKind kind, float doorX, float front, ShopHours hours, ShopInterior interior = null, ShopRobbery robbery = null)
+        {
+            var (stock, name) = kind switch
+            {
+                ShopKind.Chicken => (ShopStock.Food, "Pollo frito"),
+                ShopKind.Wings => (ShopStock.Food, "Alitas"),
+                ShopKind.Pizza => (ShopStock.Food, "Pizzería"),
+                ShopKind.Market => (ShopStock.Market, "Food & Liquor"),
+                ShopKind.GasMart => (ShopStock.Market, "Tienda de la gasolinera"),
+                ShopKind.Pawn => (ShopStock.Pawn, "Casa de empeños"),
+                ShopKind.Dollar => (ShopStock.Clothes, "Todo a un dólar"),
+                ShopKind.Beauty => (ShopStock.Accessories, "Tienda de belleza"),
+                ShopKind.Bar => (ShopStock.Food, "Bar"),
+                _ => (ShopStock.None, null),
+            };
+            if (stock == ShopStock.None) return;
+            var go = new GameObject("Mostrador");
+            go.transform.SetParent(root, false);
+            var inside = interior ? root.Find("Interior/PuntoMostrador") : null;
+            go.transform.localPosition = inside ? inside.localPosition + inside.parent.localPosition : new Vector3(doorX, 0.2f, front - 0.9f);
+            go.AddComponent<ShopCounter>().Configure(stock, name, hours, interior, robbery);
+            go.AddComponent<MapBlip>().Configure(MapBlip.For(stock), name);
         }
 
         static NpcSpot Spot(Transform parent, string name, Vector3 localPosition, float yaw, NpcActivity activity, int capacity, float radius,
@@ -89,6 +135,20 @@ namespace GTAChiraq.Editor
             ("SolarEste", new Vector3(230f, 0f, 187f), NpcActivity.Hangout, 4, Faction.Larkin, false),
             ("CalleA", new Vector3(148f, 0f, 122f), NpcActivity.Sell, 3, Faction.Larkin, false),
             ("CalleG", new Vector3(230f, 0f, 250f), NpcActivity.Hangout, 3, Faction.Larkin, false),
+            // Holloway (barrio norte oeste): patio del bloque, el parque, aceras del bulevar y de J y el ala oeste de la plaza.
+            ("PatioBloqueNorte", new Vector3(-143.5f, 0f, 376f), NpcActivity.Hangout, 5, Faction.Holloway, false),
+            ("HollowayPark", new Vector3(-62f, 0f, 428f), NpcActivity.Hangout, 4, Faction.Holloway, false),
+            ("BulevarOeste", new Vector3(-215f, 0f, 407.5f), NpcActivity.Sell, 3, Faction.Holloway, false),
+            ("JudsonNorte", new Vector3(-250.75f, 0f, 345f), NpcActivity.Sell, 3, Faction.Holloway, false),
+            ("PrescottOeste", new Vector3(-150f, 0f, 484f), NpcActivity.Hangout, 3, Faction.Holloway, false),
+            ("PlazaAlaOeste", new Vector3(-8.5f, 0f, 446f), NpcActivity.Sell, 3, Faction.Holloway, true),
+            // Merrin Court (barrio norte este): la rotonda, la torre suelta, el bulevar, el edificio en cuña y el ala norte de la plaza.
+            ("RotondaMerrin", new Vector3(168f, 0f, 470f), NpcActivity.Hangout, 5, Faction.Merrin, false),
+            ("TorreSuelta", new Vector3(240f, 0f, 334f), NpcActivity.Hangout, 4, Faction.Merrin, false),
+            ("BulevarEste", new Vector3(200f, 0f, 382.5f), NpcActivity.Sell, 3, Faction.Merrin, false),
+            ("TenneyNorte", new Vector3(219.5f, 0f, 440f), NpcActivity.Hangout, 3, Faction.Merrin, false),
+            ("SoulFood", new Vector3(102f, 0f, 328f), NpcActivity.Sell, 3, Faction.Merrin, false),
+            ("PlazaAlaNorte", new Vector3(78f, 0f, 460.3f), NpcActivity.Sell, 3, Faction.Merrin, true),
         };
 
         // Sitios de paso para civiles: aceras de las calles grandes, cruces y la entrada del instituto.
@@ -113,6 +173,15 @@ namespace GTAChiraq.Editor
             new(-250.75f, 0f, -150f), new(-263.25f, 0f, -300f), new(-46.25f, 0f, -355f), new(60f, 0f, -403.75f),
             new(101.5f, 0f, -375f), new(118.5f, 0f, -345f), new(-101.5f, 0f, -400f), new(-194f, 0f, -327.5f),
             new(-200f, 0f, -482.5f), new(-40f, 0f, -482.5f), new(180f, 0f, -482.5f),
+            // Más gente en el norte (2026-11-21): el aparcamiento de la plaza, aceras de las calles de casas, la rotonda,
+            // Prescott y el bulevar.
+            new(30f, 0f, 440f), new(70f, 0f, 425f), new(-47.5f, 0f, 350f), new(-32.5f, 0f, 440f), new(219.5f, 0f, 350f),
+            new(-250.75f, 0f, 440f), new(160f, 0f, 425f), new(-60f, 0f, 484f), new(60f, 0f, 484f), new(250f, 0f, 484f),
+            new(-120f, 0f, 382.5f), new(-20f, 0f, 382.5f), new(20f, 0f, 407.5f), new(240f, 0f, 407.5f), new(150f, 0f, 340f),
+            // Y obreros en el polígono: patio de las cocheras de autobuses, taller, oficina del desguace, patio y muelles
+            // del almacén, parque de tubos, oficinas y muelles del frigorífico y la pala del montón de sal.
+            new(-210f, 0f, -128f), new(-138f, 0f, -309f), new(-181f, 0f, -345f), new(50f, 0f, -333f), new(30f, 0f, -333f),
+            new(60f, 0f, -419f), new(130f, 0f, -385f), new(190f, 0f, -425f), new(220f, 0f, -425f), new(262f, 0f, -405f),
         };
 
         static void BuildNpcs(Transform world, GameObject player)
@@ -136,7 +205,10 @@ namespace GTAChiraq.Editor
             EditorUtility.SetDirty(population);
         }
 
-        /// <summary>Sitios en props que ya hay: bancos (sentarse; en la parada, esperar a cubierto) y el bidón con fuego.</summary>
+        /// <summary>
+        /// Sitios en props que ya hay: bancos (sentarse; en la parada, esperar a cubierto) y los bidones con fuego (del
+        /// grupo del barrio; fuera de territorio, de civiles: el del solar del polígono es de un vagabundo).
+        /// </summary>
         static void ScanProps(Transform world)
         {
             foreach (var t in world.GetComponentsInChildren<Transform>(true))
@@ -150,9 +222,9 @@ namespace GTAChiraq.Editor
                 }
                 else if (t.name == "Bidon" && t.parent && t.parent.Find("Brasas"))
                 {
+                    var f = FactionCatalog.TerritoryAt(t.position);
                     var s = Spot(t.parent, "SitioBidon", t.localPosition - Vector3.up * t.localPosition.y, 0f, NpcActivity.Warm, 4, 1.05f,
-                        civilians: false, gang: true, habitual: true);
-                    s.Configure(NpcActivity.Warm, 4, 1.05f, false, false, true, true, Faction.Crestline);
+                        civilians: f == Faction.None, gang: f != Faction.None, habitual: f != Faction.None, faction: f);
                 }
             }
         }
@@ -169,7 +241,33 @@ namespace GTAChiraq.Editor
             surface.layerMask = ~((1 << IgnoreRaycastLayer) | (1 << NpcLayer));
             surface.overrideVoxelSize = true;
             surface.voxelSize = 0.2f;
+            // Altura real del suelo (bordillos, rampas, escaleras): sin ella los pies flotan donde la malla simplifica.
+            surface.buildHeightMesh = true;
+            // Peatones por los pasos de cebra (2026-11-28): la calzada es un área cara para andar y los pasos de cebra,
+            // un área normal; así el camino más corto cruza por ellos cuando los hay cerca (NpcMath.RoadArea).
+            var volumes = new List<GameObject>();
+            foreach (var st in NamedStreets())
+            {
+                var v = new GameObject("CalzadaNav");
+                v.transform.SetParent(surface.transform, false);
+                v.transform.position = new Vector3(st.Rect.center.x, 0f, st.Rect.center.y);
+                var m = v.AddComponent<NavMeshModifierVolume>();
+                m.size = new Vector3(st.Rect.width, 4f, st.Rect.height);
+                m.area = NpcMath.RoadArea;
+                volumes.Add(v);
+            }
+            foreach (var (center, yaw, size) in crosswalkZones)
+            {
+                var v = new GameObject("PasoCebraNav");
+                v.transform.SetParent(surface.transform, false);
+                v.transform.SetPositionAndRotation(center, Quaternion.Euler(0f, yaw, 0f));
+                var m = v.AddComponent<NavMeshModifierVolume>();
+                m.size = new Vector3(size.x + 0.5f, 4f, size.y + 0.6f);
+                m.area = NpcMath.CrosswalkArea; // índice mayor: gana a la calzada donde se pisan
+                volumes.Add(v);
+            }
             surface.BuildNavMesh();
+            foreach (var v in volumes) Object.DestroyImmediate(v);
             if (AssetDatabase.LoadAssetAtPath<Object>(NavMeshPath)) AssetDatabase.DeleteAsset(NavMeshPath);
             AssetDatabase.CreateAsset(surface.navMeshData, NavMeshPath);
             EditorUtility.SetDirty(surface);

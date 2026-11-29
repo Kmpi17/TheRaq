@@ -30,6 +30,45 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void NorthGangsAreHostileToEveryoneAndToEachOther()
+        {
+            foreach (var f in new[] { Faction.Holloway, Faction.Merrin })
+                foreach (var other in new[] { Faction.AshBlock, Faction.Kessler, Faction.Crestline, Faction.Dunmore, Faction.Larkin })
+                    Assert.IsTrue(FactionCatalog.Hostile(f, other), $"{f} contra {other}");
+            Assert.IsTrue(FactionCatalog.Hostile(Faction.Holloway, Faction.Merrin));
+            Assert.AreEqual(FactionRelation.Ally, FactionCatalog.Relation(Faction.Merrin, Faction.Merrin));
+            Assert.IsFalse(FactionCatalog.Hostile(Faction.None, Faction.Holloway));
+        }
+
+        [Test]
+        public void NorthTerritoriesAndDisputedPlaza()
+        {
+            Assert.AreEqual(Faction.Holloway, FactionCatalog.TerritoryAt(new Vector3(-143.5f, 0f, 376f))); // bloque con patio
+            Assert.AreEqual(Faction.Holloway, FactionCatalog.TerritoryAt(new Vector3(-74f, 0f, 446f)));   // HOLLOWAY PARK
+            Assert.AreEqual(Faction.Merrin, FactionCatalog.TerritoryAt(new Vector3(160f, 0f, 440f)));     // rotonda
+            Assert.AreEqual(Faction.Merrin, FactionCatalog.TerritoryAt(new Vector3(60f, 0f, 340f)));      // diagonal
+            Assert.AreEqual(Faction.None, FactionCatalog.TerritoryAt(new Vector3(40f, 0f, 440f)));        // KINGSLEY PLAZA
+            Assert.IsTrue(FactionCatalog.IsDisputed(new Vector3(40f, 0f, 440f)));
+            Assert.IsFalse(FactionCatalog.IsDisputed(new Vector3(0f, 0f, 0f)));
+            Assert.AreEqual(Faction.Dunmore, FactionCatalog.TerritoryAt(new Vector3(30f, 0f, 290f)));     // sigue igual
+            Assert.AreEqual(Faction.None, FactionCatalog.TerritoryAt(new Vector3(-60f, 0f, -380f)));      // polígono
+        }
+
+        [Test]
+        public void IndustrialCiviliansWearWorkClothes()
+        {
+            Assert.IsTrue(FactionCatalog.IsIndustrial(new Vector3(50f, 0f, -333f)));
+            Assert.IsFalse(FactionCatalog.IsIndustrial(new Vector3(0f, 0f, 0f)));
+            var rng = new System.Random(5);
+            for (int i = 0; i < 30; i++)
+            {
+                var ids = FactionCatalog.WorkerOutfit(rng);
+                foreach (var id in ids) Assert.IsNotNull(ClothingCatalog.Get(id), id);
+                Assert.Contains("botas_trabajo", ids);
+            }
+        }
+
+        [Test]
         public void NightHasFewCiviliansAndMoreGangs()
         {
             Assert.Greater(NpcMath.Civilians(1f, 0f, 0f), 15);

@@ -187,7 +187,7 @@ namespace GTAChiraq.Editor
 
             // ---------- Coches ----------
             var rng = new System.Random(3131);
-            var styles = new[] { CarStyle.Sedan, CarStyle.Sedan, CarStyle.Sedan, CarStyle.Coupe, CarStyle.Suv, CarStyle.Suv, CarStyle.Van };
+            var styles = new[] { CarStyle.Sedan, CarStyle.Sedan, CarStyle.Sedan, CarStyle.Coupe, CarStyle.Suv, CarStyle.Suv, CarStyle.Van, CarStyle.Pickup };
             var hazardMat = EmissiveMat("Intermitente", new Color(1f, 0.55f, 0.05f), 3f);
             var pool = new TrafficCar[TrafficPoolSize];
             var carsRoot = new GameObject("Coches").transform;

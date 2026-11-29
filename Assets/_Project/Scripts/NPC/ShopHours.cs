@@ -35,7 +35,10 @@ namespace GTAChiraq
         }
 
         /// <summary>Pone el local como toca a la hora actual (también desde el editor, para las capturas).</summary>
-        public void Refresh() => Show(IsOpen);
+        public void Refresh() => Show(IsOpen || HoldOpen);
+
+        /// <summary>Con el jugador dentro de la tienda no se baja la persiana (lo pone <see cref="ShopInterior"/>).</summary>
+        public bool HoldOpen { get; set; }
 
         public void Show(bool open)
         {

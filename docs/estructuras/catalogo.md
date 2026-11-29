@@ -23,7 +23,7 @@
 | Fila de adosadas | 38–46 × 9 m, 2 plantas (6 m) | Manzana central | Casas de ~6.5 m, tejado gris a dos aguas, portales por parejas. |
 | Aparcamiento | 40–44 × 17 o 34 m | Manzana central | Plazas de 2.6×5 m, entrada de 8 m desde la calle sur. |
 | Coche aparcado | 4.9–5.4 × 1.95–2 m | Calles y aparcamientos | Sedán, coupé, todoterreno o furgoneta al azar, en el sentido de la marcha en la calle. |
-| Local de negocio | 9–20 × 7.5 m, 1 planta (4.6 m) o 2 (7.4 m) | Franja de negocios y oeste lejano | Frente pintado, escaparate, letrero luminoso con texto genérico, rejas o persiana, toldo según el tipo. |
+| Local de negocio | 9–20 × 7.5 m, 1 planta (4.6 m) o 2 (7.4 m) | Franja de negocios y oeste lejano | Frente pintado, escaparate, letrero luminoso con texto genérico, rejas o persiana, toldo según el tipo. Los que venden algo tienen interior: puerta de 1.4 × 2.45 m, techo a 3.3 m, mostrador a 2.3 m del fondo, a lo ancho (ver `reglas.md`). |
 | Aparcamiento de clientes | 16 × 14.5 m | Franja de negocios | 6 plazas, malla, entrada desde la calle norte. |
 | Gasolinera | Parcela 40 × 34 m; marquesina 22 × 12 m a 5.2 m | Oeste lejano, esquina calle norte / x = −110 | 4 surtidores en 2 islas, tienda FOOD MART de 17 m, poste de precios sin marca. |
 | Descampado | ≈ 45 × 52 m | Oeste lejano, junto a J | Barro, escombros, malla caída, coche abandonado, bidón quemado. |

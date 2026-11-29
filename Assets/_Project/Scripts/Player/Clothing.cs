@@ -18,6 +18,8 @@ namespace GTAChiraq
 
     public sealed class ClothingDef
     {
+        /// <summary>Uniforme (policía): solo lo llevan los NPC, no sale en el armario.</summary>
+        public bool Uniform;
         public string Id, Name;
         public ClothingSlot Slot;
         public ClothingStyle Style;
@@ -82,6 +84,18 @@ namespace GTAChiraq
             Add("sudadera_azul", "Sudadera azul", ClothingSlot.Torso, ClothingStyle.Hoodie, new Color(0.16f, 0.24f, 0.45f));
             Add("plumifero_azul", "Plumífero azul marino", ClothingSlot.Torso, ClothingStyle.Puffer, new Color(0.08f, 0.11f, 0.24f));
             Add("abrigo_marron", "Plumífero marrón", ClothingSlot.Torso, ClothingStyle.Puffer, new Color(0.32f, 0.21f, 0.13f));
+            // Barrio norte: morado Holloway, naranja tostado Merrin Court. Y ropa de obrero del polígono.
+            Add("gorra_morada", "Gorra morada", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.3f, 0.13f, 0.4f));
+            Add("gorro_morado", "Gorro de lana morado", ClothingSlot.Head, ClothingStyle.Beanie, new Color(0.3f, 0.13f, 0.4f));
+            Add("sudadera_morada", "Sudadera morada", ClothingSlot.Torso, ClothingStyle.Hoodie, new Color(0.3f, 0.13f, 0.4f));
+            Add("camiseta_morada", "Camiseta morada XL", ClothingSlot.Torso, ClothingStyle.Tee, new Color(0.34f, 0.15f, 0.45f));
+            Add("gorra_naranja", "Gorra naranja", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.78f, 0.36f, 0.08f));
+            Add("gorro_naranja", "Gorro de lana naranja", ClothingSlot.Head, ClothingStyle.Beanie, new Color(0.78f, 0.36f, 0.08f));
+            Add("sudadera_naranja", "Sudadera naranja", ClothingSlot.Torso, ClothingStyle.Hoodie, new Color(0.75f, 0.34f, 0.08f));
+            Add("camiseta_naranja", "Camiseta naranja XL", ClothingSlot.Torso, ClothingStyle.Tee, new Color(0.8f, 0.38f, 0.1f));
+            Add("plumifero_naranja", "Plumífero naranja", ClothingSlot.Torso, ClothingStyle.Puffer, new Color(0.7f, 0.32f, 0.08f));
+            Add("chaleco_reflectante", "Chaleco reflectante", ClothingSlot.Torso, ClothingStyle.Vest, new Color(0.78f, 0.9f, 0.12f));
+            Add("pantalon_trabajo", "Pantalón de trabajo", ClothingSlot.Legs, ClothingStyle.Khakis, new Color(0.16f, 0.2f, 0.27f));
 
             // Complementos: el color es el de la montura o el metal (los cristales siempre son oscuros).
             Add("gafas_negras", "Gafas de sol negras", ClothingSlot.Face, ClothingStyle.Sunglasses, new Color(0.04f, 0.04f, 0.05f));
@@ -90,14 +104,35 @@ namespace GTAChiraq
             Add("cadena_oro", "Cadena de oro", ClothingSlot.Neck, ClothingStyle.Chain, new Color(0.85f, 0.68f, 0.25f));
             Add("cadena_plata", "Cadena de plata", ClothingSlot.Neck, ClothingStyle.Chain, new Color(0.76f, 0.77f, 0.79f));
             Add("cadena_colgante", "Cadena con colgante", ClothingSlot.Neck, ClothingStyle.ChainPendant, new Color(0.85f, 0.68f, 0.25f));
+
+            // Uniformes de la policía (docs/npcs/policia.md): no salen en el armario del jugador.
+            Add("gorra_policia", "Gorra de policía", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.07f, 0.09f, 0.16f));
+            Add("camisa_policia", "Camisa de policía", ClothingSlot.Torso, ClothingStyle.Shirt, new Color(0.11f, 0.14f, 0.24f));
+            Add("pantalon_policia", "Pantalón de policía", ClothingSlot.Legs, ClothingStyle.Khakis, new Color(0.06f, 0.07f, 0.1f));
+            Add("botas_negras", "Botas negras", ClothingSlot.Feet, ClothingStyle.Boots, new Color(0.05f, 0.05f, 0.06f));
+            Add("chaleco_tactico", "Chaleco táctico", ClothingSlot.Torso, ClothingStyle.Vest, new Color(0.13f, 0.14f, 0.12f));
+            foreach (var id in UniformIds) items[id].Uniform = true;
         }
 
         public static ClothingDef Get(string id) => id != null && items.TryGetValue(id, out var def) ? def : null;
         public static IEnumerable<ClothingDef> All => ordered;
         public static IEnumerable<ClothingDef> InSlot(ClothingSlot slot) => ordered.Where(d => d.Slot == slot);
 
-        /// <summary>Armario básico con el que se empieza: todo el catálogo.</summary>
-        public static IEnumerable<string> StarterWardrobe => ordered.Select(d => d.Id);
+        /// <summary>
+        /// Armario básico con el que se empieza: unas pocas prendas de cada parte, sin gafas ni cadenas. Lo demás se
+        /// compra en las tiendas (<see cref="ShopCatalog"/>).
+        /// </summary>
+        public static IEnumerable<string> StarterWardrobe => starterWardrobe;
+
+        static readonly string[] starterWardrobe =
+        {
+            "gorra_roja", "gorra_negra", "gorro_negro",
+            "sudadera_negra", "sudadera_gris", "camiseta_blanca", "plumifero_negro",
+            "vaqueros_oscuros", "vaqueros_negros", "chandal_gris",
+            "zapatillas_blancas", "zapatillas_negras", "botas_trabajo",
+        };
+
+        static readonly string[] UniformIds = { "gorra_policia", "camisa_policia", "pantalon_policia", "botas_negras", "chaleco_tactico" };
 
         /// <summary>Lo que lleva puesto al empezar.</summary>
         public static readonly string[] StarterOutfit = { "gorra_roja", "sudadera_negra", "vaqueros_oscuros", "zapatillas_blancas" };

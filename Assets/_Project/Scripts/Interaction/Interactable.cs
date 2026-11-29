@@ -19,6 +19,8 @@ namespace GTAChiraq
         /// <summary>Texto del aviso, por ejemplo "F: abrir el armario".</summary>
         public abstract string Prompt { get; }
         public abstract void Interact(PlayerInteractor player);
+        /// <summary>Si ahora se puede usar (el asesinato por la espalda solo agachado y detrás). Si no, no se ofrece.</summary>
+        public virtual bool Available => true;
 
         protected virtual void OnEnable() => All.Add(this);
         protected virtual void OnDisable() => All.Remove(this);
@@ -35,7 +37,7 @@ namespace GTAChiraq
                 if (Mathf.Abs(d.y) > 2f) continue;
                 d.y = 0f;
                 float sqr = d.sqrMagnitude;
-                if (sqr <= c.radius * c.radius && sqr < bestSqr)
+                if (sqr <= c.radius * c.radius && sqr < bestSqr && c.Available)
                 {
                     bestSqr = sqr;
                     best = c;

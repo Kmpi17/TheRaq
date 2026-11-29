@@ -1,0 +1,7 @@
+nivel=0 ultima=(-40.00, 0.08, -76.00) vista=False jugador=(-10.00, 0.20, -71.50)
+Patrulla (-23.69, 0.10, 78.08) v=0,0 fuera=True vuelta=False
+Policia (-16.71, 0.20, 64.32) Respond cacheo=True
+Policia (-17.40, 0.20, 60.83) Respond cacheo=True
+Pandillero_AshBlock (-22.26, 0.20, 22.38) AtSpot
+Pandillero_AshBlock (-21.75, 0.20, 24.17) AtSpot
+Pandillero_AshBlock (-24.81, 0.20, 21.19) AtSpot

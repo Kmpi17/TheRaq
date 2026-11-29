@@ -96,6 +96,78 @@ namespace GTAChiraq.Tests
             Shot("incursion", new Vector3(-12f, 4f, 24f), new Vector3(-26f, 1f, 30f));
         }
 
+        /// <summary>
+        /// Barrio norte y polígono (2026-11-21): los de Holloway en el patio del bloque, los de Merrin Court en la
+        /// rotonda, la pelea de los dos en KINGSLEY PLAZA, gente comprando en la plaza, obreros en el almacén y el
+        /// vagabundo del bidón de noche.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CaptureNorthAndSouth()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "npc", folder);
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            player = GameObject.FindWithTag("Player");
+            population = Object.FindAnyObjectByType<NpcPopulation>();
+            weather = Object.FindAnyObjectByType<WeatherSystem>();
+            Assert.IsNotNull(population, "La escena no tiene población de NPC (regenera la escena).");
+            population.AutoSpawn = false;
+            population.Raids = false;
+            population.Clear();
+            cam = Camera.main;
+            var follow = cam.GetComponent<ThirdPersonCamera>();
+            if (follow) follow.enabled = false;
+            if (weather) weather.ForceWeather(Weather.Nublado, 0f, instant: true);
+            yield return Hour(14f);
+
+            // 1. Holloway en el patio del bloque con patio.
+            MovePlayer(new Vector3(-143.5f, 0.2f, 395f));
+            for (int i = 0; i < 4; i++) population.Spawn(Faction.Holloway, NpcRole.Gang, i == 0, new Vector3(-145f + i * 0.9f, 0f, 374f), false, default);
+            yield return Wait(8f);
+            Shot("holloway_patio", new Vector3(-138f, 3f, 392f), new Vector3(-144f, 1f, 374f));
+
+            // 2. Merrin Court en la rotonda de S MERRIN CT.
+            population.Clear();
+            MovePlayer(new Vector3(175f, 0.2f, 440f));
+            for (int i = 0; i < 4; i++) population.Spawn(Faction.Merrin, NpcRole.Gang, i == 0, new Vector3(167f, 0f, 466f + i * 0.9f), false, default);
+            yield return Wait(8f);
+            Shot("merrin_rotonda", new Vector3(160f, 3f, 452f), new Vector3(167f, 1f, 469f));
+
+            // 3. Gente comprando en KINGSLEY PLAZA.
+            population.Clear();
+            MovePlayer(new Vector3(50f, 0.2f, 415f));
+            for (int i = 0; i < 9; i++) population.Spawn(Faction.None, NpcRole.Civilian, false, new Vector3(10f + i * 6f, 0f, 455f - (i % 3) * 8f), false, default);
+            yield return Wait(6f);
+            Shot("plaza_gente", new Vector3(55f, 4f, 418f), new Vector3(30f, 1f, 455f));
+
+            // 4. La plaza en disputa: Holloway y Merrin se encuentran y se disparan.
+            population.Clear();
+            for (int i = 0; i < 3; i++) population.Spawn(Faction.Holloway, NpcRole.Gang, true, new Vector3(10f + i, 0f, 440f), false, default);
+            for (int i = 0; i < 3; i++) population.Spawn(Faction.Merrin, NpcRole.Gang, true, new Vector3(28f + i, 0f, 446f), false, default);
+            yield return Wait(4f);
+            Shot("plaza_disputa", new Vector3(20f, 5f, 420f), new Vector3(20f, 1f, 443f));
+
+            // 5. Obreros en el patio del almacén del polígono.
+            population.Clear();
+            MovePlayer(new Vector3(40f, 0.2f, -326f));
+            for (int i = 0; i < 6; i++) population.Spawn(Faction.None, NpcRole.Civilian, false, new Vector3(30f + i * 4f, 0f, -333f - (i % 2) * 3f), false, default);
+            yield return Wait(6f);
+            Shot("poligono_obreros", new Vector3(35f, 3f, -322f), new Vector3(45f, 1f, -336f));
+
+            // 6. De noche, el vagabundo en el bidón del solar.
+            population.Clear();
+            yield return Hour(22.5f);
+            MovePlayer(new Vector3(-128f, 0.2f, -140f));
+            population.Spawn(Faction.None, NpcRole.Civilian, false, new Vector3(-135f, 0.1f, -147f), false, default);
+            yield return Wait(8f);
+            Shot("vagabundo_bidon", new Vector3(-131f, 2.2f, -140f), new Vector3(-136f, 0.8f, -146f));
+        }
+
         IEnumerator Hour(float hour)
         {
             if (weather) weather.SetHour(hour);

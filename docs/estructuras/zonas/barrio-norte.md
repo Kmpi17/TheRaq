@@ -1,5 +1,5 @@
 # Barrio norte (z 298…500, de x −300 a 300)
-*Facción: ninguna todavía, libre para las que vengan con la ampliación (ver [facciones](../../npcs/facciones.md)).*
+*Facción (2026-11-21): **Holloway** al oeste de S WEBLEY AVE y **Merrin Court** al este de la avenida y en el centro al sur del bulevar; KINGSLEY PLAZA, en disputa entre los dos (ver [facciones](../../npcs/facciones.md)).*
 
 Primera zona de la ampliación a 1 km (petición del 2026-11-16). Va del borde norte antiguo (calle H, z ≈ 293) al **terraplén del tren de mercancías** (z 499.5), que cierra el mundo por el norte. Se pidió que tuviera tiendas sueltas y un mini centro comercial, calles con otra estructura y que pareciera grande, con volumen y textura. Código: [`Editor/Docs/norte.md`](../../../Assets/_Project/Editor/Docs/norte.md).
 

@@ -7,7 +7,7 @@ namespace GTAChiraq
     /// <summary>
     /// Cámara orbital en tercera persona con colisión. Tiene un perfil a pie y otro en vehículo;
     /// en vehículo se recoloca sola detrás del coche si no se mueve la cámara durante un rato. Al apuntar a pie pasa
-    /// suavemente a una vista al hombro (más cerca, desplazada a la derecha y con menos campo de visión); el combate
+    /// suavemente a una vista al hombro (más cerca, desplazada a un lado y con menos campo de visión; X o cruceta abajo la pasa al otro hombro); el combate
     /// le da retroceso con <see cref="AddRecoil"/> y dispara por <see cref="AimRay"/> (el centro de la pantalla).
     /// </summary>
     public sealed class ThirdPersonCamera : MonoBehaviour
@@ -28,6 +28,10 @@ namespace GTAChiraq
         [SerializeField] Profile vehicle = new() { distance = 7.5f, height = 2f, minPitch = -10f, maxPitch = 60f };
         [SerializeField] Profile aim = new() { distance = 1.9f, height = 1.55f, minPitch = -50f, maxPitch = 60f };
         [SerializeField] float aimShoulder = 0.6f;
+        [Tooltip("A pie sin apuntar, la cámara ya va un poco al hombro (m); en el coche, centrada.")]
+        [SerializeField] float walkShoulder = 0.35f;
+        [Tooltip("Velocidad (por segundo) del paso de un hombro al otro (de -1 a 1 son 2 unidades).")]
+        [SerializeField] float shoulderSwapSpeed = 6f;
         [SerializeField] float aimFieldOfView = 46f;
         [SerializeField] float aimBlendSpeed = 7f;
         [SerializeField] float aimSensitivity = 0.6f;
@@ -47,15 +51,25 @@ namespace GTAChiraq
         Mode mode = Mode.OnFoot;
         bool aiming;
         float aimBlend;
+        bool leftShoulder;
+        float shoulderSide = 1f;        // 1 derecha, -1 izquierda; se mueve suave entre los dos
         float baseFieldOfView = -1f;
         Camera cameraComponent;
         Transform bodyOf;               // el target para el que se buscaron los componentes de abajo
         CharacterController targetBody; // a pie: su alto dice si va agachado
         PlayerMovement targetMovement;
+        PlayerCover targetCover;
+        int lastEdgeSide;
         float crouchDrop;
 
         public float Yaw => yaw;
         public float AimBlend => aimBlend;
+        /// <summary>La vista al hombro va al izquierdo (la cambia <see cref="GameInput.SwapShoulder"/>).</summary>
+        public bool LeftShoulder
+        {
+            get => leftShoulder;
+            set => leftShoulder = value;
+        }
         /// <summary>Rayo por el centro de la pantalla (donde está la mira).</summary>
         public Ray AimRay => new(transform.position, transform.forward);
 
@@ -70,6 +84,9 @@ namespace GTAChiraq
 
         /// <summary>Coloca la cámara detrás de ese yaw (al salir de un ascensor, por ejemplo).</summary>
         public void SetYaw(float newYaw) => yaw = newYaw;
+
+        /// <summary>En el coche, no vuelve sola detrás (apuntando desde la ventanilla, <c>PlayerCombat</c>).</summary>
+        public bool FreeLook { get; set; }
 
         public void SetTarget(Transform newTarget, Mode newMode)
         {
@@ -93,6 +110,8 @@ namespace GTAChiraq
             aimBlend = Mathf.MoveTowards(aimBlend, aiming && mode == Mode.OnFoot ? 1f : 0f, aimBlendSpeed * Time.deltaTime);
             var profile = mode == Mode.Vehicle ? vehicle : Blend(onFoot, aim, Mathf.SmoothStep(0f, 1f, aimBlend));
             var input = GameInput.Actions;
+            if (!GameUi.MenuOpen && mode == Mode.OnFoot && input.SwapShoulder.WasPressedThisFrame()) leftShoulder = !leftShoulder;
+            shoulderSide = Mathf.MoveTowards(shoulderSide, leftShoulder ? -1f : 1f, shoulderSwapSpeed * Time.deltaTime);
             Vector2 look = GameUi.MenuOpen ? Vector2.zero
                 : (input.LookMouse.ReadValue<Vector2>() * mouseSensitivity + input.LookStick.ReadValue<Vector2>() * (stickSpeed * Time.deltaTime))
                   * Mathf.Lerp(1f, aimSensitivity, aimBlend);
@@ -101,7 +120,7 @@ namespace GTAChiraq
             yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, profile.minPitch, profile.maxPitch);
 
-            if (mode == Mode.Vehicle && Time.time - lastLookTime > autoAlignDelay)
+            if (mode == Mode.Vehicle && !FreeLook && Time.time - lastLookTime > autoAlignDelay)
                 yaw = Mathf.MoveTowardsAngle(yaw, target.eulerAngles.y, autoAlignSpeed * Time.deltaTime);
 
             // Agachado (o en cobertura baja) el CharacterController es más bajo: la cámara baja con él, suavizada.
@@ -110,6 +129,7 @@ namespace GTAChiraq
                 bodyOf = target;
                 targetBody = target.GetComponent<CharacterController>();
                 targetMovement = target.GetComponent<PlayerMovement>();
+                targetCover = target.GetComponent<PlayerCover>();
             }
             float wantDrop = mode == Mode.OnFoot && targetBody && targetBody.enabled && targetMovement
                 ? Mathf.Max(0f, targetMovement.StandHeight - targetBody.height) * crouchFollow : 0f;
@@ -119,14 +139,25 @@ namespace GTAChiraq
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 back = rotation * Vector3.back;
 
-            // Al hombro: el pivote se aparta a la derecha, sin meterse en una pared.
-            float shoulder = aimShoulder * Mathf.SmoothStep(0f, 1f, aimBlend);
+            // En el borde de una cobertura, la cámara se pasa sola al hombro de ese lado (para ver lo que hay detrás de
+            // la esquina); al cambiar de borde vuelve a decidir. X lo sigue cambiando a mano.
+            int edgeSide = 0;
+            if (mode == Mode.OnFoot && targetCover && targetCover.InCover && targetCover.EdgeDirection.sqrMagnitude > 0.01f)
+                edgeSide = Vector3.Dot(targetCover.EdgeDirection, rotation * Vector3.right) >= 0f ? 1 : -1;
+            if (edgeSide != 0 && edgeSide != lastEdgeSide) leftShoulder = edgeSide < 0;
+            lastEdgeSide = edgeSide;
+
+            // Al hombro: el pivote se aparta a un lado (derecho o izquierdo, LeftShoulder), sin meterse en una pared. A pie
+            // ya va un poco de lado (walkShoulder); apuntando, del todo (aimShoulder).
+            float side = Mathf.Lerp(-1f, 1f, Mathf.SmoothStep(0f, 1f, (shoulderSide + 1f) * 0.5f));
+            float baseShoulder = mode == Mode.OnFoot ? Mathf.Lerp(walkShoulder, aimShoulder, Mathf.SmoothStep(0f, 1f, aimBlend)) : 0f;
+            float shoulder = baseShoulder * Mathf.Abs(side);
             if (shoulder > 0.001f)
             {
-                var right = rotation * Vector3.right;
-                if (Physics.SphereCast(pivot, collisionRadius, right, out var sideHit, shoulder, collisionMask, QueryTriggerInteraction.Ignore))
+                var sideDir = rotation * (side < 0f ? Vector3.left : Vector3.right);
+                if (Physics.SphereCast(pivot, collisionRadius, sideDir, out var sideHit, shoulder, collisionMask, QueryTriggerInteraction.Ignore))
                     shoulder = sideHit.distance;
-                pivot += right * shoulder;
+                pivot += sideDir * shoulder;
             }
             if (!cameraComponent) cameraComponent = GetComponent<Camera>();
             if (cameraComponent)

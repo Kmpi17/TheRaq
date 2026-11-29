@@ -1,0 +1,4 @@
+nivel=2 ultima=(-40.00, 0.08, -76.00) vista=True jugador=(-40.00, 0.08, -76.00)
+Patrulla (-26.00, 0.22, -76.00) v=-0,2 fuera=True vuelta=False
+Policia (-25.70, 0.10, -74.10) Respond cacheo=False
+Policia (-26.30, 0.10, -77.90) Respond cacheo=False

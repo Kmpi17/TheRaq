@@ -78,7 +78,7 @@ namespace GTAChiraq.Editor
             (ShopKind.Pawn, -229f, -219f, 2),
             (ShopKind.Beauty, -215f, -202f, 1),
             (ShopKind.Tires, -190f, -176f, 1),
-            (ShopKind.Laundry, -173f, -163f, 1),
+            (ShopKind.Bar, -173f, -163f, 1),          // antes lavandería; bar con interior (2026-11-29)
         };
         static readonly Rect FarWestShopsVacant = Rect.MinMaxRect(-201f, 93f, -191f, 102f);
 

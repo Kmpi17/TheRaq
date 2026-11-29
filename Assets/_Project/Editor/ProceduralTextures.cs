@@ -1211,6 +1211,7 @@ namespace GTAChiraq.Editor
         // genéricas (BARBER SHOP, FOOD & LIQUOR...), nunca marcas ni nombres reales.
         static readonly System.Collections.Generic.Dictionary<char, string[]> Glyphs = new()
         {
+            ['.'] = new[] { ".....", ".....", ".....", ".....", ".....", ".##..", ".##.." },
             ['A'] = new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
             ['B'] = new[] { "####.", "#...#", "#...#", "####.", "#...#", "#...#", "####." },
             ['C'] = new[] { ".###.", "#...#", "#....", "#....", "#....", "#...#", ".###." },
@@ -1776,6 +1777,98 @@ namespace GTAChiraq.Editor
         /// Placa de varias líneas centradas (SPEED / LIMIT / 30…) en la fuente 5×7, con borde del color de la tinta.
         /// La proporción es (letras·6 + 3) : (líneas·8 + 3).
         /// </summary>
+        // ---------- Interiores de tienda ----------
+
+        public const float FloorTileSize = 0.6f;   // metros que cubre una tesela de FloorTiles (2 × 2 baldosas)
+        public const float ShelfTileW = 1.2f, ShelfTileH = 2f; // una tesela de ShelfStock: 1.2 m de ancho y 4 baldas
+
+        /// <summary>Suelo de baldosas de vinilo en damero (2 × 2 de 30 cm), gastado y con suciedad en las juntas.</summary>
+        public static Texture2D FloorTiles(string name, Color a, Color b, int seed)
+        {
+            const int S = 64;
+            var px = new Color[S * S];
+            for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                float u = (float)x / S, v = (float)y / S;
+                bool odd = (x / 32 + y / 32) % 2 == 1;
+                var c = odd ? b : a;
+                if (x % 32 == 0 || y % 32 == 0) c *= 0.7f;              // junta
+                c *= 0.9f + 0.12f * Hash01(x, y, seed);
+                float dirt = Fbm(u, v, 3, 3, seed + 3);
+                c = Color.Lerp(c, new Color(0.3f, 0.28f, 0.24f), Mathf.SmoothStep(0.55f, 0.8f, dirt) * 0.45f);
+                c.a = 1f;
+                px[y * S + x] = c;
+            }
+            return Save(name, S, S, px);
+        }
+
+        public enum ShelfKind { Groceries, Bottles, Cooler, Beauty }
+
+        /// <summary>
+        /// Género en estanterías, visto de frente (1.2 m de ancho y 4 baldas en 2 m): cajas y bolsas de colores
+        /// (comestibles), botellas con cuello (licores), latas y botellas tras puertas de cristal con marco (nevera) o
+        /// botes pequeños (belleza). Sin marcas: solo manchas de color y alguna etiqueta clara.
+        /// </summary>
+        public static Texture2D ShelfStock(string name, ShelfKind kind, int seed)
+        {
+            const int W = 96, H = 160, Shelf = H / 4;
+            var px = new Color[W * H];
+            var rng = new System.Random(seed);
+            Color[] palette = kind switch
+            {
+                ShelfKind.Bottles => new[] { new Color(0.45f, 0.25f, 0.08f), new Color(0.12f, 0.3f, 0.12f), new Color(0.75f, 0.75f, 0.7f), new Color(0.55f, 0.1f, 0.08f), new Color(0.2f, 0.12f, 0.06f) },
+                ShelfKind.Beauty => new[] { new Color(0.85f, 0.4f, 0.65f), new Color(0.9f, 0.85f, 0.8f), new Color(0.3f, 0.5f, 0.85f), new Color(0.95f, 0.75f, 0.2f), new Color(0.2f, 0.2f, 0.22f) },
+                _ => new[] { new Color(0.85f, 0.15f, 0.1f), new Color(0.95f, 0.75f, 0.1f), new Color(0.15f, 0.4f, 0.8f), new Color(0.2f, 0.6f, 0.25f), new Color(0.9f, 0.5f, 0.1f), new Color(0.6f, 0.2f, 0.55f) },
+            };
+            var back = kind == ShelfKind.Cooler ? new Color(0.75f, 0.82f, 0.85f) : new Color(0.22f, 0.21f, 0.2f);
+            for (int i = 0; i < px.Length; i++) px[i] = back;
+            for (int shelf = 0; shelf < 4; shelf++)
+            {
+                int y0 = shelf * Shelf + 3; // encima de la balda
+                int x = 1;
+                while (x < W - 2)
+                {
+                    var c = palette[rng.Next(palette.Length)];
+                    int w, h;
+                    switch (kind)
+                    {
+                        case ShelfKind.Bottles: w = 4 + rng.Next(3); h = 20 + rng.Next(12); break;
+                        case ShelfKind.Cooler: w = 4 + rng.Next(2); h = rng.Next(3) == 0 ? 24 : 11; break;
+                        case ShelfKind.Beauty: w = 3 + rng.Next(4); h = 8 + rng.Next(14); break;
+                        default: w = 6 + rng.Next(8); h = 14 + rng.Next(18); break;
+                    }
+                    int reps = kind == ShelfKind.Groceries ? 1 : 1 + rng.Next(3); // varias iguales seguidas
+                    for (int r = 0; r < reps && x + w < W - 1; r++, x += w + 1)
+                        for (int yy = 0; yy < h && y0 + yy < (shelf + 1) * Shelf - 2; yy++)
+                        for (int xx = 0; xx < w; xx++)
+                        {
+                            bool neck = kind == ShelfKind.Bottles && yy > h * 0.65f && (xx == 0 || xx == w - 1);
+                            if (neck) continue; // el cuello, más estrecho
+                            var k = c;
+                            if (yy > h * 0.3f && yy < h * 0.55f && xx > 0 && xx < w - 1) k = Color.Lerp(c, Color.white, 0.55f); // etiqueta
+                            if (xx == 0) k *= 0.7f;
+                            px[(y0 + yy) * W + x + xx] = k * (0.85f + 0.2f * Hash01(x + xx, y0 + yy, seed));
+                        }
+                    x += 1 + rng.Next(2);
+                }
+                // La balda.
+                for (int yy = shelf * Shelf; yy < shelf * Shelf + 3; yy++)
+                for (int xx = 0; xx < W; xx++)
+                    px[yy * W + xx] = new Color(0.6f, 0.6f, 0.62f) * (yy == shelf * Shelf + 2 ? 1.15f : 0.85f);
+            }
+            if (kind == ShelfKind.Cooler)
+                for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    bool frame = x < 3 || x >= W - 3 || y < 3 || y >= H - 3 || (x >= W / 2 - 1 && x <= W / 2);
+                    if (frame) px[y * W + x] = new Color(0.12f, 0.12f, 0.13f);
+                    else if (x == W / 2 - 4 && y > H * 0.35f && y < H * 0.65f) px[y * W + x] = new Color(0.8f, 0.8f, 0.82f); // tirador
+                }
+            for (int i = 0; i < px.Length; i++) px[i].a = 1f;
+            return Save(name, W, H, px);
+        }
+
         public static Texture2D Placard(string name, string[] lines, Color background, Color ink, int seed)
         {
             const int K = 6, Pad = 2;

@@ -20,15 +20,14 @@ namespace GTAChiraq
     /// </list>
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class NpcBrain : MonoBehaviour
+    public sealed partial class NpcBrain : MonoBehaviour
     {
-        public enum State { Idle, Walking, AtSpot, Flee, Cower, Stare, Confront, Combat, Raid, Leave, Dead }
+        public enum State { Idle, Walking, AtSpot, Flee, Cower, Stare, Confront, Combat, Raid, Leave, Dead, Respond, Order, Chase, Downed, Surrender, Knocked }
 
         [SerializeField] Transform muzzle;
         [SerializeField] GameObject pistolModel;
         [SerializeField] float walkSpeed = 1.35f, runSpeed = 4.6f;
-        // El daño de la bala lo pone la pistola (la misma 9 mm que el jugador); la zona la decide Health.
-        static float BulletDamage => ItemCatalog.Get(ItemCatalog.Pistol)?.Damage ?? 50f;
+        // El daño, el cargador y la cadencia los pone su arma (WeaponId, ItemCatalog); la zona la decide Health.
         [SerializeField] int magazine = 12;
 
         public Faction Faction { get; private set; }
@@ -47,6 +46,11 @@ namespace GTAChiraq
         public bool Aiming { get; private set; }
         public float AimPitch { get; private set; }
         public float PunchExtend { get; private set; }
+        /// <summary>Por dónde va el puñetazo (0–1) y cuántos lleva, para el clip de boxeo (NpcAnimator).</summary>
+        public float PunchProgress => Mathf.Clamp01((Time.time - punchStart) / NpcPunchSeconds);
+        public bool Punching => Time.time - punchStart < NpcPunchSeconds;
+        public int PunchCount { get; private set; }
+        const float NpcPunchSeconds = 0.35f;
         public bool PistolOut => Armed && pistolModel && pistolModel.activeSelf;
         public NpcActivity Activity => spot ? spot.Activity : NpcActivity.Hangout;
         public bool AtSpot => Current == State.AtSpot;
@@ -83,6 +87,9 @@ namespace GTAChiraq
         {
             agent = GetComponent<NavMeshAgent>();
             health = GetComponent<Health>();
+            AwakeFight();
+            if (!GetComponent<StealthTakedown>()) gameObject.AddComponent<StealthTakedown>(); // F por la espalda
+            if (!GetComponent<CrewRecruit>()) gameObject.AddComponent<CrewRecruit>();         // F a uno de tu bloque: a tu crew
             if (health)
             {
                 health.Damaged += OnDamaged;
@@ -122,11 +129,11 @@ namespace GTAChiraq
         {
             Faction = faction;
             Role = role;
-            Armed = armed && role == NpcRole.Gang;
+            Armed = armed && role != NpcRole.Civilian;
             Raider = raider;
             this.raidGoal = raidGoal;
-            rounds = magazine;
             skill = Random.Range(0f, 1f);
+            InitFight();
             nextThink = Time.time + Random.Range(0f, ThinkInterval);
             agent.speed = Role == NpcRole.Gang ? walkSpeed * 0.9f : walkSpeed * Random.Range(0.9f, 1.15f);
             if (pistolModel) pistolModel.SetActive(false);
@@ -135,11 +142,11 @@ namespace GTAChiraq
                 Current = State.Raid;
                 agent.speed = 3.2f;
                 SetDestination(raidGoal);
-                if (pistolModel) pistolModel.SetActive(Armed);
+                if (pistolModel) pistolModel.SetActive(HasHeldWeapon);
             }
         }
 
-        public bool HostileToPlayer => Role == NpcRole.Gang && (Grudge || FactionCatalog.Hostile(Faction, FactionCatalog.PlayerFaction));
+        public bool HostileToPlayer => Role == NpcRole.Gang && (Grudge || NpcMemory.Remembers(Faction) || FactionCatalog.Hostile(Faction, FactionCatalog.PlayerFaction));
 
         static void FindPlayer()
         {
@@ -160,17 +167,23 @@ namespace GTAChiraq
         {
             if (Current == State.Dead) return;
             float now = Time.time;
+            if (Current == State.Knocked)
+            {
+                KnockTick(now, Time.deltaTime);
+                return;
+            }
             if (now >= nextThink)
             {
                 nextThink = now + ThinkInterval;
                 Think(now);
             }
-            if (Current == State.Combat) CombatTick(now);
+            if (Current is State.Combat or State.Order or State.Downed) CombatTick(now);
             else
             {
                 Aiming = false;
                 if (agent.enabled) agent.updateRotation = true;
-                if (Current is State.Stare or State.Confront && player) Face(player.position, 360f);
+                if (IsClerk) ClerkFace();
+                else if (Current is State.Stare or State.Confront && player) Face(player.position, 360f);
                 else if (Current == State.AtSpot && spot) Face(transform.position + spot.FacingFrom(slot), 180f);
             }
             PunchExtend = Mathf.Sin(Mathf.Clamp01((now - punchStart) / 0.35f) * Mathf.PI);
@@ -180,9 +193,40 @@ namespace GTAChiraq
         void Think(float now)
         {
             FindPlayer();
+            TickCall(now);
+            if (IsClerk)
+            {
+                ClerkThink(now);
+                return;
+            }
+            if (DodgeCars(now)) return; // NpcBrain.Vehicles.cs
+            SquadThink(now);            // NpcBrain.Squad.cs: llamadas de los suyos, cadáveres, memoria
+            FightPerception(now);
+            if (Current == State.Downed)
+            {
+                DownedThink(now);
+                return;
+            }
+            if (Current == State.Surrender)
+            {
+                SurrenderThink(now);
+                return;
+            }
+            if (Role == NpcRole.Police)
+            {
+                PoliceThink(now);
+                return;
+            }
+            if (StreetThink(now)) return; // NpcBrain.Street.cs: cliente de una esquina o de la crew
             if (NpcAlerts.Heard(transform.position, 0.5f, gameObject, out var alert)) React(alert);
             if (Role == NpcRole.Gang) GangPerception(now);
             else CivilianPerception();
+            if (CrossingWait(now)) // NpcBrain.Crossing.cs: en el bordillo, esperando al verde
+            {
+                ResetProgress();
+                return;
+            }
+            Watchdog(now);
 
             switch (Current)
             {
@@ -199,7 +243,9 @@ namespace GTAChiraq
                     else if (now - walkingSince > 60f) GoIdle();
                     break;
                 case State.AtSpot:
-                    if (now > stateUntil || (spot && !spot.Open))
+                    // Se le ha cerrado algo encima (la persiana de la tienda): se va. Sentado, el banco ya cuenta.
+                    bool squeezed = spot && spot.Activity != NpcActivity.Sit && Blocked(transform.position);
+                    if (now > stateUntil || (spot && !spot.Open) || squeezed)
                     {
                         ReleaseSpot();
                         if (Role == NpcRole.Civilian && Random.value < 0.35f) Leave();
@@ -232,7 +278,7 @@ namespace GTAChiraq
                     }
                     break;
                 case State.Leave:
-                    if (Arrived()) Leave();
+                    if (Arrived() && now > stateUntil) Leave();
                     break;
             }
         }
@@ -241,9 +287,12 @@ namespace GTAChiraq
 
         void React(NpcAlert a)
         {
-            if (Current == State.Dead) return;
+            if (Current is State.Dead or State.Downed or State.Surrender) return;
             if (Role == NpcRole.Civilian)
             {
+                // Lo ha hecho el jugador: quizá llama a la policía (según el barrio; ver PoliceMath.CallChance).
+                if (a.Source && player && a.Source.transform == player)
+                    Witness(a.Radius >= 40f ? Crime.ShotsFired : Crime.Assault, a.Position, a.Target ? a.Target.GetComponentInParent<Health>() : null);
                 if (Current != State.Flee && Current != State.Cower) Flee(a.Position);
                 return;
             }
@@ -292,7 +341,8 @@ namespace GTAChiraq
 
         void GangPerception(float now)
         {
-            if (Current is State.Combat or State.Flee or State.Dead) return;
+            if (Current is State.Combat or State.Flee or State.Dead or State.Downed or State.Surrender) return;
+            if (DisperseFromPolice()) return;
             float daylight = WeatherSystem.Instance ? WeatherSystem.Instance.LastLook.Daylight : 1f;
 
             // El jugador.
@@ -349,7 +399,8 @@ namespace GTAChiraq
                 if (!other || other == this || other.Dead || other.Role != NpcRole.Gang || !FactionCatalog.Hostile(Faction, other.Faction)) continue;
                 float sqr = (other.transform.position - transform.position).sqrMagnitude;
                 if (sqr > bestSqr) continue;
-                bool intrudes = FactionCatalog.SideOf(FactionCatalog.TerritoryAt(other.transform.position)) == FactionCatalog.SideOf(Faction);
+                bool intrudes = FactionCatalog.SideOf(FactionCatalog.TerritoryAt(other.transform.position)) == FactionCatalog.SideOf(Faction)
+                    || FactionCatalog.IsDisputed(other.transform.position); // en zona en disputa, se disparan al verse
                 if (!(intrudes || other.Raider || Raider || other.Current == State.Combat)) continue;
                 if (!CanSee(other.transform.position + Vector3.up * 1.3f)) continue;
                 best = other.Health;
@@ -375,7 +426,27 @@ namespace GTAChiraq
             if (Current == State.Dead || health.IsDead) return;
             FindPlayer(); // puede llegar antes de que haya pensado por primera vez
             var src = info.Source;
-            if (src && player && src.transform == player && Role == NpcRole.Gang && !HostileToPlayer) Grudge = true;
+            lastHitByPlayer = src && player && src.transform == player;
+            if (lastHitByPlayer && Role == NpcRole.Police) WantedSystem.Instance?.Report(Crime.AttackPolice, player.position, ReportSource.Police);
+            if (src && player && src.transform == player && Role == NpcRole.Gang && !HostileToPlayer && !InCrew) Grudge = true;
+            if (src && player && src.transform == player && Role == NpcRole.Gang && !InCrew) NpcMemory.Remember(Faction, NpcMemory.HitSeconds);
+            if (InCrew && lastHitByPlayer) return; // a los tuyos se les escapa alguno: no se enfadan
+            if (Current == State.Knocked) return; // tirado por un coche: ya reacciona al levantarse (NpcBrain.Vehicles.cs)
+            if (IsClerk)
+            {
+                ClerkHurt();
+                return;
+            }
+            // Moral, supresión, respingo; con la pierna destrozada o muy herido, al suelo (NpcBrain.Fight.cs).
+            if (FightOnDamaged(info))
+            {
+                if (Current == State.Surrender)
+                {
+                    HandsUp = false; // rendido y le disparan: sale corriendo
+                    Flee(src ? src.transform.position : transform.position - info.Direction);
+                }
+                return;
+            }
             if (Role == NpcRole.Civilian)
             {
                 Flee(src ? src.transform.position : transform.position - info.Direction);
@@ -399,6 +470,7 @@ namespace GTAChiraq
                 agent.ResetPath();
             }
             if (pistolModel && !Raider) pistolModel.SetActive(false);
+            if (InCrew) Current = State.Walking; // la crew vuelve a seguirte (NpcBrain.Street.cs)
         }
 
         void ChooseSomething()
@@ -422,19 +494,23 @@ namespace GTAChiraq
             }
             if (best && Random.value < 0.85f)
             {
-                spot = best;
-                slot = best.Claim(this);
-                SetDestination(slot);
-                Current = State.Walking;
-                walkingSince = Time.time;
-                return;
+                // El puesto se aparta si cae dentro de algo, y solo se va si hay camino hasta él.
+                var s = FreeSlot(best.Claim(this));
+                if (TryGo(s))
+                {
+                    spot = best;
+                    slot = s;
+                    Current = State.Walking;
+                    walkingSince = Time.time;
+                    return;
+                }
+                best.Release(this);
             }
-            // Pasear: un punto cualquiera a 15–40 m.
+            // Pasear: un punto cualquiera a 15–40 m al que se pueda llegar.
             var dir = Random.insideUnitCircle.normalized * Random.Range(15f, 40f);
-            if (NavMesh.SamplePosition(pos + new Vector3(dir.x, 0f, dir.y), out var hit, 6f, NavMesh.AllAreas) && hit.position.y < 2f)
+            if (NavMesh.SamplePosition(pos + new Vector3(dir.x, 0f, dir.y), out var hit, 6f, NavMesh.AllAreas) && hit.position.y < 2f && TryGo(hit.position))
             {
                 spot = null;
-                SetDestination(hit.position);
                 Current = State.Walking;
                 walkingSince = Time.time;
             }
@@ -463,12 +539,22 @@ namespace GTAChiraq
             Current = State.Flee;
             stateUntil = Time.time + 12f;
             agent.speed = runSpeed + Random.Range(-0.3f, 0.4f);
+            // Civiles: primero un refugio a cubierto lejos del peligro (NpcBrain.Squad.cs).
+            if (TryShelter(from))
+            {
+                stateUntil = Time.time + 20f;
+                return;
+            }
             var away = transform.position - from;
             away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = Random.insideUnitSphere;
             away.y = 0f;
-            var goal = transform.position + away.normalized * Random.Range(22f, 35f);
-            if (NavMesh.SamplePosition(goal, out var hit, 10f, NavMesh.AllAreas)) SetDestination(hit.position);
+            // Huye en dirección contraria; si por ahí no hay salida, prueba a los lados (±50°, ±100°).
+            foreach (float turn in new[] { 0f, 50f, -50f, 100f, -100f })
+            {
+                var goal = transform.position + Quaternion.Euler(0f, turn, 0f) * away.normalized * Random.Range(22f, 35f);
+                if (NavMesh.SamplePosition(goal, out var hit, 10f, NavMesh.AllAreas) && TryGo(hit.position)) return;
+            }
         }
 
         /// <summary>Se va lejos del jugador (la población lo quita cuando no se ve).</summary>
@@ -482,11 +568,18 @@ namespace GTAChiraq
             away.y = 0f;
             if (away.sqrMagnitude < 1f) away = Random.insideUnitSphere;
             away.y = 0f;
-            var goal = transform.position + away.normalized * 70f;
-            if (NavMesh.SamplePosition(goal, out var hit, 15f, NavMesh.AllAreas)) SetDestination(hit.position);
+            // Se aleja del jugador por donde haya camino; si no hay ninguno, espera un poco y vuelve a probar
+            // (la población lo quita en cuanto no se ve).
+            stateUntil = Time.time + 3f;
+            foreach (float turn in new[] { 0f, 40f, -40f, 80f, -80f, 130f, -130f })
+            {
+                var goal = transform.position + Quaternion.Euler(0f, turn, 0f) * away.normalized * 70f;
+                if (NavMesh.SamplePosition(goal, out var hit, 15f, NavMesh.AllAreas) && TryGo(hit.position)) return;
+            }
+            if (agent.enabled) agent.ResetPath();
         }
 
-        bool Arrived() => agent.enabled && !agent.pathPending && (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + 0.35f);
+        bool Arrived() => agent.enabled && !agent.pathPending && (!agent.hasPath || Remaining <= agent.stoppingDistance + 0.35f);
 
         void SetDestination(Vector3 p)
         {
@@ -497,7 +590,7 @@ namespace GTAChiraq
         {
             var d = point - transform.position;
             d.y = 0f;
-            if (d.sqrMagnitude < 0.01f || agent.velocity.sqrMagnitude > 0.2f) return;
+            if (d.sqrMagnitude < 0.01f || (agent.enabled && agent.velocity.sqrMagnitude > 0.2f)) return;
             if (agent.enabled) agent.updateRotation = false;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), degPerSec * Time.deltaTime);
             LookAt = point;
@@ -509,115 +602,25 @@ namespace GTAChiraq
         public void Engage(Health target)
         {
             if (!target || target.IsDead || target == health || Current == State.Dead) return;
+            if (Current is State.Downed or State.Surrender)
+            {
+                if (Current == State.Downed) Target = target; // desde el suelo, si tiene ánimo
+                return;
+            }
+            if (Current != State.Combat)
+            {
+                engageSince = Time.time;
+                raidFightSeconds = Random.Range(12f, 20f);
+            }
             ReleaseSpot();
             Target = target;
             Current = State.Combat;
             lastSeenTime = Time.time;
             lastSeenPos = target.transform.position;
             agent.speed = Armed ? 3.2f : runSpeed;
-            if (pistolModel) pistolModel.SetActive(Armed);
-        }
-
-        void CombatThink(float now)
-        {
-            if (!Target || Target.IsDead)
-            {
-                Target = null;
-                Suspicion = 0f;
-                if (Raider) Current = State.Raid;
-                else GoIdle();
-                return;
-            }
-            var tp = Target.transform.position;
-            bool see = CanSee(tp + Vector3.up * 1.3f);
-            if (see)
-            {
-                lastSeenPos = tp;
-                lastSeenTime = now;
-            }
-            if (now - lastSeenTime > 10f)
-            {
-                Target = null;
-                GoIdle();
-                return;
-            }
-            float dist = Vector3.Distance(transform.position, tp);
-            if (Armed)
-            {
-                // Se para a disparar si lo ve a tiro; si no, va hacia donde lo vio.
-                if (!see || dist > 20f) SetDestination(lastSeenPos);
-                else if (agent.hasPath) agent.ResetPath();
-                // Herido de muerte: a veces sale corriendo.
-                if (health && health.Pool.Current < health.Pool.Max * 0.25f && Random.value < 0.02f) Flee(tp);
-            }
-            else
-            {
-                if (dist > 1.3f) SetDestination(tp);
-                else agent.ResetPath();
-            }
-        }
-
-        void CombatTick(float now)
-        {
-            if (!Target) return;
-            var targetChest = Target.transform.position + Vector3.up * 1.3f;
-            bool recentlySeen = now - lastSeenTime < 1.2f;
-            Aiming = Armed && recentlySeen;
-            if (agent.enabled) agent.updateRotation = !Aiming && agent.velocity.sqrMagnitude > 0.5f;
-            var d = Target.transform.position - transform.position;
-            d.y = 0f;
-            if (d.sqrMagnitude > 0.01f && (Aiming || agent.velocity.sqrMagnitude < 0.5f))
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 420f * Time.deltaTime);
-            LookAt = targetChest;
-            Looking = true;
-            var chest = transform.position + Vector3.up * 1.4f;
-            AimPitch = Mathf.Lerp(AimPitch, Mathf.Clamp(-Mathf.Atan2(targetChest.y - chest.y, d.magnitude) * Mathf.Rad2Deg, -50f, 50f), 1f - Mathf.Exp(-10f * Time.deltaTime));
-
-            if (Armed)
-            {
-                if (now < reloadUntil || !Aiming || now < nextShot) return;
-                if (Vector3.Angle(transform.forward, d) > 14f) return;
-                Shoot(targetChest, d.magnitude);
-            }
-            else if (d.magnitude < 1.6f && now >= nextPunch)
-            {
-                nextPunch = now + Random.Range(0.8f, 1.2f);
-                punchStart = now;
-                Target.TakeDamage(new DamageInfo(7f, DamageKind.Melee, targetChest, d.normalized, gameObject));
-                audioSource.PlayOneShot(punchClip, 0.8f);
-                NpcAlerts.Hit(transform.position, gameObject, Target.gameObject);
-            }
-        }
-
-        void Shoot(Vector3 aimAt, float distance)
-        {
-            float now = Time.time;
-            var origin = muzzle ? muzzle.position : transform.position + Vector3.up * 1.4f + transform.forward * 0.5f;
-            bool moving = agent.enabled && agent.velocity.sqrMagnitude > 0.3f;
-            var dir = CombatMath.Scatter((aimAt - origin).normalized, NpcMath.ShotSpread(distance, moving, skill), Random.insideUnitCircle);
-            if (Physics.Raycast(origin, dir, out var hit, 80f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                var h = hit.collider.GetComponentInParent<Health>();
-                if (h && h != health && !h.IsDead)
-                {
-                    h.TakeDamage(new DamageInfo(BulletDamage, DamageKind.Bullet, hit.point, dir, gameObject));
-                }
-                if (hit.rigidbody && !hit.rigidbody.isKinematic) hit.rigidbody.AddForceAtPosition(dir * 3f, hit.point, ForceMode.Impulse);
-            }
-            audioSource.PlayOneShot(shotClip, 0.9f);
-            flashUntil = now + 0.05f;
-            NpcAlerts.Gunshot(transform.position, gameObject, Target ? Target.gameObject : null);
-
-            rounds--;
-            burst++;
-            // Ráfagas de 2–4 tiros con pausa; recarga al vaciar el cargador.
-            nextShot = now + (burst >= Random.Range(2, 5) ? Random.Range(0.9f, 1.6f) : Random.Range(0.28f, 0.5f));
-            if (nextShot - now > 0.8f) burst = 0;
-            if (rounds <= 0)
-            {
-                rounds = magazine;
-                reloadUntil = now + 2.2f;
-            }
+            if (pistolModel) pistolModel.SetActive(HasHeldWeapon);
+            FindPlayer();
+            if (player && target.transform == player) Shout(target); // NpcBrain.Squad.cs: avisa a los suyos
         }
 
         public bool Reloading => Time.time < reloadUntil;
@@ -629,7 +632,13 @@ namespace GTAChiraq
             if (Current == State.Dead) return;
             ReleaseSpot();
             Current = State.Dead;
+            HandsUp = false;
+            ReleaseCover();
+            Crouched = false;
+            NpcAlerts.Fell(transform.position, gameObject);
             DeadSince = Time.time;
+            callAt = 0f;
+            if (lastHitByPlayer) WantedSystem.Instance?.OnKilledByPlayer(this);
             Aiming = false;
             Target = null;
             if (agent.enabled) agent.enabled = false;
@@ -637,7 +646,8 @@ namespace GTAChiraq
             if (pistolModel) pistolModel.SetActive(false);
             if (flash) flash.enabled = false;
             // El cuerpo se queda con lo que llevaba: se registra con F (CorpseLoot), no se tira nada al suelo.
-            var loot = NpcLoot.Roll(Role, Armed, Raider, Armed ? rounds : 0, health.Pool.Armor, new System.Random(Random.Range(0, int.MaxValue)));
+            RegisterCorpse(); // NpcBrain.Squad.cs
+            var loot = NpcLoot.Roll(Role, Armed, Raider, Armed ? rounds : 0, health.Pool.Armor, new System.Random(Random.Range(0, int.MaxValue)), WeaponId);
             gameObject.AddComponent<CorpseLoot>().Fill(loot);
             if (Owner) Owner.OnNpcDied(this);
         }

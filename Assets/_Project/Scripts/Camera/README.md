@@ -6,11 +6,13 @@ Cámara orbital propia (no usa Cinemachine) que va en `Main Camera`. Se actualiz
 1. Acumula `yaw` y `pitch` a partir de `LookMouse × mouseSensitivity` y `LookStick × stickSpeed × dt`. El pitch se limita según el perfil.
 2. **En modo `Vehicle`**: si no se mueve la cámara durante `autoAlignDelay` s, el yaw vuelve solo hacia la parte trasera del coche a `autoAlignSpeed` °/s.
 3. Calcula el pivote (`target.position + up × height`; a pie, menos el `crouchFollow` (60 %) de lo que el CharacterController del jugador está por debajo de `PlayerMovement.StandHeight`, así que baja con él agachado y en cobertura baja, suavizado) y lanza un `SphereCast` hacia atrás. Si choca con una pared, acerca la cámara.
+3b. **Hombro** (2026-11-28): a pie la cámara va siempre algo desplazada a un hombro (`walkShoulder` 0.35 m; al apuntar, `aimShoulder`). X / cruceta abajo cambia de hombro (`LeftShoulder`), suavizado. En cobertura, al llegar a un borde, se pone sola en el hombro de ese lado (`PlayerCover.EdgeDirection`).
 4. Gestiona el cursor: se bloquea al empezar, Esc lo suelta y un clic lo vuelve a bloquear.
 
 ## API
 - `SetTarget(Transform target, Mode mode)`: la usa `VehicleEntry` para cambiar entre el jugador (`OnFoot`) y el coche (`Vehicle`).
-- `SetAiming(bool)`: solo a pie. Pasa en unos 0.15 s (`aimBlendSpeed`) al perfil `aim`, al hombro: el pivote se aparta `aimShoulder` (0.6 m) a la derecha, sin meterse en paredes. El campo de visión baja a `aimFieldOfView` (46°) y la sensibilidad a `aimSensitivity` (×0.6).
+- `SetAiming(bool)`: solo a pie. Pasa en unos 0.15 s (`aimBlendSpeed`) al perfil `aim`, al hombro: el pivote se aparta `aimShoulder` (0.6 m) hacia el hombro elegido, sin meterse en paredes. El campo de visión baja a `aimFieldOfView` (46°) y la sensibilidad a `aimSensitivity` (×0.6).
+- `LeftShoulder`: hombro de la vista al apuntar (derecho por defecto). `SwapShoulder` (X, cruceta ↓) lo cambia a pie; el paso de un lado al otro es suave (`shoulderSwapSpeed`, unos 0.3 s) y pasa por el centro. No se guarda en la partida.
 - `AddRecoil(up, side)`: retroceso de un disparo, en grados.
 - `AimRay`: rayo por el centro de la pantalla, donde está la mira.
 - `Yaw` y `AimBlend`.

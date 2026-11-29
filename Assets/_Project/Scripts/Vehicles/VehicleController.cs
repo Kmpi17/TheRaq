@@ -73,6 +73,8 @@ namespace GTAChiraq
 
         public bool HasDriver { get; private set; }
         public Transform ExitPoint => exitPoint ? exitPoint : transform;
+        /// <summary>Velocidad del coche (m/s, mundo).</summary>
+        public Vector3 Velocity => body ? body.linearVelocity : Vector3.zero;
         public float ForwardSpeed => body ? Vector3.Dot(body.linearVelocity, transform.forward) : 0f;
         /// <summary>Posición del volante, de −1 a 1 (suavizada).</summary>
         public float Steer => steer;
@@ -105,11 +107,14 @@ namespace GTAChiraq
         }
 
         public void ClearAutoInput() => autoInput = false;
+        /// <summary>Lo conduce la IA (patrulla, coche de banda).</summary>
+        public bool AutoDriving => autoInput;
 
         void Awake()
         {
             body = GetComponent<Rigidbody>();
             body.centerOfMass = centerOfMass;
+            damage = GetComponent<CarDamage>() ?? gameObject.AddComponent<CarDamage>(); // bollos y cristales rotos
             SetupWheels();
             SetupAudio();
         }
@@ -238,6 +243,15 @@ namespace GTAChiraq
 
         void OnCollisionEnter(Collision collision)
         {
+            // Un NPC: sale despedido y el coche sigue casi sin frenar (NpcBrain.RunOver); muy despacio, solo le empuja.
+            var npc = collision.collider.GetComponentInParent<NpcBrain>();
+            if (npc && npc.RunOver(this, lastVelocity, collision.GetContact(0).point))
+            {
+                body.linearVelocity = lastVelocity * RunOverSpeedKept;
+                body.angularVelocity = lastAngular;
+                Impact(collision.relativeVelocity.magnitude * 0.5f);
+                return;
+            }
             var breakable = collision.collider.GetComponentInParent<Breakable>();
             if (breakable && breakable.TryBreak(lastVelocity, collision.GetContact(0).point, GetComponentsInChildren<Collider>()))
             {
@@ -245,10 +259,15 @@ namespace GTAChiraq
                 body.linearVelocity = lastVelocity * breakable.SpeedKept;
                 body.angularVelocity = lastAngular;
                 Impact(collision.relativeVelocity.magnitude * 0.35f);
+                if (damage) damage.OnImpact(collision.GetContact(0).point, collision.GetContact(0).normal, collision.relativeVelocity.magnitude * 0.35f);
                 return;
             }
             Impact(collision.relativeVelocity.magnitude);
+            if (damage) damage.OnImpact(collision.GetContact(0).point, collision.GetContact(0).normal, collision.relativeVelocity.magnitude);
         }
+
+        const float RunOverSpeedKept = 0.93f;
+        CarDamage damage;
 
         void Impact(float speed)
         {

@@ -185,6 +185,12 @@ namespace GTAChiraq.Editor
             Box("AltavozGrande", root, new Vector3(-63.6f, StudioFloor + 0.6f, 39.5f), new Vector3(0.6f, 1.2f, 0.6f), black);
             Box("Mesita", root, new Vector3(-74f, StudioFloor + 0.22f, 44.5f), new Vector3(0.9f, 0.44f, 0.6f), wood);
             Box("Ceniceros", root, new Vector3(-74f, StudioFloor + 0.46f, 44.5f), new Vector3(0.18f, 0.04f, 0.18f), Mat("Cenicero", new Color(0.4f, 0.4f, 0.42f)), collider: false);
+            // Un móvil viejo en la mesita (antes los encargos de Teddy; ahora van al móvil del jugador).
+            Box("Movil", root, new Vector3(-73.7f, StudioFloor + 0.45f, 44.7f), new Vector3(0.08f, 0.012f, 0.16f), black, collider: false)
+                .transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            Box("PantallaMovil", root, new Vector3(-73.7f, StudioFloor + 0.457f, 44.7f), new Vector3(0.065f, 0.002f, 0.13f), screen, collider: false)
+                .transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            // Desde 2026-11-29 los encargos llegan al móvil del jugador (PlayerPhone, T): este se queda de adorno.
             for (int i = 0; i < 3; i++)
                 Primitive(PrimitiveType.Cylinder, "Vaso", root, new Vector3(-74.2f + i * 0.18f, StudioFloor + 0.5f, 44.35f + (i % 2) * 0.2f), new Vector3(0.08f, 0.06f, 0.08f),
                     Mat("VasoRojo", new Color(0.7f, 0.08f, 0.07f)), keepCollider: false);

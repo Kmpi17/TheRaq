@@ -20,6 +20,8 @@ namespace GTAChiraq
         float fade;
 
         public Interactable Focused { get; private set; }
+        /// <summary>El del jugador (hay uno).</summary>
+        public static PlayerInteractor Instance { get; private set; }
         public bool Teleporting { get; private set; }
         /// <summary>Fotograma en que se usó F aquí: ese F ya no sirve para el coche.</summary>
         public int UsedFrame { get; private set; } = -1;
@@ -29,6 +31,12 @@ namespace GTAChiraq
             controller = GetComponent<CharacterController>();
             movement = GetComponent<PlayerMovement>();
             vitals = GetComponent<PlayerVitals>();
+            Instance = this;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
 
         void Update()

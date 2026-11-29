@@ -15,6 +15,8 @@
 ## `Health.cs`
 Va en todo lo que se puede herir. `TakeDamage(DamageInfo)` saca la zona del punto de impacto (`ZoneAt`, si no venía en `DamageInfo.Zone`), aplica `DamageModel` y lanza los eventos `Damaged` (con la zona en `info.Zone`) y `Died`; `LastHitZone` guarda la última. Además están `Heal`, `AddArmor` y `Revive`. Los golpes buscan el componente con `GetComponentInParent<Health>()` en el collider que tocan.
 
+`Wounds`, `BoneAt(punto)` (el hueso más cercano, para la mancha) y `SideAt(punto)` (−1 izquierda, +1 derecha). Cada bala pasa por `BloodFx` y `WoundState`; en `Update` sangra.
+
 `ZoneAt(punto)` busca por nombre los huesos del modelo (`Craneo`, `Cuerpo`, `Hombro/Codo/Mano` y `Cadera/Rodilla/Tobillo` + `Izq`/`Der`, los de `BuildPlayerBody`) y arma los segmentos: la cabeza, del cráneo a la coronilla; el tronco, de la pelvis a los hombros; los brazos y las piernas, por tramos. Como usa las posiciones de cada momento, acierta también agachado, cubierto o animado. Sin huesos (las dianas) devuelve `Unknown`, que cuenta como tronco.
 
 ## Vida realista por zonas (`DamageModel`)
@@ -45,21 +47,65 @@ Depende del arma equipada en `PlayerInventory` (null = puños).
   - R recarga desde el inventario (`ReloadSeconds`). Con el cargador vacío, clic y recarga sola. Cambiar de arma cancela la recarga.
   - Agujeros de bala (los 40 últimos) y fogonazo con luz.
 - En cobertura sin apuntar no dispara ni pega.
+- **Desde el coche (drive-by)**: conduciendo con un arma equipada, clic derecho suelta la cámara (`ThirdPersonCamera.FreeLook`, no vuelve sola detrás) y saca la mira; clic izquierdo dispara por la ventanilla del lado al que apuntas (`FireFromCar`). Solo a los lados y hacia atrás: a menos de 35° de delante la mira se pone roja (el parabrisas, `CombatMath.DriveByAllowed`). La dispersión crece con la velocidad, con tope a 20 m/s (`CombatMath.DriveBySpread`). Mismo daño, munición, recarga (R) y avisos a NPC y policía que a pie; la rueda cambia de arma también en el coche. El rayo ignora el propio coche y al jugador.
 - Sonido: `ProceduralSfx`, que es ruido generado en código (provisional). También hace los sonidos de la ciudad: `Horn` (claxon del tráfico), `TrainHorn` (bocina del tren de mercancías: largo, largo, corto, largo) y `CrossingBell` (campana del paso a nivel); los del coche (`EngineLoop`, `SkidLoop`, `Crash`, `HornLoop`, `CarDoor`); los de romper cosas (`MetalClang`, `WoodBreak`, `FenceRattle`, `WaterSpray`) y `Rummage` (registrar un cuerpo). Los bucles duran 1 s con frecuencias enteras, para empalmar sin chasquido.
 
 ## `TrainingDummy.cs`
 Diana de prácticas: se balancea al recibir golpes, cae al morir y se levanta a los 5 s. El generador pone tres junto al inicio (`PrototypeSceneBuilder.Training.cs`).
 
-Tests: `Tests/EditMode/CharacterSystemsTests.cs`.
+Tests: `Tests/EditMode/CharacterSystemsTests.cs`, `WoundsAndWeaponsTests.cs`; `Tests/PlayMode/WoundsPlayTests.cs`.
+
+## Heridas (`Wounds.cs`, 2026-11-22)
+`WoundState` (en `Health.Wounds`, lógica pura) recuerda las heridas de bala:
+- **Sangrado**: cada bala en el tronco sangra 1 de vida/s (`TorsoBleed`) y no se corta sola; en un brazo o una pierna, 0.45/s y se corta sola (rozaduras). Tope 4/s. Los golpes y las caídas no sangran. Con un tiro en el pecho sin curar, a los ~50 s se muere desangrado (`Health.BledOut`). El jugador no se regenera mientras sangra.
+- **Cojera** (`Limp` 0–1, del lado de la pierna herida, `LimpSide`): ~0.4 por bala de 9 mm en la pierna. Va más lento (`SpeedFactor`) y desde 0.6 no puede esprintar; la animación cojea (`ClipLocomotion`).
+- **Brazo herido** (`ArmPenalty`): más dispersión (`SpreadFactor`, hasta ×2.5) y temblor en la mira.
+- **Curar**: la *Venda* (barata, en el súper) corta el sangrado; el *Botiquín* lo corta, cura y deja la cojera y el brazo a la mitad (`Treat`). Revivir lo quita todo. El HUD lo avisa encima de las barras.
+
+## Sangre (`BloodFx.cs`)
+Realista contenida, estilo PS2 (petición del usuario): al dar una bala, salpicadura de partículas (que dejan gotas donde caen), mancha en la ropa pegada al hueso donde dio (`BloodFx.StainName`, hasta 8 por cuerpo), gotas en el suelo mientras sangra y un charco que crece bajo el cuerpo de quien muere desangrado o tumbado (`BloodPool`). Las manchas del suelo son quads con textura procedural (máximo 90, la más vieja se recicla) y no se pegan a personajes ni coches. `BloodFx.Disabled` lo apaga (tests).
+
+## Chaleco visible (`ArmorVisual.cs`)
+Todo personaje con huesos lleva un portaplacas negro (placas delante y detrás, laterales, tirantes y bolsillo) bajo `Columna`, visible mientras le quede chaleco (> 0.5).
+
+## Armas (`ItemCatalog`, `WeaponModels.cs`)
+| Arma | Munición | Cargador | Daño (pecho) | Notas |
+|---|---|---|---|---|
+| Pistola | 9 mm | 12 | 50 | Semiautomática |
+| Pistola automática | 9 mm | 30 | 50 | Automática (mantener el clic), se abre mucho (`MaxBloom` 9) |
+| Subfusil compacto | 9 mm | 30 | 45 | Automática, a dos manos, más controlable |
+| Escopeta recortada | Cartuchos | 2 | 18 × 8 perdigones | Cono de 4.5°, alcance 30 m, a dos manos, mucho retroceso |
+| Revólver .38 (2026-11-28) | .38 | 6 | 65 | Semiautomático, recarga lenta (2.8 s), no se encasquilla |
+| Pistola AK corta | 7.62 | 30 | 75 | Automática, a dos manos, mucho retroceso |
+| Subfusil barato | 9 mm | 32 | 45 | Automático, a dos manos, se encasquilla (`JamChance` 2,5 %) |
+| Subfusil de bolsillo | 9 mm | 32 | 42 | Automático, a una mano, se encasquilla a veces (1 %) |
+| Pistola de cargador largo | 9 mm | 30 | 50 | Semiautomática con el cargador de 30 asomando |
+| Bate | — | — | 28 | Arma blanca a dos manos, alcance 1.25 m; el tercer golpe tumba (`NpcBrain.Shove`) |
+| Navaja | — | — | 22 | Corta (`DamageKind.Cut`: sangra como una bala) |
+| Botella | — | — | 20 | Se rompe al pegar y queda la botella rota; apuntando + clic, se tira (`ThrownBottle`) |
+| Botella rota | — | — | 18 | Corta |
+
+Todas son genéricas (sin marcas). `ItemDef.Automatic` dispara mientras se mantiene el botón (`PlayerCombat.TriggerPulled`), `Pellets`/`PelletSpread` reparten el tiro, `TwoHanded` pone la mano izquierda bajo el cañón (`WeaponModels.SupportLocal`). `WeaponModels.Show` cambia el modelo de la pistola por el del arma (cubos), con su boca de cañón (`MuzzleLocal`). Cada perdigón avisa a `NpcAlerts.Bullet` (supresión).
 
 ## Pendiente
-- Daño por zonas: que se note dónde da (cojear con tiros en la pierna, peor puntería con un brazo herido, sangrado que baja la vida poco a poco) y que el chaleco de los NPC se vea en el modelo.
-- Enemigos o NPC que usen `Health` y disparen (la cobertura ya funciona contra rayos).
-- Animaciones de verdad (ahora el puño y la pistola son primitivas que se mueven).
-- Más armas: basta con añadirlas a `ItemCatalog`. Las automáticas necesitarían `IsPressed` en vez de `WasPressedThisFrame`.
+- Sonido propio para cada arma (ahora todas suenan con el mismo disparo procedural).
+- Recarga con un clip de Mixamo si el usuario lo añade (los puñetazos ya usan los clips «Boxing», ver `Scripts/Player/Docs/animacion.md`).
+- Los NPC no llevan ni usan armas blancas (solo puños y armas de fuego); el arma blanca que lleven no se ve.
+
+## Mecánicas de la calle (2026-11-28)
+- **Encasquillarse**: las armas con `JamChance` pueden atascarse al disparar (clic seco); recargar lo arregla.
+- **Disparo a ciegas** (`PlayerCombat.Fire(weapon, blind: true)`): en cobertura y sin apuntar, el clic dispara por encima de la cobertura baja o por el borde, sin asomarse, con la dispersión de `CombatMath.BlindFireSpread` (×4 + 6°). `BlindFiring` levanta el arma en la pose.
+- **Empujar y desarmar** (`PlayerCombat.Shove`): sin arma, apuntar + clic. A un NPC con la pistola delante, intenta quitársela (`CombatMath.DisarmChance`: peor si te apunta o estás cansado; si sale, te quedas el arma y su cargador, `NpcBrain.Disarm`); si no, lo empuja (`NpcBrain.Shove`).
+- **Botella** (`ThrownBottle.cs`): se lanza en parábola (`CombatMath.ThrowVelocity`); al chocar hace 15 de daño de golpe o avisa a los de alrededor (`NpcAlerts.Report`, 9 m) y suena a cristal (`ProceduralSfx.Glass`).
+- **Asesinato por la espalda** (`StealthTakedown.cs`, un `Interactable` en cada NPC): agachado, sin apuntar, a menos de 1.3 m y detrás (`TakedownMath.IsBehind`, 115°) de alguien que no pelea ni te ha visto (`NpcBrain.CanBeTakenDown`): F. El jugador se pone detrás, hace el clip «Brutal Assassination» y la víctima forcejea con «Hit Reaction» (`NpcBrain.BeginExecution`) hasta morir (corte de 500 a mitad del clip).
+- Los tiros que dan en un coche lo abollan y rompen los cristales a la altura de las ventanillas (`CarDamage.BulletHit`, también los de los NPC y los coches de banda).
 
 ## Avisos para los NPC
 Cada disparo del jugador llama a `NpcAlerts.Gunshot(posición, jugador, aQuienApuntaba)` (aunque falle) y cada golpe que hace daño a `NpcAlerts.Hit`. Los NPC lo oyen (45 m y 12 m): los civiles huyen y los grupos responden o ayudan a su bando (`Scripts/NPC/`). Todo disparo o golpe nuevo debe avisar igual.
 
 ## Datos para la animación
-`PlayerCombat` expone `WeaponRaised` (apuntando o justo tras disparar desde la cadera), `Punching`, `PunchExtend` (0–1, cuánto ha salido el puño), `PunchSide` (+1 derecha, −1 izquierda) y `PunchIsHook`. Los usa `PlayerAnimator` para mover los brazos. El campo `fist` (un puño suelto que salía al pegar) ya no lo pone el generador: con brazos animados no hace falta, y sin él el combate funciona igual.
+`PlayerCombat` expone `WeaponRaised` (apuntando o justo tras disparar desde la cadera), `Punching`, `PunchExtend` (0–1, cuánto ha salido el puño), `PunchSide` (+1 derecha, −1 izquierda), `PunchIsHook`, `PunchProgress` (0–1; el golpe llega en 0.45) y `Combo` (0–2, para elegir el golpe del clip de boxeo). Los usa `PlayerAnimator` para mover los brazos. El campo `fist` (un puño suelto que salía al pegar) ya no lo pone el generador: con brazos animados no hace falta, y sin él el combate funciona igual.
+
+## Sonido por arma (2026-11-29)
+
+`ProceduralSfx.GunshotFor(weaponId)` genera (y guarda) un disparo distinto para cada arma con `GunshotSound.For(id)`: revólver grave y largo, AK corta seca, escopeta con mucho cuerpo, subfusiles cortos y agudos; la 9 mm es el de siempre. Lo usan `PlayerCombat`, `NpcBrain.Fight` y `GangCar`; todo disparo nuevo debe usarlo con su arma. `GlassClip`: cristal que se rompe (la botella de los NPC). Las armas de mano de los NPC están en `Scripts/NPC/README.md`.

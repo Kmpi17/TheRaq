@@ -1,0 +1,1 @@
+del aviso a aparcar: 18,0 s (incluye 3 s de despacho)

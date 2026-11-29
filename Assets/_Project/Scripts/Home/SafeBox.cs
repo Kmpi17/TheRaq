@@ -64,6 +64,7 @@ namespace GTAChiraq
         {
             if (!from) return;
             amount = Mathf.Min(amount, from.Money);
+            if (PlayerInventory.InfiniteMoney) return; // con el truco no se mete dinero falso en la caja
             if (amount > 0 && from.SpendMoney(amount)) Contents.AddMoney(amount);
         }
 

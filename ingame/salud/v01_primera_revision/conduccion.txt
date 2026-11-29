@@ -1,0 +1,7 @@
+máx 71 km/h, balanceo máx 3°, cabeceo máx 2°, altura máx sobre el suelo 0,16 m
+  acelera: v=0 km/h pos=(-21.1, 0.1, -76.0) balanceo=0°
+  frena: v=22 km/h pos=(-25.9, 0.1, -76.0) balanceo=0°
+  curva: v=29 km/h pos=(-21.1, 0.1, -78.5) balanceo=1°
+  volantazo: v=0 km/h pos=(-16.8, 0.1, -80.5) balanceo=0°
+  freno de mano: v=0 km/h pos=(-16.7, 0.1, -80.5) balanceo=0°
+  suelta: v=0 km/h pos=(-16.7, 0.1, -80.5) balanceo=0°

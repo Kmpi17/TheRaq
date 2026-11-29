@@ -30,10 +30,18 @@ namespace GTAChiraq
         /// <summary>Agacharse o levantarse (alterna).</summary>
         public readonly InputAction Crouch;
         public readonly InputAction Inventory;
+        /// <summary>Mapa grande (M).</summary>
+        public readonly InputAction Map;
         /// <summary>Claxon del coche.</summary>
         public readonly InputAction Horn;
         /// <summary>Eje: positivo, arma siguiente; negativo, la anterior (rueda del ratón o cruceta).</summary>
         public readonly InputAction WeaponScroll;
+        /// <summary>Cambiar la cámara de hombro (derecho o izquierdo), a pie.</summary>
+        public readonly InputAction SwapShoulder;
+        /// <summary>Cambiar de emisora en el coche (CarRadio).</summary>
+        public readonly InputAction Radio;
+        /// <summary>Sacar y guardar el móvil (PlayerPhone).</summary>
+        public readonly InputAction Phone;
 
         readonly InputAction[] all;
 
@@ -61,12 +69,17 @@ namespace GTAChiraq
             Cover = Button("Cover", "<Keyboard>/q", "<Gamepad>/rightShoulder");
             Crouch = Button("Crouch", "<Keyboard>/c", "<Gamepad>/leftStickPress");
             Inventory = Button("Inventory", "<Keyboard>/tab", "<Gamepad>/select");
+            Map = Button("Map", "<Keyboard>/m", "<Gamepad>/dpad/up");
             Horn = Button("Horn", "<Keyboard>/h", "<Gamepad>/rightStickPress");
             WeaponScroll = new InputAction("WeaponScroll", InputActionType.Value, expectedControlType: "Axis");
             WeaponScroll.AddBinding("<Mouse>/scroll/y");
             WeaponScroll.AddCompositeBinding("1DAxis").With("Positive", "<Gamepad>/dpad/right").With("Negative", "<Gamepad>/dpad/left");
 
-            all = new[] { Move, LookMouse, LookStick, Climb, Sprint, Interact, Handbrake, Attack, Aim, Reload, Cover, Crouch, Inventory, Horn, WeaponScroll };
+            SwapShoulder = Button("SwapShoulder", "<Keyboard>/x", "<Gamepad>/dpad/down");
+            Radio = Button("Radio", "<Keyboard>/n", "<Gamepad>/dpad/down"); // la cruceta abajo: a pie hombro, en el coche radio
+            Phone = Button("Phone", "<Keyboard>/t", "<Gamepad>/start");
+
+            all = new[] { Move, LookMouse, LookStick, Climb, Sprint, Interact, Handbrake, Attack, Aim, Reload, Cover, Crouch, Inventory, Map, Horn, WeaponScroll, SwapShoulder, Radio, Phone };
             foreach (var action in all) action.Enable();
         }
 

@@ -11,6 +11,14 @@ namespace GTAChiraq
     ///   Desde la cadera también se puede, con más dispersión. Cada tiro abre la dispersión (bloom), que se cierra
     ///   sola, y da retroceso a la cámara. R recarga del inventario. El tiro sale de la cámara (lo que hay bajo la
     ///   mira) y se comprueba desde el arma, así que una pared delante del cañón lo para. Tiro en la cabeza ×2.5.
+    /// - Armas blancas (2026-11-28: bate, navaja, botella): el mismo combo que los puños con el daño y el alcance del
+    ///   arma; la navaja y la botella rota cortan (sangrado); la botella se rompe al primer golpe y queda la botella
+    ///   rota; apuntando, la botella se lanza (<see cref="ThrownBottle"/>). El tercer golpe del bate tumba.
+    /// - En cobertura sin asomarse, disparar es tirar a ciegas por encima (o por el borde): sin mira y con mucha
+    ///   dispersión, pero sin enseñar el cuerpo.
+    /// - Sin arma, apuntar (clic derecho) y pegar empuja (y tumba un poco); si el otro empuña un arma y está delante,
+    ///   a veces se la quita (te la quedas con lo que le quedara en el cargador).
+    /// - Las armas baratas se encasquillan (<see cref="ItemDef.JamChance"/>): clic y hay que recargar (R).
     /// Los golpes buscan <see cref="Health"/> en lo que tocan y empujan los Rigidbody.
     /// </summary>
     public sealed class PlayerCombat : MonoBehaviour
@@ -32,21 +40,30 @@ namespace GTAChiraq
         PlayerClimb climb;
         CharacterController controller;
         Health ownHealth;
+        VehicleEntry entry;
+        readonly RaycastHit[] driveByHits = new RaycastHit[16];
         AudioSource audioSource;
         AudioClip shotClip, punchClip, clickClip;
         Light flash;
-        float flashUntil, nextShot, bloom, hipFireUntil;
-        string reloadingId;
+        float flashUntil, nextShot, bloom, hipFireUntil, blindUntil;
+        string reloadingId, jammedId;
+        ItemDef swingWeapon; // el arma blanca del golpe en curso (null: puños)
+        static AudioClip glassClip;
         float reloadEnd;
         int combo;
         bool punching, punchLanded, queuedPunch, tiredPunch;
         float punchStart, punchEnd, punchHitAt, comboUntil;
         Vector3 fistRest;
         readonly List<GameObject> holes = new();
+        string shownWeaponId = "-";
         static Material holeMaterial;
 
         public bool IsAiming { get; private set; }
         public bool Reloading => reloadingId != null;
+        /// <summary>El arma equipada está encasquillada (hay que recargar).</summary>
+        public bool Jammed => jammedId != null && WeaponId == jammedId;
+        /// <summary>Disparando a ciegas desde la cobertura (el arma, por encima o por el borde).</summary>
+        public bool BlindFiring => Time.time < blindUntil;
         public float ReloadProgress => Reloading ? 1f - Mathf.Clamp01((reloadEnd - Time.time) / ItemCatalog.Get(reloadingId).ReloadSeconds) : 0f;
         public float CurrentSpread { get; private set; }
         public float LastHitTime { get; private set; } = -10f;
@@ -54,14 +71,24 @@ namespace GTAChiraq
         /// <summary>Se ve la mira: apuntando o justo después de disparar desde la cadera.</summary>
         public bool ShowCrosshair => IsAiming || Time.time < hipFireUntil;
         /// <summary>Con el arma levantada (apuntando o justo después de disparar desde la cadera). Para la animación.</summary>
-        public bool WeaponRaised => IsAiming || Time.time < hipFireUntil;
+        public bool WeaponRaised => IsAiming || Time.time < hipFireUntil || BlindFiring;
         /// <summary>Puñetazo en curso: cuánto ha salido el puño (0–1, sale y vuelve), con qué mano (+1 derecha) y si es el gancho.</summary>
         public float PunchExtend { get; private set; }
         public int PunchSide { get; private set; } = 1;
         public bool PunchIsHook => combo == 2;
         public bool Punching => punching;
+        /// <summary>Por dónde va el puñetazo (0–1; el golpe llega en 0.45).</summary>
+        public float PunchProgress => punching ? Mathf.Clamp01((Time.time - punchStart) / Mathf.Max(0.01f, punchEnd - punchStart)) : 0f;
+        /// <summary>Golpe de la combinación (0, 1, 2), para variar el clip.</summary>
+        public int Combo => combo;
         /// <summary>Inclinación de la mira (grados, positivo hacia abajo), para subir o bajar los brazos y la pistola.</summary>
         public float AimPitch { get; private set; }
+        /// <summary>El arma equipada (null = puños), para el animador (dónde va la mano izquierda).</summary>
+        public string WeaponId => inventory && inventory.EquippedWeapon != null ? inventory.EquippedWeapon.Id : null;
+        /// <summary>Apuntando desde el coche (drive-by).</summary>
+        public bool DriveByAiming { get; private set; }
+        /// <summary>Apuntando desde el coche hacia delante: no se puede disparar (el parabrisas).</summary>
+        public bool DriveByBlocked { get; private set; }
 
         void Awake()
         {
@@ -73,6 +100,7 @@ namespace GTAChiraq
             climb = GetComponent<PlayerClimb>();
             controller = GetComponent<CharacterController>();
             ownHealth = GetComponent<Health>();
+            entry = GetComponent<VehicleEntry>();
             if (!followCamera) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
             if (fist) fistRest = fist.localPosition;
 
@@ -100,8 +128,15 @@ namespace GTAChiraq
             var weapon = inventory ? inventory.EquippedWeapon : null;
             bool can = CanAct;
             var actions = GameInput.Actions;
+            if (entry && entry.IsDriving)
+            {
+                DriveByUpdate(weapon);
+                return;
+            }
+            if (DriveByAiming) EndDriveBy();
 
-            IsAiming = can && weapon != null && actions.Aim.IsPressed();
+            // Con un arma blanca no se apunta (salvo la botella, para lanzarla).
+            IsAiming = can && weapon != null && (!weapon.Melee || weapon.Throwable) && actions.Aim.IsPressed();
             if (movement)
             {
                 movement.Aiming = IsAiming || (can && Time.time < hipFireUntil);
@@ -113,7 +148,7 @@ namespace GTAChiraq
 
             bloom = Mathf.MoveTowards(bloom, 0f, 6f * Time.deltaTime);
             float speed = movement ? movement.PlanarVelocity.magnitude : 0f;
-            CurrentSpread = weapon != null ? CombatMath.Spread(weapon.Spread, IsAiming, speed, bloom, movement && movement.Crouching) : 0f;
+            CurrentSpread = weapon != null && !weapon.Melee ? CombatMath.Spread(weapon.Spread, IsAiming, speed, bloom, movement && movement.Crouching) * WoundSpread : 0f;
             flash.enabled = Time.time < flashUntil;
             UpdateReload(weapon);
             UpdateVisuals(weapon);
@@ -123,20 +158,179 @@ namespace GTAChiraq
                 return;
             }
 
-            if (actions.Reload.WasPressedThisFrame() && weapon != null) StartReload(weapon);
-            if (actions.Attack.WasPressedThisFrame())
+            if (actions.Reload.WasPressedThisFrame() && weapon != null && weapon.UsesAmmo) StartReload(weapon);
+            if (weapon == null || weapon.Melee)
             {
-                if (weapon == null) RequestPunch();
-                else if (!(cover && cover.InCover && !IsAiming)) Fire(weapon);
+                if (actions.Attack.WasPressedThisFrame())
+                {
+                    if (weapon != null && weapon.Throwable && IsAiming) ThrowBottle(weapon);
+                    else if (weapon == null && actions.Aim.IsPressed() && !(cover && cover.InCover)) Shove();
+                    else RequestPunch();
+                }
+            }
+            else if (TriggerPulled(weapon))
+            {
+                if (cover && cover.InCover && !IsAiming) Fire(weapon, blind: true);
+                else Fire(weapon);
             }
             TickPunch();
         }
 
+        // ---------- Desde el coche (drive-by) ----------
+
+        /// <summary>
+        /// Conduciendo: con el arma equipada, apuntar (clic derecho / LT) suelta la cámara y saca la mira; disparar tira
+        /// por la ventanilla hacia donde apunta la cámara, a los lados o atrás (hacia delante no: el parabrisas). Mismo
+        /// daño, munición, recarga y avisos (NpcAlerts: testigos y policía) que a pie; más dispersión con la velocidad.
+        /// </summary>
+        void DriveByUpdate(ItemDef weapon)
+        {
+            var actions = GameInput.Actions;
+            var car = entry.CurrentVehicle;
+            bool dead = vitals && vitals.Dead;
+            bool aiming = weapon != null && !weapon.Melee && !GameUi.MenuOpen && !dead && actions.Aim.IsPressed();
+            IsAiming = aiming;
+            DriveByAiming = aiming;
+            if (followCamera) followCamera.FreeLook = aiming;
+            punching = queuedPunch = false;
+            bloom = Mathf.MoveTowards(bloom, 0f, 6f * Time.deltaTime);
+            float speed = car ? car.ForwardSpeed : 0f;
+            CurrentSpread = weapon != null ? CombatMath.DriveBySpread(weapon.Spread, speed, bloom) * WoundSpread : 0f;
+            flash.enabled = Time.time < flashUntil;
+            UpdateReload(weapon);
+            var aimRay = followCamera ? followCamera.AimRay : new Ray(transform.position, transform.forward);
+            DriveByBlocked = aiming && car && !CombatMath.DriveByAllowed(aimRay.direction, car.transform.forward);
+            if (weapon == null || weapon.Melee || GameUi.MenuOpen || dead) return;
+            if (actions.Reload.WasPressedThisFrame()) StartReload(weapon);
+            if (aiming && !DriveByBlocked && TriggerPulled(weapon)) FireFromCar(weapon, car, aimRay);
+        }
+
+        void EndDriveBy()
+        {
+            DriveByAiming = DriveByBlocked = false;
+            if (followCamera) followCamera.FreeLook = false;
+        }
+
+        /// <summary>Las automáticas disparan mientras se mantiene el botón; las demás, una vez por pulsación.</summary>
+        static bool TriggerPulled(ItemDef weapon)
+            => weapon.Automatic ? GameInput.Actions.Attack.IsPressed() : GameInput.Actions.Attack.WasPressedThisFrame();
+
+        /// <summary>Con un brazo herido se dispersa más (WoundState.SpreadFactor).</summary>
+        float WoundSpread => ownHealth ? ownHealth.Wounds.SpreadFactor : 1f;
+
+        /// <summary>Con un brazo herido, la mira tiembla: el tiro se desvía un poco, despacio (ruido de Perlin), hasta 1.5°.</summary>
+        Vector3 Tremor(Vector3 dir)
+        {
+            float amount = ownHealth ? ownHealth.Wounds.ArmPenalty * 1.5f : 0f;
+            if (amount <= 0.01f) return dir;
+            float t = Time.time * 1.7f;
+            var offset = new Vector2(Mathf.PerlinNoise(t, 3.1f) - 0.5f, Mathf.PerlinNoise(7.3f, t) - 0.5f) * 2f;
+            return CombatMath.Scatter(dir, amount, offset);
+        }
+
+        /// <summary>
+        /// La bala o los perdigones de un disparo, desde <paramref name="origin"/> hacia <paramref name="dir"/>: daño,
+        /// agujero (no en los personajes: ahí sale sangre) y aviso del recorrido para la supresión de los NPC. Con
+        /// <paramref name="wallHit"/> (el cañón metido en una pared), todo se queda en ella.
+        /// </summary>
+        void Shoot(ItemDef weapon, Vector3 origin, Vector3 dir, VehicleController car, RaycastHit? wallHit)
+        {
+            int pellets = Mathf.Max(1, weapon.Pellets);
+            bool fromCar = entry && entry.IsDriving;
+            for (int p = 0; p < pellets; p++)
+            {
+                var d = pellets > 1 ? CombatMath.Scatter(dir, weapon.PelletSpread, Random.insideUnitCircle) : dir;
+                RaycastHit hit = default;
+                bool any;
+                if (wallHit.HasValue)
+                {
+                    hit = wallHit.Value;
+                    any = true;
+                }
+                else if (fromCar) any = NearestHit(new Ray(origin, d), weapon.Range, car, out hit);
+                else any = Physics.Raycast(origin, d, out hit, weapon.Range, mask, QueryTriggerInteraction.Ignore);
+                if (any)
+                {
+                    // La zona (cabeza, tronco, brazo o pierna) la decide Health con el punto de impacto (DamageModel).
+                    ApplyHit(hit.collider, hit.rigidbody, hit.point, d, weapon.Damage, DamageKind.Bullet, pellets > 1 ? 1.5f : 4f);
+                    CarDamage.BulletHit(hit.collider, hit.point, d); // un coche: bollo y, en las ventanillas, cristal roto
+                    var victim = hit.collider.GetComponentInParent<Health>();
+                    if (!(victim && victim.IsCharacter) && p < 3) BulletHole(hit);
+                }
+                NpcAlerts.Bullet(origin, any ? hit.point : origin + d * weapon.Range, gameObject);
+            }
+        }
+
+        /// <summary>Un disparo desde el coche por <paramref name="aimRay"/> (público para los tests).</summary>
+        public void FireFromCar(ItemDef weapon, VehicleController car, Ray aimRay)
+        {
+            if (Reloading || Time.time < nextShot || JamCheck(weapon)) return;
+            int rounds = inventory.Magazine(weapon.Id);
+            if (rounds <= 0)
+            {
+                audioSource.PlayOneShot(clickClip);
+                nextShot = Time.time + 0.25f;
+                StartReload(weapon);
+                return;
+            }
+            inventory.SetMagazine(weapon.Id, rounds - 1);
+            nextShot = Time.time + weapon.FireInterval;
+
+            // Sale por la ventanilla del lado al que se apunta (a la altura de la cabeza del conductor).
+            var carT = car ? car.transform : transform;
+            float side = Vector3.Dot(aimRay.direction, carT.right) >= 0f ? 1f : -1f;
+            var origin = transform.position + Vector3.up * 1.1f + carT.right * (side * 0.9f);
+            var target = NearestHit(aimRay, weapon.Range, car, out var aimHit) ? aimHit.point : aimRay.GetPoint(weapon.Range);
+            var dir = Tremor(CombatMath.Scatter((target - origin).normalized, CurrentSpread, Random.insideUnitCircle));
+            bloom = Mathf.Min(bloom + weapon.Bloom, weapon.MaxBloom);
+            Shoot(weapon, origin, dir, car, null);
+            var shotAt = aimHit.collider ? aimHit.collider.GetComponentInParent<Health>() : null;
+            NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null);
+            if (followCamera) followCamera.AddRecoil(weapon.Recoil * 0.7f, Random.Range(-0.4f, 0.4f));
+            flashUntil = Time.time + 0.05f;
+            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id), 0.9f);
+        }
+
+        /// <summary>El primer impacto del rayo que no sea el propio coche ni el jugador.</summary>
+        bool NearestHit(Ray ray, float range, VehicleController car, out RaycastHit best)
+        {
+            best = default;
+            int n = Physics.RaycastNonAlloc(ray, driveByHits, range, mask, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var h = driveByHits[i];
+                if (car && h.collider.transform.IsChildOf(car.transform)) continue;
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                if (h.distance < bestDist)
+                {
+                    bestDist = h.distance;
+                    best = h;
+                }
+            }
+            return bestDist < float.MaxValue;
+        }
+
         // ---------- Pistola ----------
 
-        void Fire(ItemDef weapon)
+        /// <summary>Encasquillada (o se encasquilla ahora): clic y no sale el tiro. True si no se dispara.</summary>
+        bool JamCheck(ItemDef weapon)
         {
-            if (Reloading || Time.time < nextShot) return;
+            if (jammedId == weapon.Id)
+            {
+                if (GameInput.Actions.Attack.WasPressedThisFrame()) audioSource.PlayOneShot(clickClip);
+                return true;
+            }
+            if (weapon.JamChance <= 0f || Random.value >= weapon.JamChance) return false;
+            jammedId = weapon.Id;
+            audioSource.PlayOneShot(clickClip);
+            nextShot = Time.time + 0.25f;
+            return true;
+        }
+
+        void Fire(ItemDef weapon, bool blind = false)
+        {
+            if (Reloading || Time.time < nextShot || JamCheck(weapon)) return;
             int rounds = inventory.Magazine(weapon.Id);
             if (rounds <= 0)
             {
@@ -149,7 +343,8 @@ namespace GTAChiraq
             nextShot = Time.time + weapon.FireInterval;
 
             float yaw = movement ? movement.AimYaw : transform.eulerAngles.y;
-            if (!IsAiming)
+            if (blind) blindUntil = Time.time + 0.5f;
+            else if (!IsAiming)
             {
                 hipFireUntil = Time.time + 0.6f;
                 if (!(cover && cover.InCover)) transform.rotation = Quaternion.Euler(0f, yaw, 0f); // gira hacia la mira
@@ -157,34 +352,39 @@ namespace GTAChiraq
 
             var chest = transform.position + Vector3.up * 1.35f;
             var origin = muzzle ? muzzle.position : chest + transform.forward * 0.5f;
+            if (blind)
+            {
+                // A ciegas: el arma asoma por encima de la cobertura baja o por el borde de la alta.
+                var edge = cover.EdgeDirection;
+                origin = cover.LowCover || edge.sqrMagnitude < 0.01f
+                    ? transform.position + Vector3.up * 1.45f - cover.WallNormal * 0.45f
+                    : chest + edge.normalized * 0.55f - cover.WallNormal * 0.3f;
+                chest = origin;
+            }
             var aimRay = followCamera ? followCamera.AimRay : new Ray(chest, transform.forward);
             var target = Physics.Raycast(aimRay, out var aimHit, weapon.Range, mask, QueryTriggerInteraction.Ignore) ? aimHit.point : aimRay.GetPoint(weapon.Range);
             var toTarget = target - origin;
             if (Vector3.Dot(toTarget, aimRay.direction) <= 0.1f) toTarget = aimRay.direction; // la mira apunta a algo detrás del arma
-            var dir = CombatMath.Scatter(toTarget.normalized, CurrentSpread, Random.insideUnitCircle);
+            var dir = Tremor(CombatMath.Scatter(toTarget.normalized, blind ? CombatMath.BlindFireSpread(CurrentSpread) : CurrentSpread, Random.insideUnitCircle));
             bloom = Mathf.Min(bloom + weapon.Bloom, weapon.MaxBloom);
 
-            // Del pecho al cañón: si el cañón está metido en una pared, el tiro se queda en ella.
-            RaycastHit hit;
-            bool blocked = Physics.Linecast(chest, origin, out hit, mask, QueryTriggerInteraction.Ignore);
-            if (blocked || Physics.Raycast(origin, dir, out hit, weapon.Range, mask, QueryTriggerInteraction.Ignore))
-            {
-                // La zona (cabeza, tronco, brazo o pierna) la decide Health con el punto de impacto (DamageModel).
-                ApplyHit(hit.collider, hit.rigidbody, hit.point, dir, weapon.Damage, DamageKind.Bullet, 4f);
-                BulletHole(hit);
-            }
+            // Del pecho al cañón: si el cañón está metido en una pared, el tiro (todos los perdigones) se queda en ella.
+            bool blocked = Physics.Linecast(chest, origin, out var wallHit, mask, QueryTriggerInteraction.Ignore);
+            Shoot(weapon, origin, dir, null, blocked ? wallHit : null);
             // Los NPC lo oyen: los civiles huyen y los grupos responden (a quien se apuntaba, aunque se fallara).
             var shotAt = aimHit.collider ? aimHit.collider.GetComponentInParent<Health>() : null;
             NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null);
 
             if (followCamera) followCamera.AddRecoil(weapon.Recoil, Random.Range(-0.4f, 0.4f));
             flashUntil = Time.time + 0.05f;
-            audioSource.PlayOneShot(shotClip, 0.9f);
+            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id), 0.9f);
         }
 
         void StartReload(ItemDef weapon)
         {
-            if (Reloading || inventory.Magazine(weapon.Id) >= weapon.MagazineSize || !inventory.Items.Has(weapon.AmmoId)) return;
+            if (!weapon.UsesAmmo || Reloading) return;
+            bool jammed = jammedId == weapon.Id;
+            if (!jammed && (inventory.Magazine(weapon.Id) >= weapon.MagazineSize || !inventory.Items.Has(weapon.AmmoId))) return;
             reloadingId = weapon.Id;
             reloadEnd = Time.time + weapon.ReloadSeconds;
             audioSource.PlayOneShot(clickClip, 0.5f);
@@ -193,10 +393,12 @@ namespace GTAChiraq
         void UpdateReload(ItemDef weapon)
         {
             if (!Reloading) return;
-            if (weapon == null || weapon.Id != reloadingId || !CanAct) reloadingId = null; // cambió de arma: se cancela
+            bool driving = entry && entry.IsDriving;
+            if (weapon == null || weapon.Id != reloadingId || !(CanAct || driving)) reloadingId = null; // cambió de arma: se cancela
             else if (Time.time >= reloadEnd)
             {
                 inventory.Reload(reloadingId);
+                if (jammedId == reloadingId) jammedId = null; // desencasquillada
                 reloadingId = null;
                 audioSource.PlayOneShot(clickClip, 0.7f);
             }
@@ -237,7 +439,10 @@ namespace GTAChiraq
         {
             combo = Time.time < comboUntil ? (combo + 1) % 3 : 0;
             tiredPunch = vitals && !vitals.Stamina.TrySpend(punchStamina);
-            float duration = combo == 2 ? 0.5f : 0.32f;
+            var w = inventory ? inventory.EquippedWeapon : null;
+            swingWeapon = w != null && w.Melee ? w : null;
+            float baseDuration = swingWeapon != null ? swingWeapon.FireInterval : 0.32f;
+            float duration = combo == 2 ? baseDuration * 1.55f : baseDuration;
             punching = true;
             punchLanded = queuedPunch = false;
             punchStart = Time.time;
@@ -269,19 +474,84 @@ namespace GTAChiraq
 
         void PunchHit()
         {
-            var center = transform.position + Vector3.up * 1.2f + transform.forward * 0.85f;
-            float damage = punchDamage[Mathf.Clamp(combo, 0, punchDamage.Length - 1)] * (tiredPunch ? 0.5f : 1f);
+            var w = swingWeapon;
+            float reach = w != null ? w.Range : 0.85f;
+            var center = transform.position + Vector3.up * 1.2f + transform.forward * reach;
+            float damage = (w != null ? w.Damage * (combo == 2 ? 1.6f : 1f) : punchDamage[Mathf.Clamp(combo, 0, punchDamage.Length - 1)]) * (tiredPunch ? 0.5f : 1f);
+            var kind = w != null && w.Cuts ? DamageKind.Cut : DamageKind.Melee;
             var done = new HashSet<Object>();
-            bool any = false;
-            foreach (var c in Physics.OverlapSphere(center, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+            bool any = false, anyone = false;
+            foreach (var c in Physics.OverlapSphere(center, w != null ? 0.7f : 0.6f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (c.transform.IsChildOf(transform)) continue;
                 var key = (Object)c.GetComponentInParent<Health>() ?? c.attachedRigidbody;
                 if (key == null || !done.Add(key)) continue;
-                ApplyHit(c, c.attachedRigidbody, c.ClosestPoint(center), transform.forward, damage, DamageKind.Melee, combo == 2 ? 6f : 3f);
+                ApplyHit(c, c.attachedRigidbody, c.ClosestPoint(center), transform.forward, damage, kind, combo == 2 ? 6f : 3f);
                 any = true;
+                var npc = c.GetComponentInParent<NpcBrain>();
+                if (npc) anyone = true;
+                // El tercer golpe del bate tumba (se levanta después, si puede).
+                if (npc && !npc.Dead && w != null && w.Id == ItemCatalog.Bat && combo == 2)
+                    npc.Shove(transform.forward * 3.5f + Vector3.up * 1.5f, gameObject);
             }
             if (any) audioSource.PlayOneShot(punchClip);
+            // La botella se rompe en el primer golpe que da a alguien: te quedas con la botella rota en la mano.
+            if (anyone && w != null && w.BreaksInto != null && inventory) BreakHeldWeapon(w);
+        }
+
+        void BreakHeldWeapon(ItemDef w)
+        {
+            if (inventory.Items.Remove(w.Id, 1) <= 0) return;
+            inventory.Items.Add(w.BreaksInto, 1);
+            inventory.Equip(w.BreaksInto);
+            glassClip ??= ProceduralSfx.Glass();
+            audioSource.PlayOneShot(glassClip, 0.9f);
+        }
+
+        /// <summary>Apuntando con la botella: se lanza hacia la mira (se gasta).</summary>
+        void ThrowBottle(ItemDef w)
+        {
+            if (Time.time < nextShot || inventory.Items.Remove(w.Id, 1) <= 0) return;
+            nextShot = Time.time + 0.6f;
+            var aimRay = followCamera ? followCamera.AimRay : new Ray(transform.position + Vector3.up * 1.5f, transform.forward);
+            var target = Physics.Raycast(aimRay, out var hit, 35f, mask, QueryTriggerInteraction.Ignore) ? hit.point : aimRay.GetPoint(35f);
+            var from = transform.position + Vector3.up * 1.6f + transform.right * 0.25f + transform.forward * 0.4f;
+            ThrownBottle.Launch(from, target, gameObject);
+            if (!inventory.Items.Has(w.Id)) inventory.Equip(null);
+        }
+
+        /// <summary>
+        /// Empujón (sin arma, apuntando y pegando): al de delante le tumba un poco; si está empuñando un arma de frente
+        /// a ti, a veces se la quitas (<see cref="CombatMath.DisarmChance"/>).
+        /// </summary>
+        void Shove()
+        {
+            if (punching || (vitals && !vitals.Stamina.TrySpend(punchStamina * 1.5f))) return;
+            var target = FindMeleeTarget();
+            StartPunch();
+            punchLanded = true; // el empujón no hace el daño del puñetazo
+            if (!target || (target.transform.position - transform.position).sqrMagnitude > 1.7f * 1.7f) return;
+            var npc = target.GetComponent<NpcBrain>();
+            var push = (target.transform.position - transform.position);
+            push.y = 0f;
+            push = push.normalized;
+            target.TakeDamage(new DamageInfo(3f, DamageKind.Melee, target.transform.position + Vector3.up * 1.2f, push, gameObject));
+            NpcAlerts.Hit(target.transform.position, gameObject, target.gameObject);
+            audioSource.PlayOneShot(punchClip, 0.7f);
+            if (!npc || npc.Dead) return;
+            bool facing = Vector3.Angle(npc.transform.forward, -push) < 60f;
+            if (npc.PistolOut && facing && Random.value < CombatMath.DisarmChance(npc.Aiming, vitals ? vitals.Stamina.Current / vitals.Stamina.Max : 1f))
+            {
+                var (id, rounds) = npc.Disarm(gameObject);
+                if (id != null && inventory)
+                {
+                    inventory.Items.Add(id, 1);
+                    inventory.SetMagazine(id, rounds);
+                    inventory.Equip(id);
+                }
+                return;
+            }
+            npc.Shove(push * 2.6f + Vector3.up * 1.2f, gameObject);
         }
 
         Health FindMeleeTarget()
@@ -310,7 +580,7 @@ namespace GTAChiraq
             if (health && health != ownHealth && !health.IsDead)
             {
                 health.TakeDamage(new DamageInfo(damage, kind, point, direction, gameObject));
-                if (kind == DamageKind.Melee) NpcAlerts.Hit(point, gameObject, health.gameObject);
+                if (kind is DamageKind.Melee or DamageKind.Cut) NpcAlerts.Hit(point, gameObject, health.gameObject);
                 LastHitTime = Time.time;
                 LastHitKilled = health.IsDead;
             }
@@ -322,12 +592,17 @@ namespace GTAChiraq
             // Escalando no se ve: las manos van al borde.
             bool showPistol = weapon != null && !(climb && climb.Climbing);
             if (pistolModel && pistolModel.activeSelf != showPistol) pistolModel.SetActive(showPistol);
+            if (pistolModel && weapon != null && weapon.Id != shownWeaponId)
+            {
+                WeaponModels.Show(pistolModel.transform, muzzle, weapon.Id); // subfusil, escopeta o cargador largo
+                shownWeaponId = weapon.Id;
+            }
             if (pistolModel && weapon != null)
             {
                 // Se levanta al apuntar (a la altura de la barbilla, con los brazos casi estirados) y gira alrededor
                 // del hombro siguiendo la mira arriba y abajo; baja al recargar.
                 var t = pistolModel.transform;
-                bool raised = IsAiming || Time.time < hipFireUntil;
+                bool raised = (IsAiming || Time.time < hipFireUntil || BlindFiring) && !weapon.Melee;
                 float pitch = 0f;
                 if (raised && followCamera)
                     pitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(followCamera.AimRay.direction.y, -1f, 1f)) * Mathf.Rad2Deg, -55f, 60f);
@@ -339,10 +614,32 @@ namespace GTAChiraq
                 var idle = new Vector3(0.3f, shoulderY - 0.47f, 0.16f);
                 var pose = raised ? aimPose : idle;
                 if (Reloading) pose += Vector3.down * 0.25f;
+                if (BlindFiring && cover && cover.LowCover) pose += Vector3.up * 0.3f; // por encima de la cobertura
                 float follow = 1f - Mathf.Exp(-18f * Time.deltaTime);
+                float restPitch = 55f;
+                if (weapon.Melee)
+                {
+                    // Arma blanca: en reposo, apoyada hacia abajo; al pegar sale de atrás arriba (cargada) hacia delante y
+                    // abajo. La mano la sigue (IK al puño del arma). Apuntando con la botella, en alto para tirarla.
+                    restPitch = weapon.Id == ItemCatalog.Bat ? 35f : 70f;
+                    if (punching)
+                    {
+                        float sk = Mathf.Clamp01((Time.time - punchStart) / Mathf.Max(0.01f, punchEnd - punchStart));
+                        float wind = Mathf.Clamp01(1f - sk / 0.35f), strike = Mathf.Sin(Mathf.Clamp01((sk - 0.25f) / 0.6f) * Mathf.PI);
+                        float swingSide = combo % 2 == 0 ? 1f : -1f;
+                        pose = new Vector3(0.18f + 0.12f * swingSide * (1f - strike), shoulderY - 0.1f + 0.25f * wind, 0.15f + 0.45f * strike);
+                        restPitch = Mathf.Lerp(-70f, 60f, Mathf.Clamp01(sk / 0.6f));
+                        follow = 1f - Mathf.Exp(-30f * Time.deltaTime);
+                    }
+                    else if (IsAiming)
+                    {
+                        pose = new Vector3(0.22f, shoulderY + 0.15f, -0.05f);
+                        restPitch = -40f;
+                    }
+                }
                 t.localPosition = Vector3.Lerp(t.localPosition, pose, follow);
                 // Apuntando, el cañón sigue la mira; en reposo, hacia el suelo delante, como se lleva de verdad.
-                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch : 55f, 0f, 0f), follow);
+                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch : restPitch, 0f, 0f), follow);
             }
             PunchExtend = punching ? Mathf.Sin(Mathf.Clamp01((Time.time - punchStart) / Mathf.Max(0.01f, punchEnd - punchStart)) * Mathf.PI) : 0f;
             PunchSide = combo % 2 == 0 ? 1 : -1;

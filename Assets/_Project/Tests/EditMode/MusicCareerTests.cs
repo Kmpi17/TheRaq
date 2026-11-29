@@ -62,5 +62,38 @@ namespace GTAChiraq.Tests
             Assert.That(c.Rank, Is.EqualTo(MusicCareer.RankNames[^1]));
             Assert.That(c.ProgressToNext, Is.EqualTo(1f));
         }
-    }
+    
+        [Test]
+        public void Royalties_GrowWithTracksAndRank_AndAreCapped()
+        {
+            Assert.That(new MusicCareer(0, 0).DailyRoyalties, Is.EqualTo(0));
+            Assert.That(new MusicCareer(3, 0).DailyRoyalties, Is.EqualTo(3 * MusicCareer.RoyaltyPerTrack[0]));
+            Assert.That(new MusicCareer(3, 300).DailyRoyalties, Is.EqualTo(3 * MusicCareer.RoyaltyPerTrack[2]));
+            Assert.That(new MusicCareer(500, 5000).DailyRoyalties, Is.EqualTo(MusicCareer.MaxDailyRoyalties));
+        }
+
+        [Test]
+        public void StreetFame_NobodyKnowsYouUntilTheBlockDoes()
+        {
+            Assert.That(StreetFame.Chance(0), Is.EqualTo(0f));
+            Assert.That(StreetFame.Line(0, 0.5f), Is.Null);
+            Assert.That(StreetFame.Chance(4), Is.GreaterThan(StreetFame.Chance(1)));
+            for (int r = 1; r < MusicCareer.RankNames.Length; r++)
+            {
+                Assert.That(StreetFame.Line(r, 0f), Is.Not.Null);
+                Assert.That(StreetFame.Line(r, 0.999f), Is.Not.Null);
+            }
+        }
+
+        [Test]
+        public void DrillBeat_LoopIsEightQuartersSoTapsLandOnTheDrums()
+        {
+            var clip = ProceduralSfx.DrillBeat(144f);
+            Assert.That(clip.length, Is.EqualTo(8f * 60f / 144f).Within(0.01f));
+            // La cuenta de entrada del estudio (4 golpes a 72) dura exactamente un bucle.
+            var session = new StudioSession(72f, 16, 0.16f);
+            Assert.That(session.BeatTime(0), Is.EqualTo(clip.length).Within(0.01f));
+            UnityEngine.Object.DestroyImmediate(clip);
+        }
+}
 }

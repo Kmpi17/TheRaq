@@ -27,6 +27,8 @@ namespace GTAChiraq
         float lastTapTime = -10f;
         bool lastTapHit;
 
+        AudioSource beat;
+
         public MusicCareer Career => career;
         public bool Recording => session != null;
 
@@ -34,7 +36,27 @@ namespace GTAChiraq
         {
             var p = GameObject.FindWithTag("Player");
             if (p) player = p.transform;
-            career = MusicCareer.Load();
+            career = MusicCareer.Shared;
+            // El beat (drill a doble tempo de los golpes: 72 → 144) suena en el estudio mientras se graba.
+            beat = gameObject.AddComponent<AudioSource>();
+            beat.clip = ProceduralSfx.DrillBeat(beatsPerMinute * 2f);
+            beat.loop = true;
+            beat.playOnAwake = false;
+            beat.spatialBlend = 0.6f;
+            beat.volume = 0.8f;
+        }
+
+        void StartSession()
+        {
+            session = new StudioSession(beatsPerMinute, beats, window);
+            sessionStart = Time.time;
+            if (beat) beat.Play(); // el bucle dura la cuenta de entrada: el golpe 0 cae en el bombo
+        }
+
+        void EndSession()
+        {
+            session = null;
+            if (beat) beat.Stop();
         }
 
         bool PlayerNear()
@@ -52,11 +74,7 @@ namespace GTAChiraq
 
             if (session == null)
             {
-                if (near && pressed)
-                {
-                    session = new StudioSession(beatsPerMinute, beats, window);
-                    sessionStart = Time.time;
-                }
+                if (near && pressed) StartSession();
                 SetPulse(0f);
                 return;
             }
@@ -64,7 +82,7 @@ namespace GTAChiraq
             float t = Time.time - sessionStart;
             if (!near)
             {
-                session = null;
+                EndSession();
                 Say("Sesión perdida: te fuiste del micro", 3f);
                 return;
             }
@@ -83,8 +101,8 @@ namespace GTAChiraq
                 float score = session.Score;
                 int gained = career.RecordTrack(score);
                 career.Save();
-                Say($"Tema grabado · nota {Mathf.RoundToInt(score * 100f)} % · +{gained} de fama · {career.Rank}", 5f);
-                session = null;
+                Say($"Tema grabado · nota {Mathf.RoundToInt(score * 100f)} % · +{gained} de fama · {career.Rank} · regalías {career.DailyRoyalties} $/día", 5f);
+                EndSession();
             }
         }
 

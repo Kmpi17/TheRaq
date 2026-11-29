@@ -4,17 +4,22 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>Grupos del barrio (todos inventados; ver NPCS.md). <see cref="None"/>: civiles o zona de nadie.</summary>
-    public enum Faction { None, AshBlock, Kessler, Crestline, Dunmore, Larkin }
+    public enum Faction { None, AshBlock, Kessler, Crestline, Dunmore, Larkin, Holloway, Merrin }
 
-    /// <summary>Bandos: el del jugador (Ash Block y sus sets aliados) y el rival.</summary>
-    public enum FactionSide { Neutral, Block, Rival }
+    /// <summary>
+    /// Bandos: el del jugador (Ash Block y sus sets aliados), el rival (Dunmore y Larkin) y los dos grupos del barrio
+    /// norte, que van por libre (cada uno es su propio bando: enemigos de todos y entre ellos).
+    /// </summary>
+    public enum FactionSide { Neutral, Block, Rival, Holloway, Merrin }
 
     public enum FactionRelation { Neutral, Ally, Hostile }
 
     /// <summary>
     /// Facciones, bandos, territorios y ropa (lógica pura, testeable en EditMode). Ash Block, Kessler Courts y
-    /// Crestline son un bando; Dunmore y Larkin Street, el otro. Los territorios son rectángulos en metros (x, z) del
-    /// plano; lo que no cae en ninguno es zona de nadie (franja de negocios, avenida, instituto, cocheras).
+    /// Crestline son un bando; Dunmore y Larkin Street, otro; Holloway y Merrin Court (barrio norte) van cada uno por
+    /// su cuenta. Los territorios son rectángulos en metros (x, z) del plano; lo que no cae en ninguno es zona de nadie
+    /// (franja de negocios, avenida, instituto, cocheras, polígono sur). KINGSLEY PLAZA está en disputa entre los dos
+    /// del norte (<see cref="IsDisputed(Vector2)"/>).
     /// </summary>
     public static class FactionCatalog
     {
@@ -28,13 +33,35 @@ namespace GTAChiraq
             Faction.Crestline => "Crestline",
             Faction.Dunmore => "Dunmore",
             Faction.Larkin => "Larkin Street",
+            Faction.Holloway => "Holloway",
+            Faction.Merrin => "Merrin Court",
             _ => "Nadie",
         };
+
+        /// <summary>
+        /// Color del territorio en el mapa: el de la ropa del grupo (granate Kessler, mostaza Dunmore, verde Larkin, morado
+        /// Holloway, naranja Merrin); el bloque del jugador en azul claro y Crestline, que viste de negro, en gris azulado.
+        /// </summary>
+        public static Color MapColor(Faction f) => f switch
+        {
+            Faction.AshBlock => new Color(0.35f, 0.75f, 0.95f),
+            Faction.Kessler => new Color(0.6f, 0.12f, 0.16f),
+            Faction.Crestline => new Color(0.38f, 0.42f, 0.52f),
+            Faction.Dunmore => new Color(0.85f, 0.65f, 0.15f),
+            Faction.Larkin => new Color(0.15f, 0.5f, 0.25f),
+            Faction.Holloway => new Color(0.5f, 0.25f, 0.65f),
+            Faction.Merrin => new Color(0.9f, 0.45f, 0.1f),
+            _ => Color.clear,
+        };
+
+        public static IEnumerable<Rect> Disputed => disputed;
 
         public static FactionSide SideOf(Faction f) => f switch
         {
             Faction.AshBlock or Faction.Kessler or Faction.Crestline => FactionSide.Block,
             Faction.Dunmore or Faction.Larkin => FactionSide.Rival,
+            Faction.Holloway => FactionSide.Holloway,
+            Faction.Merrin => FactionSide.Merrin,
             _ => FactionSide.Neutral,
         };
 
@@ -58,9 +85,37 @@ namespace GTAChiraq
             (Faction.Dunmore, Rect.MinMaxRect(-106f, 88f, -30f, 300f)),
             (Faction.Dunmore, Rect.MinMaxRect(-30f, 102f, 103f, 300f)),
             (Faction.Crestline, Rect.MinMaxRect(-300f, 88f, -106f, 300f)),
+            // Barrio norte (z 300…500): Holloway al oeste de S WEBLEY AVE (bloque con patio, HOLLOWAY PARK); Merrin Court
+            // al este de la avenida (rotonda de S MERRIN CT, torre suelta, iglesia) y la parte del centro al sur del
+            // bulevar (diagonal y edificio en cuña). La plaza queda en medio, en disputa.
+            (Faction.Holloway, Rect.MinMaxRect(-300f, 300f, -35f, 500f)),
+            (Faction.Merrin, Rect.MinMaxRect(112f, 300f, 300f, 500f)),
+            (Faction.Merrin, Rect.MinMaxRect(-35f, 300f, 103f, 384f)),
         };
 
+        // Zonas en disputa: de nadie, pero dos grupos se las pelean y allí se disparan al verse.
+        static readonly Rect[] disputed =
+        {
+            Rect.MinMaxRect(-35f, 406f, 103f, 500f), // KINGSLEY PLAZA y su patio de carga (Holloway contra Merrin)
+        };
+
+        /// <summary>Grupos con territorio (sin <see cref="Faction.None"/>).</summary>
+        public static readonly Faction[] Gangs =
+            { Faction.AshBlock, Faction.Kessler, Faction.Crestline, Faction.Dunmore, Faction.Larkin, Faction.Holloway, Faction.Merrin };
+
         public static IEnumerable<(Faction faction, Rect area)> Territories => territories;
+
+        public static bool IsDisputed(Vector2 xz)
+        {
+            foreach (var r in disputed)
+                if (r.Contains(xz)) return true;
+            return false;
+        }
+
+        public static bool IsDisputed(Vector3 world) => IsDisputed(new Vector2(world.x, world.z));
+
+        /// <summary>Polígono industrial del sur (cocheras, desguace, almacenes, frigorífico): allí los civiles suelen ser obreros.</summary>
+        public static bool IsIndustrial(Vector3 world) => world.z < -95f;
 
         /// <summary>De quién es el punto (x, z) del plano; <see cref="Faction.None"/> si es zona de nadie.</summary>
         public static Faction TerritoryAt(Vector2 xz)
@@ -89,6 +144,8 @@ namespace GTAChiraq
             [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera" },
             [Faction.Dunmore] = new[] { "sudadera_mostaza", "camiseta_amarilla", "plumifero_beige" },
             [Faction.Larkin] = new[] { "sudadera_verde", "camiseta_verde", "plumifero_negro" },
+            [Faction.Holloway] = new[] { "sudadera_morada", "camiseta_morada", "plumifero_negro", "sudadera_morada" },
+            [Faction.Merrin] = new[] { "sudadera_naranja", "camiseta_naranja", "plumifero_naranja", "sudadera_negra" },
         };
         static readonly Dictionary<Faction, string[]> accentHeads = new()
         {
@@ -97,6 +154,8 @@ namespace GTAChiraq
             [Faction.Crestline] = new[] { "gorra_negra", "gorro_negro", "panuelo_negro", null },
             [Faction.Dunmore] = new[] { "gorro_mostaza", "gorra_negra", null },
             [Faction.Larkin] = new[] { "gorra_verde", "gorro_negro", null },
+            [Faction.Holloway] = new[] { "gorra_morada", "gorro_morado", "panuelo_negro", null },
+            [Faction.Merrin] = new[] { "gorro_naranja", "gorra_negra", "gorra_naranja", null },
         };
         static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros" };
         static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo" };
@@ -105,7 +164,29 @@ namespace GTAChiraq
         static readonly string[] civLegs = { "vaqueros_oscuros", "pantalon_caqui", "chandal_gris", "vaqueros_claros" };
         static readonly string[] civFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo" };
 
+        // Obreros del polígono: chaleco reflectante o abrigo, pantalón de trabajo y botas.
+        static readonly string[] workTops = { "chaleco_reflectante", "chaleco_reflectante", "abrigo_marron", "plumifero_azul", "sudadera_gris" };
+        static readonly string[] workHeads = { "gorro_gris", "gorro_negro", "gorra_negra", null };
+        static readonly string[] workLegs = { "pantalon_trabajo", "pantalon_trabajo", "vaqueros_oscuros", "pantalon_caqui" };
+
         static string Pick(string[] a, System.Random rng) => a[rng.Next(a.Length)];
+
+        /// <summary>Ropa de obrero (civiles del polígono industrial).</summary>
+        /// <summary>Uniforme de la policía; la unidad táctica va de paisano con chaleco y gorra negra.</summary>
+        public static List<string> PoliceOutfit(bool tactical, System.Random rng) => tactical
+            ? new List<string> { "gorra_negra", "chaleco_tactico", rng.NextDouble() < 0.5 ? "vaqueros_oscuros" : "pantalon_trabajo", "botas_negras" }
+            : new List<string> { "gorra_policia", "camisa_policia", "pantalon_policia", "botas_negras" };
+
+        public static List<string> WorkerOutfit(System.Random rng)
+        {
+            var ids = new List<string>();
+            var head = Pick(workHeads, rng);
+            if (head != null) ids.Add(head);
+            ids.Add(Pick(workTops, rng));
+            ids.Add(Pick(workLegs, rng));
+            ids.Add("botas_trabajo");
+            return ids;
+        }
 
         /// <summary>Prendas (ids de <see cref="ClothingCatalog"/>) para un NPC: con el acento de su grupo, o de civil.</summary>
         public static List<string> RandomOutfit(Faction f, System.Random rng)

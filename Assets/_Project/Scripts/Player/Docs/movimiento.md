@@ -4,7 +4,7 @@ Movimiento realista pero arcade. Necesita un `CharacterController`; `PlayerVital
 - Gira rápido parado y más despacio cuanto más deprisa va (`MovementMath.TurnSpeed`, de `fastTurn` a `slowTurn`).
 - Esprintar gasta energía (`sprintStaminaPerSecond`). Agotado no esprinta y va al 75 % de la carrera.
 - **No salta.** Espacio es escalar (`PlayerClimb`).
-- **Agacharse (C, o pulsar el stick izquierdo)**: alterna agachado y de pie. Solo se agacha en el suelo (vale haberlo tocado hace menos de 0.2 s, porque `isGrounded` parpadea). Agachado:
+- **Agacharse (C, o pulsar el stick izquierdo)**: alterna agachado y de pie. Solo se agacha en el suelo (`PlayerMovement.OnFloor`: vale haberlo tocado hace menos de 0.2 s, porque `isGrounded` parpadea; escalar y cubrirse usan lo mismo). El CharacterController va con `minMoveDistance = 0`: con muchos fps, el empujón hacia abajo de cada fotograma es más corto que el mínimo de Unity y el jugador se quedaba flotando. Agachado:
   - va a `crouchSpeed` (1.7 m/s, también apuntando) y no esprinta; pulsar Shift moviéndose lo levanta;
   - el CharacterController baja a `crouchHeight` (1.15 m, como en la cobertura baja), así que cabe por huecos bajos;
   - apunta mejor (dispersión ×0.7, `CombatMath.Spread`) y la cámara baja con él (`ThirdPersonCamera`);

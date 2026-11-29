@@ -12,7 +12,7 @@ Continuación del barrio de casas al otro lado de la vía. Tiene **la misma estr
 1. **Iglesia de local** "NEW HOPE CHURCH" (−18 a −6): lunas tapadas con cortina blanca, cruz en el pretil, cartel de horario.
 2. **Lavandería** "COIN LAUNDRY" (−2 a 8): toldo azul, escaparate iluminado.
 3. **Aparcamiento de clientes** (10 a 26): 6 plazas al fondo, malla, cartel "CUSTOMER PARKING ONLY" y farola. Entrada desde la calle.
-4. **Barbería** "BARBER SHOP" (28 a 37), 2 plantas de piedra gris: poste de barbería con espiral, toldo negro, persiana medio bajada.
+4. **Barbería** "BARBER SHOP" (28 a 37), 2 plantas de piedra gris: poste de barbería con espiral, toldo negro, persiana medio bajada. Dentro (2026-11-29): sillones, espejo, barbero y gente esperando.
 5. **Pollo y pescado frito** "CHICKEN & FISH" (42 a 54): rejas, toldo rojo, extractor en el tejado, manchas de grasa y un mural en la pared que da al solar.
 6. **Solar** vallado con malla y maleza (54 a 64).
 7. **Cambio de cheques y móviles** "CHECKS CASHED" (64 a 74), 2 plantas: rejas y cartel verde de "CELL PHONES".

@@ -305,6 +305,15 @@ namespace GTAChiraq.Editor
             Box("Edredon", root, new Vector3(hx - 1.4f, 0.55f, -2.75f), new Vector3(1.35f, 0.07f, 1.54f), duvet, collider: false);
             Box("Almohada", root, new Vector3(hx - 0.3f, 0.57f, -2.75f), new Vector3(0.4f, 0.12f, 1.1f), sheet, collider: false);
             Box("Cabecero", root, new Vector3(hx - 0.03f, 0.6f, -2.75f), new Vector3(0.06f, 0.9f, 1.6f), darkWood);
+            // Dormir y guardar la partida (Bed): te despiertas al lado de la cama, mirando al salón.
+            var wake = new GameObject("Despertar").transform;
+            wake.SetParent(root, false);
+            wake.localPosition = new Vector3(hx - 2.6f, 0.05f, -2.75f);
+            wake.localRotation = Quaternion.Euler(0f, 270f, 0f);
+            var bed = new GameObject("Cama_Dormir").AddComponent<Bed>();
+            bed.transform.SetParent(root, false);
+            bed.transform.localPosition = new Vector3(hx - 2.3f, 0f, -2.75f);
+            bed.Configure(wake, 1.6f);
             Box("SudaderaTirada", root, new Vector3(1.6f, 0.015f, -1.6f), new Vector3(0.5f, 0.03f, 0.42f), Mat("SudaderaTirada", new Color(0.4f, 0.41f, 0.43f)), collider: false)
                 .transform.localRotation = Quaternion.Euler(0f, 28f, 0f);
 

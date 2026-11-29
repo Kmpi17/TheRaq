@@ -10,13 +10,16 @@ namespace GTAChiraq.Tests
         // ---------- Ropa ----------
 
         [Test]
-        public void StarterOutfit_OwnsWardrobeAndWearsTheStarterClothes()
+        public void StarterOutfit_OwnsABasicWardrobeAndWearsTheStarterClothes()
         {
             var o = Outfit.Starter();
             Assert.That(o.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_roja"));
             Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"));
-            foreach (ClothingSlot slot in System.Enum.GetValues(typeof(ClothingSlot)))
+            foreach (var slot in new[] { ClothingSlot.Head, ClothingSlot.Torso, ClothingSlot.Legs, ClothingSlot.Feet })
                 Assert.That(ClothingCatalog.InSlot(slot).Count(d => o.Owns(d.Id)), Is.GreaterThanOrEqualTo(3), slot.ToString());
+            Assert.IsFalse(o.Owns("cadena_oro"), "Las cadenas y las gafas se compran.");
+            Assert.IsFalse(o.Owns("gafas_negras"));
+            foreach (var id in ClothingCatalog.StarterOutfit) Assert.IsTrue(o.Owns(id), id);
         }
 
         [Test]
@@ -27,6 +30,7 @@ namespace GTAChiraq.Tests
             o.Changed += () => changes++;
 
             Assert.IsTrue(o.Equip("plumifero_negro"));
+            Assert.IsFalse(o.Equip("plumifero_naranja"), "No la tiene: hay que comprarla.");
             Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("plumifero_negro"));
             Assert.That(o.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_roja"));
             Assert.IsFalse(o.Equip("no_existe"));
@@ -39,6 +43,8 @@ namespace GTAChiraq.Tests
             var o = Outfit.Starter();
             Assert.IsNull(o.Equipped(ClothingSlot.Face), "Se empieza sin gafas.");
             Assert.IsNull(o.Equipped(ClothingSlot.Neck), "Se empieza sin cadena.");
+            o.Give("gafas_negras");
+            o.Give("cadena_oro");
             Assert.IsTrue(o.Equip("gafas_negras"));
             Assert.IsTrue(o.Equip("cadena_oro"));
             Assert.IsTrue(o.Unequip(ClothingSlot.Face));
@@ -55,6 +61,8 @@ namespace GTAChiraq.Tests
         public void Outfit_SurvivesSerializationAndRepairsBrokenText()
         {
             var o = Outfit.Starter();
+            o.Give("gorro_gris");
+            o.Give("cadena_colgante");
             o.Equip("gorro_gris");
             o.Equip("botas_trabajo");
             o.Equip("cadena_colgante");
@@ -69,8 +77,9 @@ namespace GTAChiraq.Tests
             Assert.That(broken.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_negra"));
             Assert.That(broken.Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"), "Una gorra no va en el torso: vuelve la de inicio.");
             Assert.That(Outfit.Deserialize("basura").Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"));
-            Assert.IsTrue(Outfit.Deserialize("tiene=gorra_roja;lleva=Head:gorra_roja").Owns("cadena_oro"),
+            Assert.IsTrue(Outfit.Deserialize("tiene=gorra_roja;lleva=Head:gorra_roja").Owns("plumifero_negro"),
                 "Una partida vieja también tiene las prendas nuevas del armario básico.");
+            Assert.IsTrue(back.Owns("cadena_colgante"), "Lo comprado se guarda.");
         }
 
         // ---------- Caja fuerte ----------

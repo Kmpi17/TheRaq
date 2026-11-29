@@ -104,6 +104,9 @@ namespace GTAChiraq
             return Mathf.RoundToInt(5f + 95f * score * score) + (score >= 0.9f ? 25 : 0);
         }
 
+        /// <summary>Fama que no viene de grabar (misiones).</summary>
+        public void AddFame(int amount) => Fame = Mathf.Max(0, Fame + amount);
+
         /// <summary>Suma un tema grabado y devuelve la fama ganada.</summary>
         public int RecordTrack(float score)
         {
@@ -113,10 +116,24 @@ namespace GTAChiraq
             return gained;
         }
 
-        public static MusicCareer Load() => new(PlayerPrefs.GetInt(TracksKey, 0), PlayerPrefs.GetInt(FameKey, 0));
+        /// <summary>Lo que paga cada tema al día en regalías según el rango (de Desconocido a Leyenda).</summary>
+        public static readonly int[] RoyaltyPerTrack = { 2, 5, 10, 20, 40 };
+        public const int MaxDailyRoyalties = 2500;
+
+        /// <summary>Regalías de un día: temas × lo que paga cada uno en tu rango, con tope.</summary>
+        public int DailyRoyalties => Mathf.Min(Tracks * RoyaltyPerTrack[RankIndex], MaxDailyRoyalties);
+
+        static MusicCareer shared;
+        /// <summary>La carrera de la partida (la comparten el estudio, la cama y la calle). Se carga la primera vez.</summary>
+        public static MusicCareer Shared => shared ??= Load();
+        /// <summary>Olvida la carrera cargada (al cambiar de escena en los tests).</summary>
+        public static void ResetShared() => shared = null;
+
+        public static MusicCareer Load() => SaveGame.Off ? new MusicCareer() : new(PlayerPrefs.GetInt(TracksKey, 0), PlayerPrefs.GetInt(FameKey, 0));
 
         public void Save()
         {
+            if (SaveGame.Off) return;
             PlayerPrefs.SetInt(TracksKey, Tracks);
             PlayerPrefs.SetInt(FameKey, Fame);
             PlayerPrefs.Save();

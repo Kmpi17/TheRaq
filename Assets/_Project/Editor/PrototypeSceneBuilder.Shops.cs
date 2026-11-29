@@ -32,7 +32,7 @@ namespace GTAChiraq.Editor
         // Los últimos son de la zona del oeste lejano (PrototypeSceneBuilder.FarWest.cs): alitas, casa de empeños,
         // tienda de belleza, neumáticos y la tienda de la gasolinera. Los cuatro del final son del barrio norte
         // (PrototypeSceneBuilder.North.cs): todo a un dólar, móviles, pizzería y gestoría de impuestos.
-        enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax }
+        enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax, Bar }
 
         // De oeste a este. floors: 1 o 2 plantas.
         static readonly (ShopKind kind, float x0, float x1, int floors)[] Shops =
@@ -138,7 +138,10 @@ namespace GTAChiraq.Editor
                 ShopKind.Tires or ShopKind.GasMart => aptFacadeB,
                 _ => houseFacades[rng.Next(2)],
             };
-            TexturedBox("Muros", root, new Vector3(0f, h / 2f, d / 2f), new Vector3(w, h, d), facade, new Vector2(ProceduralTextures.FacadeBay, ProceduralTextures.FacadeFloor), sidesOnly: true);
+            // Las que venden algo tienen interior (PrototypeSceneBuilder.ShopInteriors.cs): los muros se hacen abiertos más abajo.
+            bool inside = HasInterior(kind);
+            if (!inside)
+                TexturedBox("Muros", root, new Vector3(0f, h / 2f, d / 2f), new Vector3(w, h, d), facade, new Vector2(ProceduralTextures.FacadeBay, ProceduralTextures.FacadeFloor), sidesOnly: true);
             Box("Tejado", root, new Vector3(0f, h + 0.05f, d / 2f), new Vector3(w, 0.1f, d), tarRoof, collider: false);
             Box("Pretil", root, new Vector3(0f, h + 0.45f, 0.15f), new Vector3(w + 0.2f, 0.9f, 0.3f), stoneTrim, collider: false);
             Box("PretilAtras", root, new Vector3(0f, h + 0.25f, d - 0.12f), new Vector3(w, 0.5f, 0.24f), stoneTrim, collider: false);
@@ -159,21 +162,28 @@ namespace GTAChiraq.Editor
                 ShopKind.Dollar => (Mat("FrenteDolar", new Color(0.12f, 0.32f, 0.2f)), "DOLLAR & MORE", new Color(0.1f, 0.45f, 0.22f), new Color(1f, 0.92f, 0.3f)),
                 ShopKind.Phones => (Mat("FrenteMoviles", new Color(0.1f, 0.12f, 0.2f)), "CELL PHONES", new Color(0.05f, 0.2f, 0.55f), new Color(0.95f, 0.95f, 0.95f)),
                 ShopKind.Pizza => (Mat("FrentePizza", new Color(0.5f, 0.1f, 0.07f)), "PIZZA", new Color(0.95f, 0.92f, 0.82f), new Color(0.15f, 0.45f, 0.15f)),
+                ShopKind.Bar => (Mat("FrenteBar", new Color(0.22f, 0.1f, 0.08f)), "LOUNGE", new Color(0.06f, 0.04f, 0.05f), new Color(1f, 0.35f, 0.6f)),
                 ShopKind.Tax => (Mat("FrenteImpuestos", new Color(0.55f, 0.55f, 0.52f)), "TAX SERVICE", new Color(0.95f, 0.95f, 0.92f), new Color(0.1f, 0.25f, 0.6f)),
                 _ => (Mat("FrenteTienda", new Color(0.15f, 0.3f, 0.18f)), "FOOD & LIQUOR", new Color(0.95f, 0.93f, 0.85f), new Color(0.72f, 0.08f, 0.06f)),
             };
-            Box("Frente", root, new Vector3(0f, 2.05f, -0.04f), new Vector3(w, 4.1f, 0.08f), paint, collider: false);
+            if (!inside) Box("Frente", root, new Vector3(0f, 2.05f, -0.04f), new Vector3(w, 4.1f, 0.08f), paint, collider: false);
 
             // Puerta a un lado y escaparate en el resto. La iglesia tiene las lunas tapadas con cortinas blancas.
             bool doorLeft = rng.Next(2) == 0;
             float doorX = doorLeft ? -hw + 1.4f : hw - 1.4f;
+            ShopInterior interior = null;
+            if (inside)
+            {
+                ShopShell(root, w, d, h, facade, paint, doorX);
+                interior = BuildShopInterior(root, kind, w, d, h, doorX);
+            }
             float winX0 = doorLeft ? doorX + 1.1f : -hw + 0.5f, winX1 = doorLeft ? hw - 0.5f : doorX - 1.1f;
             float winW = winX1 - winX0, winC = (winX0 + winX1) / 2f;
             var glass = kind == ShopKind.Church ? Mat("CortinaBlanca", new Color(0.86f, 0.85f, 0.8f)) : shopLitGlass;
             Box("Escaparate", root, new Vector3(winC, 1.75f, f - 0.02f), new Vector3(winW, 2.3f, 0.04f), glass, collider: false);
             Box("Zocalo", root, new Vector3(winC, 0.3f, f - 0.05f), new Vector3(winW + 0.2f, 0.6f, 0.1f), stoneTrim, collider: false);
-            Box("Puerta", root, new Vector3(doorX, 1.2f, f - 0.02f), new Vector3(1.1f, 2.4f, 0.04f), kind == ShopKind.Church ? doorMat : darkGlass, collider: false);
-            Box("MarcoPuerta", root, new Vector3(doorX, 2.45f, f - 0.05f), new Vector3(1.3f, 0.1f, 0.1f), ironMat, collider: false);
+            if (!inside) Box("Puerta", root, new Vector3(doorX, 1.2f, f - 0.02f), new Vector3(1.1f, 2.4f, 0.04f), kind == ShopKind.Church ? doorMat : darkGlass, collider: false);
+            Box("MarcoPuerta", root, new Vector3(doorX, 2.45f, f - 0.05f), new Vector3(inside ? ShopDoorWidth + 0.2f : 1.3f, 0.1f, 0.1f), ironMat, collider: false);
 
             // Rejas delante del cristal (cambio de cheques, tienda, pollo) o persiana medio bajada (barbería, lavandería).
             if (kind is ShopKind.Checks or ShopKind.Market or ShopKind.Chicken or ShopKind.Pawn or ShopKind.Wings or ShopKind.GasMart or ShopKind.Phones or ShopKind.Dollar)
@@ -358,7 +368,7 @@ namespace GTAChiraq.Editor
             if (rng.NextDouble() < 0.7)
                 Box("AireTejado", root, new Vector3(Range(rng, -hw + 1.5f, hw - 1.5f), h + 0.55f, d * 0.6f), new Vector3(1.4f, 0.9f, 1.1f), Mat("AireAcondicionado", new Color(0.7f, 0.69f, 0.64f)));
 
-            ShopLife(root, kind, w, doorX, f, openSign); // PrototypeSceneBuilder.Npc.cs: horario y sitio para los NPC
+            ShopLife(root, kind, w, doorX, f, openSign, interior); // PrototypeSceneBuilder.Npc.cs: horario, mostrador y sitio para los NPC
             RecordFootprint(root, "tienda", -hw, 0f, hw, d, h + 0.9f);
         }
 

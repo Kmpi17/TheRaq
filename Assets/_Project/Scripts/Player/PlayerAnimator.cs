@@ -3,7 +3,9 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>
-    /// Animación procedural del personaje (no hay Animator ni clips: el modelo es de piezas). Mueve las articulaciones
+    /// Animación del personaje (sin Animator: el modelo es de piezas). Encima de la pose procedural van los clips de
+    /// Mixamo horneados (<see cref="JointClip"/>, <see cref="ClipLocomotion"/>): andar, correr, de lado y hacia atrás
+    /// apuntando, morir, caer y aterrizar, y el impulso al trepar; si no están, todo sigue siendo procedural. Mueve las articulaciones
     /// que crea el generador dentro de <c>Modelo</c>: <c>Cuerpo</c> (pelvis), <c>Cadera/Rodilla/Tobillo</c> Izq/Der,
     /// <c>Columna</c>, <c>Craneo</c> y <c>Hombro/Codo</c> Izq/Der. Capas:
     /// <list type="bullet">
@@ -53,6 +55,39 @@ namespace GTAChiraq
         float lookYaw, lookTarget, nextLook = 4f, idleTime;
         bool wasInAir;
 
+        // Clips de Mixamo (JointClip): paso, muerte, caída y aterrizaje, impulso al trepar. Y el respingo al recibir.
+        ClipLocomotion clips;
+        JointClip clipDie, clipWalkDie, clipJumpDown, clipJumpUp, deathClip, actionClip;
+        float actionStart, actionDuration;
+
+        float actionFrom, actionTo = 1f;
+        readonly JointPose boxPose = new();
+        bool boxing;
+
+        /// <summary>
+        /// Hace <paramref name="clip"/> (o su tramo <paramref name="from01"/>–<paramref name="to01"/>) en
+        /// <paramref name="duration"/> s por encima de todo (salvo morir). El desplazamiento de la pelvis del clip no se usa:
+        /// el personaje se queda donde lo pone quien lo llama.
+        /// </summary>
+        public void PlayAction(JointClip clip, float duration, float from01 = 0f, float to01 = 1f)
+        {
+            actionClip = clip;
+            actionStart = Time.time;
+            actionDuration = Mathf.Max(0.1f, duration);
+            actionFrom = from01;
+            actionTo = to01;
+        }
+
+        /// <summary>Haciendo una acción con clip (para que nada más mueva los brazos).</summary>
+        public bool InAction => actionClip && Time.time < actionStart + actionDuration;
+        readonly JointPose clipPose = new(), landPose = new();
+        float deathStart, jumpAirT = 0.4f, jumpLandT = 0.55f, jumpLandEnd = 0.75f, jumpUpStart = 0.1f, jumpUpTop = 0.45f;
+        Health health;
+        readonly HitReaction hitReaction = new();
+
+        /// <summary>Hay clip de morir: la caída la hace el animador (<see cref="PlayerVitals"/> no tumba el modelo).</summary>
+        public bool AnimatesDeath => clipDie || clipWalkDie;
+
         /// <summary>Fase del ciclo de paso (radianes), para tests y depurar.</summary>
         public float Phase => phase;
         /// <summary>
@@ -95,7 +130,31 @@ namespace GTAChiraq
             vitals = GetComponent<PlayerVitals>();
             entry = GetComponent<VehicleEntry>();
             lastYaw = transform.eulerAngles.y;
+
+            clips = new ClipLocomotion();
+            clipDie = JointClips.First("Dying", "Falling Back Death", "Death From The Back");
+            clipWalkDie = JointClips.Get("Walking To Dying");
+            clipJumpDown = JointClips.Get("Jumping Down");
+            clipJumpUp = JointClips.Get("Jumping Up");
+            if (clipJumpDown) ClipLocomotion.JumpDownWindows(clipJumpDown, out jumpAirT, out jumpLandT, out jumpLandEnd);
+            if (clipJumpUp) ClipLocomotion.JumpUpWindow(clipJumpUp, out jumpUpStart, out jumpUpTop);
+            health = GetComponent<Health>();
+            if (health) health.Damaged += OnDamaged;
         }
+
+        void OnDestroy()
+        {
+            if (health) health.Damaged -= OnDamaged;
+        }
+
+        void OnDamaged(DamageInfo info)
+        {
+            if (model && health) hitReaction.OnHit(info, model, health.LastHitSide);
+        }
+
+        Quaternion Mix(Bone b, Quaternion procedural, float w) => w <= 0f ? procedural : Quaternion.Slerp(procedural, clipPose.Rot[(int)b], w);
+
+        static Bone Side(Bone left, int i) => (Bone)((int)left + i);
 
         static Transform FindDeep(Transform root, string name)
         {
@@ -110,6 +169,7 @@ namespace GTAChiraq
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             float k = 1f - Mathf.Exp(-sharpness * dt);
             float t = Time.time;
+            hitReaction.Tick(dt);
 
             bool dead = vitals && vitals.Dead;
             bool climbing = climb && climb.Climbing;
@@ -381,24 +441,103 @@ namespace GTAChiraq
                 headPitch -= 8f * d;
             }
 
-            pelvis.localPosition = Vector3.Lerp(pelvis.localPosition, pelvisRest + new Vector3(swayX, drop, 0f), k);
-            Blend(pelvis, Quaternion.Euler(0f, pelvisYaw, roll), k);
+            // ---------- Clips de Mixamo, encima de la pose procedural, con un peso para piernas, tronco y brazos ----------
+            float legsW = 0f, torsoW = 0f, armsW = 0f;
+            var wounds = health ? health.Wounds : null;
+            if (!dead) deathClip = null;
+            else if (!deathClip && AnimatesDeath)
+            {
+                // Al morir corriendo, cae hacia delante desde el paso; si no, se desploma donde está.
+                deathStart = t;
+                deathClip = speed > 2f && clipWalkDie ? clipWalkDie : clipDie ? clipDie : clipWalkDie;
+            }
+            if (deathClip)
+            {
+                clipPose.Sample(deathClip, (t - deathStart) / Mathf.Max(0.1f, deathClip.length));
+                legsW = torsoW = armsW = 1f;
+                model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.identity, k);
+                model.localPosition = Vector3.Lerp(model.localPosition, modelRest, k);
+            }
+            else if (actionClip && t < actionStart + actionDuration)
+            {
+                // Una acción entera (asesinato por la espalda...): el clip manda en todo el cuerpo.
+                clipPose.Sample(actionClip, Mathf.Lerp(actionFrom, actionTo, Mathf.Clamp01((t - actionStart) / Mathf.Max(0.1f, actionDuration))));
+                clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
+                legsW = torsoW = armsW = 1f;
+            }
+            else if (locomotion && clips.Available && moveBlend > 0.001f)
+            {
+                clips.Update(moveDir, speed, jogBlend, sprintBlend, aiming, wounds != null ? wounds.Limp : 0f, wounds != null ? wounds.LimpSide : 0, dt);
+                clipPose.CopyFrom(clips.Pose);
+                legsW = moveBlend;
+                // Apuntando o en cobertura, el tronco y los brazos siguen siendo los de apuntar (IK a la pistola).
+                torsoW = aiming || inCover ? 0.3f * moveBlend : moveBlend;
+                armsW = aiming || inCover || (combat && combat.Punching) || (entry && entry.Forcing) ? 0f : moveBlend;
+            }
+            else if (inAir && clipJumpDown)
+            {
+                clipPose.Sample(clipJumpDown, jumpAirT);
+                legsW = torsoW = 0.8f;
+                armsW = 0.6f;
+            }
+            else if (climbing && clipJumpUp && (climb.CurrentKind is ClimbKind.ClimbUp or ClimbKind.ClimbOver) && climb.Progress < 0.3f)
+            {
+                // El impulso para agarrarse a lo alto: de agachado a estirado; las manos van al borde (IK).
+                float p = climb.Progress / 0.3f;
+                clipPose.Sample(clipJumpUp, Mathf.Lerp(jumpUpStart, jumpUpTop, p));
+                legsW = 1f - p;
+                torsoW = 0.4f * (1f - p);
+            }
+            // Aterrizaje tras caer de alto: la recepción de "Jumping Down" (rodillas, tronco y brazos), más larga cuanto más alto.
+            if (landDip > 0.01f && clipJumpDown && !climbing && !dead && !inAir)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, landDip);
+                landPose.Sample(clipJumpDown, Mathf.Lerp(jumpLandEnd, jumpLandT, landDip));
+                if (legsW <= 0f)
+                {
+                    clipPose.CopyFrom(landPose);
+                    legsW = torsoW = w;
+                    armsW = 0.5f * w;
+                }
+                else
+                {
+                    clipPose.BlendTowards(landPose, w);
+                    legsW = Mathf.Max(legsW, w);
+                    torsoW = Mathf.Max(torsoW, w);
+                }
+            }
+            // Puñetazo sin arma: el tronco y los brazos hacen un golpe de verdad de los clips de boxeo (las piernas siguen
+            // con lo suyo); sin clips, el IK de siempre.
+            boxing = false;
+            if (!dead && !deathClip && !InAction && combat && combat.Punching && combat.WeaponId == null
+                && BoxingStrikes.Sample(boxPose, combat.PunchSide > 0 ? 1 : 0, combat.Combo, combat.PunchProgress))
+            {
+                clipPose.CopyUpperFrom(boxPose);
+                torsoW = 0.85f;
+                armsW = 1f;
+                boxing = true;
+            }
+            float kLegs = Mathf.Lerp(k, 1f, legsW * 0.7f), kTorso = Mathf.Lerp(k, 1f, torsoW * 0.7f);
+
+            var pelvisTarget = Vector3.Lerp(pelvisRest + new Vector3(swayX, drop, 0f), clipPose.Pelvis, legsW);
+            pelvis.localPosition = Vector3.Lerp(pelvis.localPosition, pelvisTarget, kLegs);
+            Blend(pelvis, Mix(Bone.Pelvis, Quaternion.Euler(0f, pelvisYaw, roll), legsW), kLegs);
             // Los hombros, contra la caída de la cadera (y de lado al cargar el peso, al revés que la pelvis).
             float spineRoll = -roll * 1.6f;
-            Blend(spine, Quaternion.Euler(lean, spineYaw, spineRoll), k);
+            Blend(spine, hitReaction.Spine * Mix(Bone.Spine, Quaternion.Euler(lean, spineYaw, spineRoll), torsoW), kTorso);
             // La cabeza: casi nivelada y mirando al frente, contra el giro y la caída del tronco; quieto, mira alrededor.
             float headYaw = -(pelvisYaw + spineYaw) + lookYaw;
-            if (head) Blend(head, Quaternion.Euler(headPitch, headYaw, roll * 0.4f), k);
+            if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, headYaw, roll * 0.4f), torsoW * 0.6f), kTorso);
             // Las piernas no se mueven de sitio con la pelvis: compensan su desplazamiento y su caída.
             float legComp = -Mathf.Asin(Mathf.Clamp(swayX / 0.86f, -0.5f, 0.5f)) * Mathf.Rad2Deg - roll;
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? -1f : 1f;
                 var axis = locomotion ? swingAxis : Vector3.right;
-                Blend(hip[i], Quaternion.AngleAxis(hipSwing[i], swingAxis) * Quaternion.AngleAxis(hipA[i], axis)
-                              * Quaternion.Euler(0f, 0f, side * spread[i] + legComp), k);
-                if (knee[i]) Blend(knee[i], Quaternion.Euler(kneeA[i], 0f, 0f), k);
-                if (ankle[i]) Blend(ankle[i], Quaternion.Euler(ankleA[i], 0f, 0f), k);
+                Blend(hip[i], Mix(Side(Bone.HipL, i), Quaternion.AngleAxis(hipSwing[i], swingAxis) * Quaternion.AngleAxis(hipA[i], axis)
+                              * Quaternion.Euler(0f, 0f, side * spread[i] + legComp), legsW), kLegs);
+                if (knee[i]) Blend(knee[i], Mix(Side(Bone.KneeL, i), Quaternion.Euler(kneeA[i], 0f, 0f), legsW) * Quaternion.Euler(hitReaction.KneeBend(i), 0f, 0f), kLegs);
+                if (ankle[i]) Blend(ankle[i], Mix(Side(Bone.AnkleL, i), Quaternion.Euler(ankleA[i], 0f, 0f), legsW), kLegs);
             }
 
             // ---------- Brazos: primero la pose de movimiento (FK) y encima el IK de lo que haga con las manos ----------
@@ -463,9 +602,22 @@ namespace GTAChiraq
                     el = Quaternion.Euler(elbowBend, 0f, 0f);
                 }
 
-                if (!dead && HandTarget(i, out var target)) SolveArm(i, target, out sh, out el);
-                Blend(shoulder[i], sh, Mathf.Min(1f, k * 1.6f));
-                if (elbow[i]) Blend(elbow[i], el, Mathf.Min(1f, k * 1.6f));
+                // El clip (andar, correr, morir) manda en el brazo salvo en el que lleva la pistola bajada; encima, el
+                // respingo y, si la mano está haciendo algo (apuntar, pegar, forzar, agarrarse), el IK.
+                float armW = i == 1 && carryPistol ? 0f : armsW;
+                if (armW > 0f)
+                {
+                    sh = Mix(Side(Bone.ShoulderL, i), sh, armW);
+                    el = Mix(Side(Bone.ElbowL, i), el, armW);
+                }
+                sh = hitReaction.Shoulder(i) * sh;
+                var target = Vector3.zero;
+                bool ik = !dead && HandTarget(i, out target);
+                if (ik) SolveArm(i, target, out sh, out el);
+                float kArm = Mathf.Min(1f, Mathf.Lerp(k * 1.6f, 1f, armW * 0.7f));
+                Blend(shoulder[i], sh, kArm);
+                if (elbow[i]) Blend(elbow[i], el, kArm);
+                if (hand[i]) Blend(hand[i], ik || armW <= 0f ? Quaternion.identity : Mix(Side(Bone.HandL, i), Quaternion.identity, armW), kArm);
             }
 
             // Con la pistola bajada, va en la mano derecha, con el cañón hacia delante y abajo.
@@ -523,6 +675,16 @@ namespace GTAChiraq
             if (!combat) return false;
 
             // Puñetazos: el puño sale de la guardia hacia delante; la otra mano protege la cara.
+            if (combat.Punching && combat.WeaponId != null && pistol && pistol.gameObject.activeInHierarchy)
+            {
+                // Con un arma blanca la derecha va pegada al puño del arma (PlayerCombat la mueve en el golpe); con el
+                // bate, la izquierda también.
+                var grip = pistol.TransformPoint(WeaponModels.GripLocal);
+                var support = WeaponModels.SupportLocal(combat.WeaponId);
+                target = i == 1 ? grip : support.HasValue ? pistol.TransformPoint(support.Value) : model.TransformPoint(new Vector3(side * 0.14f, 1.42f, 0.24f));
+                return true;
+            }
+            if (combat.Punching && boxing) return false; // lo lleva el clip de boxeo
             if (combat.Punching)
             {
                 int punchHand = combat.PunchSide > 0 ? 1 : 0;
@@ -537,8 +699,10 @@ namespace GTAChiraq
             // lleva la mano derecha (ver CarryingLoweredPistol) y no hay IK.
             if (pistol && pistol.gameObject.activeInHierarchy && (combat.WeaponRaised || combat.Reloading))
             {
-                var grip = pistol.TransformPoint(new Vector3(0f, -0.07f, -0.04f));
-                target = i == 1 ? grip : grip + model.TransformVector(new Vector3(-0.06f, -0.02f, -0.02f));
+                // Con un arma de dos manos (subfusil, escopeta), la izquierda va bajo el cañón.
+                var grip = pistol.TransformPoint(WeaponModels.GripLocal);
+                var support = WeaponModels.SupportLocal(combat.WeaponId);
+                target = i == 1 ? grip : support.HasValue ? pistol.TransformPoint(support.Value) : grip + model.TransformVector(new Vector3(-0.06f, -0.02f, -0.02f));
                 return true;
             }
             return false;

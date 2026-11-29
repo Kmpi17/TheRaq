@@ -1,0 +1,158 @@
+Escena: 98084 renderers, 333 luces, 16003 colliders, 2948 scripts; cámara a 290 m
+
+## ab_inicio_sin_carga (675 fotogramas)
+  fotograma: media 11,9 ms (84 fps), p95 15,9 ms, máx 27,7 ms, tirones > 50 ms: 0
+  CPU hilo principal 11,1 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 38,2 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 20
+  renderers encendidos al final del tramo: 97720; cámara a 400 m
+  FixedBehaviourUpdate: 1,49 ms
+  BehaviourUpdate: 1,40 ms
+  Physics.Simulate: 0,43 ms
+  LateBehaviourUpdate: 0,06 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## ab_inicio_con_carga (631 fotogramas)
+  fotograma: media 12,7 ms (79 fps), p95 18,5 ms, máx 21,1 ms, tirones > 50 ms: 0
+  CPU hilo principal 11,9 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 42,7 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 21
+  renderers encendidos al final del tramo: 35882; cámara a 290 m
+  FixedBehaviourUpdate: 1,56 ms
+  BehaviourUpdate: 1,42 ms
+  Physics.Simulate: 0,47 ms
+  LateBehaviourUpdate: 0,06 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## ab_avenida_sin_carga (711 fotogramas)
+  fotograma: media 11,3 ms (89 fps), p95 16,2 ms, máx 30,6 ms, tirones > 50 ms: 0
+  CPU hilo principal 10,6 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 36,9 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 20
+  renderers encendidos al final del tramo: 97728; cámara a 400 m
+  BehaviourUpdate: 1,35 ms
+  FixedBehaviourUpdate: 1,34 ms
+  Physics.Simulate: 0,40 ms
+  LateBehaviourUpdate: 0,06 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## ab_avenida_con_carga (505 fotogramas)
+  fotograma: media 15,8 ms (63 fps), p95 25,4 ms, máx 74,8 ms, tirones > 50 ms: 3
+  CPU hilo principal 15,1 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 49,9 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 21
+  renderers encendidos al final del tramo: 39469; cámara a 290 m
+  FixedBehaviourUpdate: 2,29 ms
+  BehaviourUpdate: 1,66 ms
+  Physics.Simulate: 0,73 ms
+  LateBehaviourUpdate: 0,07 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## ab_plaza_norte_sin_carga (597 fotogramas)
+  fotograma: media 13,4 ms (75 fps), p95 20,3 ms, máx 28,4 ms, tirones > 50 ms: 0
+  CPU hilo principal 12,6 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 41,4 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 21
+  renderers encendidos al final del tramo: 97806; cámara a 400 m
+  FixedBehaviourUpdate: 1,74 ms
+  BehaviourUpdate: 1,49 ms
+  Physics.Simulate: 0,49 ms
+  LateBehaviourUpdate: 0,06 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## ab_plaza_norte_con_carga (553 fotogramas)
+  fotograma: media 14,5 ms (69 fps), p95 19,9 ms, máx 31,9 ms, tirones > 50 ms: 0
+  CPU hilo principal 13,8 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 46,9 KB/fotograma
+  NPC a < 60 m: media 0,0, mínimo 0; NPC activos: media 0,0; coches: 21
+  renderers encendidos al final del tramo: 36643; cámara a 290 m
+  FixedBehaviourUpdate: 1,78 ms
+  BehaviourUpdate: 1,47 ms
+  Physics.Simulate: 0,53 ms
+  LateBehaviourUpdate: 0,06 ms
+  NavMeshManager: 0,00 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## dia_a_pie_inicio (939 fotogramas)
+  fotograma: media 12,8 ms (78 fps), p95 18,6 ms, máx 36,3 ms, tirones > 50 ms: 0
+  CPU hilo principal 12,1 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 50,3 KB/fotograma
+  NPC a < 60 m: media 6,7, mínimo 1; NPC activos: media 20,3; coches: 21
+  renderers encendidos al final del tramo: 37217; cámara a 290 m
+  FixedBehaviourUpdate: 1,49 ms
+  BehaviourUpdate: 1,45 ms
+  Physics.Simulate: 0,45 ms
+  LateBehaviourUpdate: 0,30 ms
+  NavMeshManager: 0,14 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## dia_en_coche (3690 fotogramas)
+  fotograma: media 12,1 ms (83 fps), p95 16,4 ms, máx 31,9 ms, tirones > 50 ms: 0
+  CPU hilo principal 11,3 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 53,4 KB/fotograma
+  NPC a < 60 m: media 11,7, mínimo 0; NPC activos: media 34,2; coches: 21
+  renderers encendidos al final del tramo: 40216; cámara a 290 m
+  BehaviourUpdate: 1,50 ms
+  FixedBehaviourUpdate: 1,37 ms
+  LateBehaviourUpdate: 0,46 ms
+  Physics.Simulate: 0,41 ms
+  NavMeshManager: 0,22 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## dia_a_pie_plaza_norte (991 fotogramas)
+  fotograma: media 12,1 ms (83 fps), p95 15,7 ms, máx 25,8 ms, tirones > 50 ms: 0
+  CPU hilo principal 11,3 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 48,8 KB/fotograma
+  NPC a < 60 m: media 14,9, mínimo 12; NPC activos: media 41,6; coches: 22
+  renderers encendidos al final del tramo: 38458; cámara a 290 m
+  BehaviourUpdate: 1,42 ms
+  FixedBehaviourUpdate: 1,39 ms
+  LateBehaviourUpdate: 0,56 ms
+  Physics.Simulate: 0,42 ms
+  NavMeshManager: 0,23 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## dia_a_pie_avenida (1060 fotogramas)
+  fotograma: media 11,3 ms (88 fps), p95 16,2 ms, máx 26,6 ms, tirones > 50 ms: 0
+  CPU hilo principal 10,6 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 46,7 KB/fotograma
+  NPC a < 60 m: media 6,0, mínimo 1; NPC activos: media 18,8; coches: 23
+  renderers encendidos al final del tramo: 40909; cámara a 290 m
+  BehaviourUpdate: 1,41 ms
+  FixedBehaviourUpdate: 1,29 ms
+  Physics.Simulate: 0,40 ms
+  LateBehaviourUpdate: 0,31 ms
+  NavMeshManager: 0,13 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## noche_a_pie_inicio (1161 fotogramas)
+  fotograma: media 10,3 ms (97 fps), p95 13,7 ms, máx 21,0 ms, tirones > 50 ms: 0
+  CPU hilo principal 9,7 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 41,1 KB/fotograma
+  NPC a < 60 m: media 3,0, mínimo 3; NPC activos: media 20,0; coches: 12
+  renderers encendidos al final del tramo: 32049; cámara a 220 m
+  BehaviourUpdate: 1,25 ms
+  FixedBehaviourUpdate: 1,11 ms
+  Physics.Simulate: 0,37 ms
+  LateBehaviourUpdate: 0,31 ms
+  NavMeshManager: 0,13 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## noche_en_coche (4177 fotogramas)
+  fotograma: media 10,7 ms (94 fps), p95 15,2 ms, máx 33,9 ms, tirones > 50 ms: 0
+  CPU hilo principal 10,0 ms, CPU hilo de render 0,0 ms, GPU 0,0 ms
+  batches 0, setpass 0, triángulos 0 k, GC 43,8 KB/fotograma
+  NPC a < 60 m: media 5,6, mínimo 0; NPC activos: media 16,5; coches: 5
+  renderers encendidos al final del tramo: 30940; cámara a 220 m
+  BehaviourUpdate: 1,31 ms
+  FixedBehaviourUpdate: 1,12 ms
+  Physics.Simulate: 0,37 ms
+  LateBehaviourUpdate: 0,27 ms
+  NavMeshManager: 0,13 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+

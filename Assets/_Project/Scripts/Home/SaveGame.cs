@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using UnityEngine;
+
+namespace GTAChiraq
+{
+    /// <summary>
+    /// Lo que guarda la partida además de lo que ya se guardaba solo (ropa, caja fuerte y carrera musical): el dinero y
+    /// lo que llevas encima, las balas de cada cargador, el arma en la mano, la hora, el chaleco y los días que han
+    /// pasado. Texto de una línea por campo (<see cref="Serialize"/>), lógica pura (tests en EditMode).
+    /// </summary>
+    public sealed class SaveData
+    {
+        public const int Version = 1;
+        public int Money;
+        public readonly List<(string id, int count)> Items = new();
+        public readonly Dictionary<string, int> Magazines = new();
+        public string Equipped;
+        public float Hour = 9f;
+        public float Armor;
+        public int Day = 1;
+        public int Missions;
+        /// <summary>Esquinas que han cambiado de dueño (<see cref="TurfSystem.Serialize"/>).</summary>
+        public string Corners = "";
+
+        public string Serialize()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            sb.Append("version=").Append(Version).Append('\n');
+            sb.Append("dinero=").Append(Money).Append('\n');
+            sb.Append("objetos=");
+            foreach (var (id, n) in Items) sb.Append(id).Append(':').Append(n).Append(',');
+            sb.Append('\n');
+            sb.Append("cargadores=");
+            foreach (var kv in Magazines) sb.Append(kv.Key).Append(':').Append(kv.Value).Append(',');
+            sb.Append('\n');
+            sb.Append("arma=").Append(Equipped ?? "").Append('\n');
+            sb.Append("hora=").Append(Hour.ToString("0.###", inv)).Append('\n');
+            sb.Append("chaleco=").Append(Armor.ToString("0.#", inv)).Append('\n');
+            sb.Append("dia=").Append(Day).Append('\n');
+            sb.Append("misiones=").Append(Missions).Append('\n');
+            sb.Append("esquinas=").Append(Corners ?? "").Append('\n');
+            return sb.ToString();
+        }
+
+        /// <summary>Lee el texto; lo que falte o esté roto se queda con el valor por defecto. Null si no hay partida.</summary>
+        public static SaveData Deserialize(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            var inv = CultureInfo.InvariantCulture;
+            var d = new SaveData();
+            bool any = false;
+            foreach (var raw in text.Split('\n'))
+            {
+                int eq = raw.IndexOf('=');
+                if (eq <= 0) continue;
+                string key = raw.Substring(0, eq).Trim(), value = raw.Substring(eq + 1).Trim();
+                any = true;
+                switch (key)
+                {
+                    case "dinero": if (int.TryParse(value, out int m)) d.Money = Mathf.Max(0, m); break;
+                    case "objetos": foreach (var (id, n) in Pairs(value)) d.Items.Add((id, n)); break;
+                    case "cargadores": foreach (var (id, n) in Pairs(value)) d.Magazines[id] = n; break;
+                    case "arma": d.Equipped = value.Length > 0 ? value : null; break;
+                    case "hora": if (float.TryParse(value, NumberStyles.Float, inv, out float h)) d.Hour = Mathf.Repeat(h, 24f); break;
+                    case "chaleco": if (float.TryParse(value, NumberStyles.Float, inv, out float a)) d.Armor = Mathf.Max(0f, a); break;
+                    case "dia": if (int.TryParse(value, out int day)) d.Day = Mathf.Max(1, day); break;
+                    case "misiones": if (int.TryParse(value, out int ms)) d.Missions = Mathf.Max(0, ms); break;
+                    case "esquinas": d.Corners = value; break;
+                }
+            }
+            return any ? d : null;
+        }
+
+        static IEnumerable<(string, int)> Pairs(string value)
+        {
+            foreach (var entry in value.Split(','))
+            {
+                var kv = entry.Split(':');
+                if (kv.Length == 2 && kv[0].Length > 0 && int.TryParse(kv[1], out int n) && n > 0) yield return (kv[0], n);
+            }
+        }
+
+        /// <summary>Hora a la que te despiertas después de dormir 8 h, y si ha pasado un día.</summary>
+        public static float WakeHour(float hour, out bool nextDay)
+        {
+            float wake = hour + 8f;
+            nextDay = wake >= 24f;
+            return Mathf.Repeat(wake, 24f);
+        }
+    }
+
+    /// <summary>
+    /// Guardar y cargar la partida (PlayerPrefs, clave «partida»). Se guarda al dormir en la cama de casa
+    /// (<see cref="Bed"/>); al empezar, si hay partida, se carga y te despiertas en casa. <see cref="Disabled"/> lo
+    /// ponen los tests (PlayerPrefs es el registro de Windows y lo comparte el editor del usuario): con él no se lee ni
+    /// se escribe nada. También se apaga solo al lanzar los tests desde la línea de comandos (<c>-runTests</c>).
+    /// </summary>
+    public static class SaveGame
+    {
+        public const string Key = "partida";
+        static bool? commandLineTests;
+
+        public static bool Disabled { get; set; }
+
+        /// <summary>Guardado apagado (tests): nada lee ni escribe PlayerPrefs de la partida ni de la carrera.</summary>
+        public static bool Off
+        {
+            get
+            {
+                commandLineTests ??= System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-runTests") >= 0;
+                return Disabled || commandLineTests.Value;
+            }
+        }
+
+        public static bool Exists => !Off && PlayerPrefs.HasKey(Key);
+
+        public static SaveData Load() => Off ? null : SaveData.Deserialize(PlayerPrefs.GetString(Key, ""));
+
+        public static bool Save(SaveData data)
+        {
+            if (Off || data == null) return false;
+            PlayerPrefs.SetString(Key, data.Serialize());
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        /// <summary>Lo que hay ahora en el jugador y en el mundo.</summary>
+        public static SaveData Capture(PlayerInventory inventory, Health health, int day)
+        {
+            var d = new SaveData { Day = day, Missions = MissionRunner.Completed, Corners = TurfSystem.Serialize() };
+            if (inventory)
+            {
+                d.Money = inventory.RealMoney; // sin el truco del dinero infinito
+                for (int i = 0; i < inventory.Items.SlotCount; i++)
+                    if (!inventory.Items[i].IsEmpty) d.Items.Add((inventory.Items[i].Id, inventory.Items[i].Count));
+                foreach (var w in inventory.Items.Weapons()) d.Magazines[w.Id] = inventory.Magazine(w.Id);
+                d.Equipped = inventory.EquippedId;
+            }
+            if (health) d.Armor = health.Pool.Armor;
+            if (WeatherSystem.Instance) d.Hour = WeatherSystem.Instance.Hour;
+            return d;
+        }
+    }
+}

@@ -16,6 +16,9 @@ namespace GTAChiraq.Tests
         {
             base.Setup();
             GameInput.Reset(); // las acciones deben crearse sobre los dispositivos simulados
+            // Lo que pueda dejar otro test: un panel abierto (cuerpo registrado, tienda) o la cámara lenta del mapa.
+            GameUi.MenuOpen = false;
+            Time.timeScale = 1f;
             keyboard = InputSystem.AddDevice<Keyboard>();
         }
 

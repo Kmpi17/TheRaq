@@ -1,0 +1,7 @@
+nivel=4 ultima=(-40.00, 0.08, -76.00) vista=True jugador=(-40.00, 0.08, -76.00)
+Camuflado (-37.16, 0.10, -76.17) v=0,0 fuera=True vuelta=False
+Patrulla (-30.05, 0.09, -76.79) v=-0,1 fuera=True vuelta=False
+Policia (-32.97, 0.10, -77.42) Combat cacheo=False
+Policia (-32.94, 0.15, -75.49) Combat cacheo=False
+Policia (-23.71, 0.10, -79.44) Respond cacheo=False
+Policia (-23.31, 0.10, -76.15) Respond cacheo=False

@@ -1,4 +1,4 @@
-# Vehicles: `VehicleController.cs` y `VehicleLock.cs`
+# Vehicles: `VehicleController.cs`, `VehicleLock.cs`, `CarDamage.cs` y `CarRadio.cs`
 
 Coche físico: `Rigidbody` (`[RequireComponent]`) con `WheelCollider` por rueda.
 
@@ -57,3 +57,15 @@ En los dos casos, pon el coche en la **capa 6 (`Vehiculo`, `GameLayers.Vehicle`)
 
 ## `VehicleLock.cs`
 Cerradura de los coches que no son del jugador (los aparcados la llevan; el del jugador, no). Cerrado, no se sube sin más: `VehicleEntry` llama a `Force(dt)` mientras se mantiene F, y devuelve true al abrirse tras `forceSeconds` (2.5 s). `ResetForce()` pierde lo forzado. `Progress` (0–1) para la barra del HUD. Al abrirse queda abierto y, con `alarmChance` (35 %), suena la alarma (`ProceduralSfx.CarAlarm`) `alarmSeconds` (10 s). `Configure(locked, seconds, alarmChance)` lo usan el generador y los tests.
+
+## Atropellos (2026-11-28)
+En `OnCollisionEnter`, antes que nada, si lo que toca es un NPC (`NpcBrain`): `npc.RunOver(coche, velocidad, punto)`. Si pasa de 2 m/s, el NPC sale volando y el coche **no se para** (vuelve a la velocidad de antes por 0,93). Más despacio, el NPC es un obstáculo normal. Ver `Scripts/NPC/README.md`.
+
+## `CarDamage.cs` (daños que se ven)
+Lo añade `VehicleController` en Awake. Los choques de más de 3.5 m/s **abollan** la carrocería, el habitáculo, el capó y los faldones: se hunden los vértices cerca del punto del golpe (`CarDamageMath.DentDepth`: 1 cm por m/s de más, hasta 18 cm; radio de 35 a 90 cm; caída suave). La primera vez el coche se hace una copia propia de la malla (las demás copias no se abollan). A partir de 11 m/s (~40 km/h) o con un tiro por encima de 1 m (`BulletHit`), **se rompen los cristales**: el hueco del cristal del habitáculo pasa a `CristalRoto` (claro y mate) y saltan unos trozos. Las mallas de los coches tienen que ser legibles (`isReadable`), si no, no se abollan.
+
+## `CarRadio.cs` (la radio, 2026-11-28)
+Va en el jugador (la añade `VehicleEntry`). Solo suena conduciendo. **N** (cruceta abajo) cambia de emisora: **Tus temas** (los grabados en el estudio, `MusicCareer.Tracks`, cada uno con su tempo `RadioMath.TrackBpm` de 128 a 158 bpm; sin temas, avisa), **Radio del barrio** (beats de otros) y apagada. Cada tema dura 45 s y es un `ProceduralSfx.DrillBeat` en bucle; el nombre sale arriba 3 s.
+
+## Modelos (`PrototypeSceneBuilder.Cars.cs`)
+Sedán, coupé, todoterreno, furgoneta y, desde 2026-11-28, **pickup** de cabina sencilla con caja abierta (fondo oscuro y portón marcado). Salen al azar en los aparcados (12 %), en el tráfico y en la autopista.

@@ -1,0 +1,4 @@
+nivel=3 ultima=(-40.00, 0.08, -76.00) vista=True jugador=(-40.00, 0.08, -76.00)
+Camuflado (-28.00, 0.03, -76.00) v=0,0 fuera=True vuelta=False
+Policia (-28.69, 0.10, -77.84) Chase cacheo=False
+Policia (-28.38, 0.10, -74.21) Chase cacheo=False

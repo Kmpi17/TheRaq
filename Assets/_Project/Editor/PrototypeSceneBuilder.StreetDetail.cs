@@ -39,6 +39,9 @@ namespace GTAChiraq.Editor
         /// allí: W para las este–oeste, S para las norte–sur. Algunas dan nombre a su facción (Larkin St, Dunmore St,
         /// Kessler Ct) y la sur, a Ashgrove Homes. La tabla está en docs/estructuras/calles.md.
         /// </summary>
+        /// <summary>Pasos de cebra (centro, giro, ancho × fondo): la malla de navegación los hace baratos para cruzar (Npc.cs).</summary>
+        static readonly List<(Vector3 center, float yaw, Vector2 size)> crosswalkZones = new();
+
         static List<Street> NamedStreets()
         {
             var list = new List<Street>();
@@ -110,6 +113,7 @@ namespace GTAChiraq.Editor
         {
             var group = new GameObject("DetalleVial").transform;
             group.SetParent(world, false);
+            crosswalkZones.Clear();
             var rng = new System.Random(1212);
 
             sdGalvanized = Mat("PosteSenal", new Color(0.52f, 0.54f, 0.55f));
@@ -191,6 +195,7 @@ namespace GTAChiraq.Editor
                         if (!crosswalks.TryGetValue(key, out var cw))
                             crosswalks[key] = cw = TransparentMat($"PasoCebra{key}", ProceduralTextures.Crosswalk($"PasoCebra{key}", s.Width, 60 + key), new Color(1f, 1f, 1f, 0.95f), 0.1f);
                         Decal(group, s.Point(end - dir * sw / 2f, 0f, s.Top + PaintLift), yaw, new Vector2(s.Width, sw - 0.2f), cw);
+                        crosswalkZones.Add((s.Point(end - dir * sw / 2f, 0f, 0f), yaw, new Vector2(s.Width, sw))); // para la malla de los NPC
                     }
 
                     if (boulevard)

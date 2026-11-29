@@ -28,6 +28,8 @@ if (input.Interact.WasPressedThisFrame()) { ... }
 | `Inventory` | Button | Tab, select | `PlayerInventory` |
 | `Horn` | Button | H, rightStickPress | `VehicleController` (claxon, mientras se mantiene) |
 | `WeaponScroll` | Axis | rueda del ratón, cruceta ← → | `PlayerInventory` |
+| `SwapShoulder` | Button | X, dpad/down | `ThirdPersonCamera` (cambia de hombro la vista a pie) |
+| `Radio` | Button | N, dpad/down | `CarRadio` (cambia de emisora; la cruceta abajo es hombro a pie y radio en el coche) |
 
 Algunas comparten tecla porque no se usan a la vez: `Climb` y `Handbrake` (a pie / en coche) y `Cover` y `Handbrake` en el mando. `Interact` (F) también sirve para grabar en el estudio.
 
@@ -44,3 +46,7 @@ La vista va en dos acciones separadas porque el ratón da un delta en píxeles y
 1. Declara el campo `public readonly InputAction X;`.
 2. Créalo en el constructor. Para botones, usa el helper `Button(name, bindings...)`.
 3. Añádelo al array `all`, que se encarga de activarlo y destruirlo.
+
+## Móvil (2026-11-29)
+
+`Phone`: T / Start del mando (no se usa mantener la cruceta ↑ porque es el mapa). Lo lee `PlayerPhone`.

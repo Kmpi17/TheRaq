@@ -21,7 +21,9 @@ namespace GTAChiraq
         [SerializeField] GameObject template;
         [SerializeField] Transform player;
         [SerializeField] float spawnMin = 35f, spawnMax = 110f, despawnRadius = 140f;
-        [SerializeField] int maxNpcs = 40;
+        [SerializeField] int maxNpcs = 55;
+        [Tooltip("A partir de esta velocidad (m/s, en coche) la gente sale por delante, también dentro de la niebla.")]
+        [SerializeField] float fastSpeed = 8f;
         [SerializeField] int seed = 2013;
         [Tooltip("Apagado, no saca a nadie (para tests y capturas que ponen los NPC a mano).")]
         [SerializeField] bool autoSpawn = true;
@@ -30,6 +32,9 @@ namespace GTAChiraq
         readonly List<NpcBrain> active = new();
         System.Random rng;
         float nextTick, nextRaidRoll = 60f, lastRaid = -999f;
+        Vector3 lastPlayerPos, velocity;
+        float lastTickTime;
+        bool Fast => velocity.magnitude > fastSpeed;
         string message;
         float messageUntil;
         Camera cam;
@@ -84,6 +89,8 @@ namespace GTAChiraq
                 if (go) player = go.transform;
             }
             if (template) template.SetActive(false);
+            MusicCareer.ResetShared(); // escena nueva: la carrera se vuelve a leer de lo guardado
+            if (player && !GetComponent<StreetFame>()) gameObject.AddComponent<StreetFame>().Configure(this, player);
         }
 
         void OnDestroy()
@@ -97,11 +104,28 @@ namespace GTAChiraq
             messageUntil = Time.time + seconds;
         }
 
+        void Start()
+        {
+            // La calzada, cara; los pasos de cebra, normales (la malla los marca: PrototypeSceneBuilder.Npc.cs).
+            NavMesh.SetAreaCost(NpcMath.RoadArea, NpcMath.RoadCost);
+            NavMesh.SetAreaCost(NpcMath.CrosswalkArea, 1f);
+        }
+
         void Update()
         {
             if (Time.time < nextTick) return;
-            nextTick = Time.time + 1f;
             if (!player) return;
+            // Velocidad del jugador (también en coche: va emparentado a él), para sacar gente por delante.
+            float dt = Time.time - lastTickTime;
+            if (dt > 0.05f && lastTickTime > 0f)
+            {
+                var v = (player.position - lastPlayerPos) / dt;
+                v.y = 0f;
+                velocity = v.magnitude > 60f ? Vector3.zero : v; // un teletransporte no es velocidad
+            }
+            lastPlayerPos = player.position;
+            lastTickTime = Time.time;
+            nextTick = Time.time + (Fast ? 0.5f : 1f);
             if (!cam) cam = Camera.main;
             Despawn();
             TrimCorpses();
@@ -111,6 +135,61 @@ namespace GTAChiraq
                 nextRaidRoll = Time.time + 60f;
                 TryRaid(false);
             }
+            if (template) GangChaseTick();
+        }
+
+        // ---------- Persecuciones en coche de las bandas (GangCar) ----------
+
+        GangCar gangCar;
+        float lastGangCar = -999f;
+
+        /// <summary>
+        /// El jugador se escapa en coche de una pelea con una banda (alguno de ellos le tenía de blanco hace poco y se ha
+        /// quedado a más de 25 m): sale un coche suyo detrás (uno a la vez, con 2 min de respiro).
+        /// </summary>
+        void GangChaseTick()
+        {
+            if (gangCar || Time.time - lastGangCar < NpcMath.GangCarCooldown) return;
+            var entry = player.GetComponent<VehicleEntry>();
+            if (!entry || !entry.IsDriving || !WantedSystem.Instance) return;
+            var playerHealth = player.GetComponent<Health>();
+            Faction chaser = Faction.None;
+            foreach (var b in active)
+            {
+                if (!b || b.Dead || b.Role != NpcRole.Gang || b.Target != playerHealth || !b.HostileToPlayer) continue;
+                if ((b.transform.position - player.position).sqrMagnitude < 25f * 25f) continue;
+                chaser = b.Faction;
+                break;
+            }
+            if (chaser == Faction.None) return;
+            var template = GangCarTemplate();
+            if (!template || !WantedSystem.Instance.FindRoadSpawn(player.position, out var at, out var dir)) return;
+            var go = Instantiate(template.gameObject, at + Vector3.up * 0.3f, Quaternion.LookRotation(dir.sqrMagnitude > 0.01f ? dir : Vector3.forward), transform);
+            go.name = "CocheBanda_" + chaser;
+            foreach (var extra in go.GetComponents<GangCar>()) Destroy(extra);
+            var body = go.GetComponent<Rigidbody>();
+            if (body)
+            {
+                body.isKinematic = false;
+                body.linearVelocity = Vector3.zero;
+            }
+            var vc = go.GetComponent<VehicleController>();
+            vc.SetDriver(false);
+            gangCar = go.AddComponent<GangCar>();
+            gangCar.Init(this, player, chaser);
+            lastGangCar = Time.time;
+            Toast($"Los de {FactionCatalog.Name(chaser)} te siguen en coche", 4f);
+        }
+
+        /// <summary>Un coche aparcado cualquiera (ni de policía, ni ocupado, ni el del jugador) para copiarlo.</summary>
+        static VehicleController GangCarTemplate()
+        {
+            foreach (var v in VehicleController.All)
+            {
+                if (!v || v.HasDriver || v.AutoDriving || v.GetComponent<PoliceCar>() || v.GetComponent<GangCar>()) continue;
+                return v;
+            }
+            return null;
         }
 
         // ---------- Quitar ----------
@@ -125,10 +204,15 @@ namespace GTAChiraq
                     active.RemoveAt(i);
                     continue;
                 }
+                // Los agentes con su patrulla vuelven a ella y se van solos (WantedSystem): no se quitan por distancia.
+                if (b.IsPolice && !b.Dead && b.Car) continue;
+                // Los dependientes los saca y los quita su tienda (ShopInterior).
+                if (b.IsClerk || b.Pinned && !b.Dead) continue; // los de una misión, los suyos (MissionRunner)
                 float d = Vector3.Distance(b.transform.position, player.position);
                 // Los cuerpos se quedan hasta que el jugador se va lejos (o hay demasiados: ver TrimCorpses).
                 bool gone = d > despawnRadius && !Visible(b.transform.position)
-                      || b.Current == NpcBrain.State.Leave && d > spawnMin && !Visible(b.transform.position);
+                      || b.Current == NpcBrain.State.Leave && d > spawnMin && !Visible(b.transform.position)
+                      || !b.Dead && Behind(b.transform.position, 90f); // en coche, lo que queda atrás se quita antes
                 if (gone) Recycle(b, i);
             }
         }
@@ -161,6 +245,14 @@ namespace GTAChiraq
             Destroy(b.gameObject); // el cuerpo cambia (ropa, colliders apagados): más simple que reutilizarlo
         }
 
+        /// <summary>Quita un NPC ya (lo usa la tienda con su dependiente cuando el jugador se va lejos).</summary>
+        public void Release(NpcBrain b)
+        {
+            int i = active.IndexOf(b);
+            if (i >= 0) Recycle(b, i);
+            else if (b) Destroy(b.gameObject);
+        }
+
         /// <summary>Lo llama el NPC al morir.</summary>
         public void OnNpcDied(NpcBrain b) { }
 
@@ -177,13 +269,13 @@ namespace GTAChiraq
             foreach (var b in active)
             {
                 if (b && b.Dead) dead++;
-                if (!b || b.Dead || b.Raider) continue;
+                if (!b || b.Dead || b.Raider || b.IsPolice || b.IsClerk || b.Pinned) continue;
                 if (b.Role == NpcRole.Civilian) civ++;
                 else gang++;
             }
             int spawned = 0;
-            // Lo que más falta, primero; como mucho dos tandas por segundo para no dar tirones.
-            while (spawned < 2 && active.Count - dead < maxNpcs) // los cuerpos no cuentan
+            // Lo que más falta, primero; como mucho dos tandas por pasada (tres en coche) para no dar tirones.
+            while (spawned < (Fast ? 3 : 2) && active.Count - dead < maxNpcs) // los cuerpos no cuentan
             {
                 float civNeed = civTarget - civ, gangNeed = gangTarget - gang;
                 if (civNeed <= 0 && gangNeed <= 0) break;
@@ -230,18 +322,42 @@ namespace GTAChiraq
             return made;
         }
 
-        /// <summary>Un sitio a la distancia de aparición y fuera de la vista (al azar, pesando los habituales).</summary>
+        /// <summary>Lejos, detrás y sin verse: en coche, lo que va quedando atrás.</summary>
+        bool Behind(Vector3 p, float distance)
+        {
+            if (!Fast) return false;
+            var to = p - player.position;
+            to.y = 0f;
+            return to.magnitude > distance && Vector3.Dot(to.normalized, velocity.normalized) < -0.2f && !Visible(p);
+        }
+
+        /// <summary>
+        /// Un sitio a la distancia de aparición y fuera de la vista (al azar, pesando los habituales). En coche, el
+        /// anillo se adelanta hacia donde va el jugador (<see cref="NpcMath.SpawnLead"/>), pesan más los sitios de
+        /// delante y valen los que se ven si están lo bastante lejos para que la niebla disimule que aparecen.
+        /// </summary>
         NpcSpot PickSpot(NpcRole role, Faction only)
         {
             NpcSpot best = null;
             double bestScore = 0;
+            bool fast = Fast;
+            var center = player.position + NpcMath.SpawnLead(velocity);
+            var heading = velocity.normalized;
             foreach (var s in NpcSpot.All)
             {
                 if (!s.Serves(role) || (only != Faction.None && s.Faction != only)) continue;
                 if (role == NpcRole.Gang && s.Faction == Faction.None) continue;
-                float d = Vector3.Distance(s.transform.position, player.position);
-                if (d < spawnMin || d > spawnMax || Visible(s.transform.position)) continue;
+                var p = s.transform.position;
+                float d = Vector3.Distance(p, player.position);
+                if (d < spawnMin || Vector3.Distance(p, center) > spawnMax) continue;
+                if (Visible(p) && !(fast && d > NpcMath.FogSpawnDistance)) continue;
                 double score = rng.NextDouble() * (s.Habitual ? 3 : 1);
+                if (fast)
+                {
+                    var to = p - player.position;
+                    to.y = 0f;
+                    score *= 1.0 + Mathf.Max(0f, Vector3.Dot(to.normalized, heading)) * 2.0;
+                }
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -274,17 +390,44 @@ namespace GTAChiraq
         {
             if (!template) return null;
             var go = Instantiate(template, position, Quaternion.Euler(0f, yaw ?? (float)(rng.NextDouble() * 360.0), 0f), transform);
-            go.name = role == NpcRole.Civilian ? "Civil" : "Pandillero_" + faction;
+            go.name = role switch { NpcRole.Civilian => "Civil", NpcRole.Police => "Policia", _ => "Pandillero_" + faction };
             var outfit = go.GetComponent<PlayerOutfit>();
             var brain = go.GetComponent<NpcBrain>();
             go.SetActive(true);
-            if (outfit) outfit.Wear(FactionCatalog.RandomOutfit(role == NpcRole.Gang ? faction : Faction.None, rng), 0.7f + (float)rng.NextDouble() * 0.75f);
+            if (outfit)
+            {
+                // En el polígono, de día, la mayoría de los civiles son obreros.
+                var w = WeatherSystem.Instance;
+                bool day = !w || w.LastLook.Daylight > 0.3f;
+                var ids = role == NpcRole.Police ? FactionCatalog.PoliceOutfit(policeTactical, rng)
+                    : role == NpcRole.Civilian && day && FactionCatalog.IsIndustrial(position) && rng.NextDouble() < 0.7
+                    ? FactionCatalog.WorkerOutfit(rng)
+                    : FactionCatalog.RandomOutfit(role == NpcRole.Gang ? faction : Faction.None, rng);
+                outfit.Wear(ids, 0.7f + (float)rng.NextDouble() * 0.75f);
+            }
             var agent = go.GetComponent<NavMeshAgent>();
             if (agent && !agent.isOnNavMesh && NavMesh.SamplePosition(position, out var hit, 4f, NavMesh.AllAreas)) agent.Warp(hit.position);
             brain.Owner = this;
             brain.Init(faction, role, armed, raider, raidGoal);
             if (rng.NextDouble() < NpcMath.VestChance(role, armed, raider)) go.GetComponent<Health>().AddArmor(NpcMath.VestArmor);
             active.Add(brain);
+            return brain;
+        }
+
+        bool policeTactical;
+
+        /// <summary>Un agente que baja de su patrulla (<see cref="PoliceCar"/>): uniforme (o de paisano con chaleco, la unidad táctica) y chaleco antibalas.</summary>
+        public NpcBrain SpawnPolice(Vector3 position, float yaw, PoliceCar car, bool tactical)
+        {
+            if (!template) return null;
+            if (NavMesh.SamplePosition(position, out var hit, 4f, NavMesh.AllAreas)) position = hit.position;
+            else return null;
+            policeTactical = tactical;
+            var brain = Spawn(Faction.None, NpcRole.Police, true, position, false, default, yaw);
+            policeTactical = false;
+            if (!brain) return null;
+            brain.InitPolice(car);
+            brain.GetComponent<Health>().AddArmor(NpcMath.VestArmor);
             return brain;
         }
 
@@ -308,8 +451,9 @@ namespace GTAChiraq
             }
             Faction enemy = Faction.None;
             float best = float.MaxValue;
-            foreach (var f in new[] { Faction.Dunmore, Faction.Larkin })
+            foreach (var f in FactionCatalog.Gangs)
             {
+                if (!FactionCatalog.Hostile(FactionCatalog.PlayerFaction, f)) continue;
                 float d = Vector2.Distance(FactionCatalog.Center(f), new Vector2(player.position.x, player.position.z));
                 if (d < best)
                 {
@@ -337,6 +481,37 @@ namespace GTAChiraq
             }
             lastRaid = Time.time;
             Toast($"¡Incursión! Los de {FactionCatalog.Name(enemy)} se han metido en el bloque", 6f);
+            return true;
+        }
+
+        readonly Dictionary<Faction, float> lastBackup = new();
+
+        /// <summary>
+        /// Refuerzos (NpcBrain.Squad.cs): 2–3 armados de <paramref name="faction"/> salen a 45–65 m de
+        /// <paramref name="where"/>, por donde no se ve, y van corriendo a la pelea. Como mucho una vez por minuto y
+        /// medio por banda.
+        /// </summary>
+        public bool CallBackup(Faction faction, Vector3 where)
+        {
+            if (!template || faction == Faction.None) return false;
+            if (lastBackup.TryGetValue(faction, out var last) && Time.time - last < NpcMath.BackupCooldown) return false;
+            Vector3? start = null;
+            for (int tries = 0; tries < 12 && start == null; tries++)
+            {
+                var d = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f) * Vector3.forward;
+                var p = where + d * (45f + (float)rng.NextDouble() * 20f);
+                if (NavMesh.SamplePosition(p, out var hit, 8f, NavMesh.AllAreas) && hit.position.y < 2f && !Visible(hit.position)) start = hit.position;
+            }
+            if (start == null) return false;
+            lastBackup[faction] = Time.time;
+            int n = 2 + rng.Next(0, 2);
+            for (int i = 0; i < n; i++)
+            {
+                var p = Around(start.Value, 2.5f) ?? start.Value;
+                var b = Spawn(faction, NpcRole.Gang, true, p, true, Around(where, 6f) ?? where);
+                if (b && player) b.Engage(player.GetComponent<Health>());
+            }
+            Toast($"Los de {FactionCatalog.Name(faction)} han llamado a los suyos", 4f);
             return true;
         }
 

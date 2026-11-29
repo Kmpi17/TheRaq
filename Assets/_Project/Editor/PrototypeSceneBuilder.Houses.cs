@@ -351,7 +351,21 @@ namespace GTAChiraq.Editor
 
             root.name = gable ? "CasaLadrillo" : "CasaPiedraGris";
             if (abandoned) root.name += "_Tapiada";
-            TexturedBox("Muros", root, new Vector3(cx, h / 2f, s + hd / 2f), new Vector3(w, h, hd), facade, facadeTile, sidesOnly: true);
+            // La puerta va en el vano de una esquina (se elige antes que los muros: las casas abiertas la necesitan).
+            float doorX = FacadeBayCenter(cx, w, cx + (rng.Next(2) == 0 ? -1f : 1f) * w / 2f, 0.9f);
+            float landing = gable ? 0.45f : 0.6f;
+            // Unas pocas casas de vecinos tienen interior y gente dentro (PrototypeSceneBuilder.Interiors.cs, 2026-11-29).
+            bool open = !abandoned && OpenHouse(row, cx, s, w, hd);
+            const float houseDoorW = 1.05f;
+            float frameW = Mathf.Max(houseDoorW + 0.3f, BayWidth(w) * WindowCoverFraction);
+            float frameTop = Mathf.Min(gable ? 2.9f : 2.78f, Mathf.Max(landing + 2.15f + 0.12f, WindowLintelTop));
+            float houseDoorH = Mathf.Min(2.15f, frameTop - 0.1f - landing);
+            if (open)
+            {
+                root.name += "_Abierta";
+                OpenHouseShell(root, cx, w, s, hd, h, facade, doorX, landing, houseDoorW, houseDoorH);
+            }
+            else TexturedBox("Muros", root, new Vector3(cx, h / 2f, s + hd / 2f), new Vector3(w, h, hd), facade, facadeTile, sidesOnly: true);
             if (gable)
             {
                 float rise = w * 0.42f;
@@ -371,8 +385,6 @@ namespace GTAChiraq.Editor
 
             // Escalinata y puerta: la piedra gris tiene la entrada más alta, con barandilla de hierro. La puerta va en el
             // vano de una esquina y su marco tapa entera la ventana de ese vano; por debajo de la imposta (2.8 m).
-            float doorX = FacadeBayCenter(cx, w, cx + (rng.Next(2) == 0 ? -1f : 1f) * w / 2f, 0.9f);
-            float landing = gable ? 0.45f : 0.6f;
             Box("Rellano", root, new Vector3(doorX, landing / 2f + 0.05f, s - 0.55f), new Vector3(1.8f, landing, 1.1f), concreteMat);
             int steps = Mathf.RoundToInt(landing / 0.15f) - 1;
             for (int k = 1; k <= steps; k++)
@@ -388,7 +400,8 @@ namespace GTAChiraq.Editor
                     Strut("PosteBarandilla", root, new Vector3(x, landing, s - 1.1f), new Vector3(x, railTop, s - 1.1f), 0.06f, ironMat, cylinder: true);
                     Strut("PosteBarandilla", root, new Vector3(x, LawnTop, footZ), new Vector3(x, 0.95f, footZ), 0.06f, ironMat, cylinder: true);
                 }
-            FacadeDoor(root, doorX, landing, s, -1f, BayWidth(w), 1.05f, 2.15f, abandoned ? plywood : doorMat, stoneTrim, gable ? 2.9f : 2.78f);
+            if (open) HouseInterior(root, cx, w, s, hd, h, doorX, landing, houseDoorW, houseDoorH, frameW, frameTop, doorMat);
+            else FacadeDoor(root, doorX, landing, s, -1f, BayWidth(w), houseDoorW, 2.15f, abandoned ? plywood : doorMat, stoneTrim, gable ? 2.9f : 2.78f);
             if (stairsEnd > 0.3f)
                 TexturedBox("Camino", root, new Vector3(doorX, 0.06f, stairsEnd / 2f), new Vector3(1.2f, 0.12f, stairsEnd), sidewalkMat, Vector2.one * ProceduralTextures.SidewalkTile, collider: false);
 

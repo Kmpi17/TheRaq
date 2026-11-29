@@ -31,3 +31,4 @@ Casas bajas y apartamentos de 3 pisos, con calles que no forman cuadrícula y mu
   - montones de nieve en el bordillo y placas en el césped;
   - basura en las aceras;
   - vallas de madera cerrando el barrio por el norte, el este y el sur.
+- **Casas abiertas (2026-11-29):** unas pocas casas (también en las copias y ampliaciones) tienen la puerta abierta y se entra: salón con sofá y tele, cocina con mesa, y vecinos dentro.

@@ -21,6 +21,15 @@ namespace GTAChiraq
 
         Light lamp;
         float baseIntensity;
+        bool inRange = true;
+
+        /// <summary>La carga por zonas (<see cref="WorldStreaming"/>) la apaga cuando queda detrás de la niebla.</summary>
+        public void SetInRange(bool value)
+        {
+            if (inRange == value) return;
+            inRange = value;
+            Apply(Level);
+        }
 
         void Init()
         {
@@ -44,7 +53,7 @@ namespace GTAChiraq
             Init();
             float k = Mathf.Lerp(dayLevel, nightLevel, Mathf.Clamp01(night));
             lamp.intensity = baseIntensity * k;
-            lamp.enabled = k > 0.01f;
+            lamp.enabled = k > 0.01f && inRange;
         }
 
         public static void SetLevel(float level)

@@ -688,7 +688,7 @@ label((wx0 + wx1) / 2, (wz0 + wz1) / 2, "DESCAMPADO" + chr(10) + "(barro, escomb
 for name, x, z in FW_ROAD_NAMES:
     label(x, z, street_label(name), F_S)
 label(-200, 270, "OESTE LEJANO", F_M)
-label(-205, 76, "negocios: 7 alitas · 8 empeños · 9 belleza · 10 neumáticos · 11 lavandería", F_S)
+label(-205, 76, "negocios: 7 alitas · 8 empeños · 9 belleza · 10 neumáticos · 11 bar", F_S)
 label(160, 276, "AMPLIACIÓN NORTE (este)", F_M)
 
 # ---------- Franja de negocios (PrototypeSceneBuilder.Shops.cs) ----------

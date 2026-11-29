@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace GTAChiraq
 {
-    public enum NpcRole { Civilian, Gang }
+    public enum NpcRole { Civilian, Gang, Police }
 
     /// <summary>Qué se hace en un sitio (<see cref="NpcSpot"/>).</summary>
     public enum NpcActivity
@@ -31,9 +31,18 @@ namespace GTAChiraq
     /// </summary>
     public static class NpcMath
     {
-        /// <summary>Civiles a la vez alrededor del jugador: ~22 de día, ~2 de madrugada; la lluvia y la nieve los vacían.</summary>
+        /// <summary>
+        /// Civiles a la vez alrededor del jugador: ~34 de día (antes 22: faltaba gente, 2026-11-21), ~3 de madrugada;
+        /// la lluvia y la nieve los vacían.
+        /// </summary>
         public static int Civilians(float daylight, float rain, float snow)
-            => Mathf.RoundToInt(Mathf.Lerp(2f, 22f, Mathf.Clamp01(daylight)) * (1f - 0.7f * Mathf.Clamp01(rain)) * (1f - 0.6f * Mathf.Clamp01(snow)));
+            => Mathf.RoundToInt(Mathf.Lerp(3f, 34f, Mathf.Clamp01(daylight)) * (1f - 0.7f * Mathf.Clamp01(rain)) * (1f - 0.6f * Mathf.Clamp01(snow)));
+
+        /// <summary>En coche, el anillo donde sale la gente se adelanta lo que se recorre en 4 s (como mucho 70 m).</summary>
+        public static Vector3 SpawnLead(Vector3 velocity) => Vector3.ClampMagnitude(new Vector3(velocity.x, 0f, velocity.z) * 4f, 70f);
+
+        /// <summary>En coche, puede salir gente a la vista a partir de esta distancia: allí ya la tapa algo la niebla y mide pocos píxeles.</summary>
+        public const float FogSpawnDistance = 80f;
 
         /// <summary>Pandilleros a la vez alrededor del jugador: ~8 de día y ~15 de noche; con mal tiempo, algo menos.</summary>
         public static int GangMembers(float daylight, float rain, float snow)
@@ -62,12 +71,15 @@ namespace GTAChiraq
         /// <summary>Segundos mínimos entre una incursión y la siguiente.</summary>
         public const float RaidCooldown = 150f;
 
+        /// <summary>Horario de las tiendas (la de licores, siempre abierta).</summary>
+        public const int ShopOpensAt = 8, ShopClosesAt = 21;
+
         /// <summary>Tiendas: de 8:00 a 21:00; la de licores, siempre.</summary>
         public static bool ShopOpen(float hour, bool liquor)
         {
             if (liquor) return true;
             hour = Mathf.Repeat(hour, 24f);
-            return hour >= 8f && hour < 21f;
+            return hour >= ShopOpensAt && hour < ShopClosesAt;
         }
 
         /// <summary>
@@ -107,8 +119,144 @@ namespace GTAChiraq
         /// <summary>Distancia a la que un pandillero reconoce al jugador: 22 m de día, 30 m de noche (con farolas).</summary>
         public static float SightRange(float daylight) => Mathf.Lerp(30f, 22f, Mathf.Clamp01(daylight));
 
-        /// <summary>Dispersión de los disparos de un NPC (grados): peor de lejos, moviéndose y nervioso.</summary>
+        /// <summary>
+        /// Dispersión de los disparos de un NPC (grados), ajustada a los aciertos de los tiroteos reales (2026-11-22, ver
+        /// docs/npcs/combate.md): con pericia media y parado, ~35 % de balas en el cuerpo a 5 m, ~22 % a 10 m y ~10 % a
+        /// 20 m (la policía de Nueva York acierta un 18 % cuando le disparan y algo más del 30 % a menos de 7 m). El ángulo
+        /// es grande de cerca (se dispara deprisa y sin apuntar) y se cierra poco de lejos. Moviéndose, ×1.6; la pericia
+        /// va de ×1.35 (malo) a ×0.75 (bueno). La supresión, las heridas y el arma lo empeoran aparte (NpcBrain.Shoot).
+        /// </summary>
         public static float ShotSpread(float distance, bool moving, float skill)
-            => (3.5f + distance * 0.12f + (moving ? 3f : 0f)) * Mathf.Lerp(1.4f, 0.7f, Mathf.Clamp01(skill));
+            => (2.6f + 24f / (Mathf.Max(0f, distance) + 0.5f)) * (moving ? 1.6f : 1f) * Mathf.Lerp(1.35f, 0.75f, Mathf.Clamp01(skill));
+
+        /// <summary>
+        /// El arma de un pandillero armado (<paramref name="roll"/> en 0–1). Casi todo pistolas: 9 mm el 42 % (28 % en
+        /// incursión), cargador largo el 10 %, revólver el 8 %; automáticas: la pistola automática el 12 % (20 % en
+        /// incursión), el subfusil de bolsillo y el barato el 6 % cada uno; escopeta recortada el 7 %, subfusil el 5 % y la
+        /// AK corta el 4 % (10 % en incursión).
+        /// </summary>
+        public static string RollWeapon(float roll, bool raider)
+        {
+            var table = raider ? RaidWeapons : StreetWeapons;
+            float acc = 0f;
+            foreach (var (id, share) in table)
+            {
+                acc += share;
+                if (roll < acc) return id;
+            }
+            return table[^1].id;
+        }
+
+        /// <summary>
+        /// Arma blanca de un pandillero sin pistola (2026-11-28): bate, navaja, botella o nada. <paramref name="roll"/> en 0–1.
+        /// </summary>
+        public static string RollMelee(float roll) => roll < 0.18f ? ItemCatalog.Bat : roll < 0.42f ? ItemCatalog.Knife : roll < 0.62f ? ItemCatalog.Bottle : null;
+
+        /// <summary>Lo que hace de daño un NPC con un arma blanca: la mitad que el jugador (pegan más flojo y más a menudo).</summary>
+        public const float NpcMeleeFactor = 0.5f;
+        /// <summary>Distancia (m) a la que un NPC con una botella puede tirarla.</summary>
+        public const float BottleThrowMin = 4.5f, BottleThrowMax = 14f;
+
+        static readonly (string id, float share)[] StreetWeapons =
+        {
+            (ItemCatalog.Pistol, 0.42f), (ItemCatalog.LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
+            (ItemCatalog.AutoPistol, 0.12f), (ItemCatalog.MachinePistol, 0.06f), (ItemCatalog.CheapSmg, 0.06f),
+            (ItemCatalog.Shotgun, 0.07f), (ItemCatalog.Smg, 0.05f), (ItemCatalog.AkPistol, 0.04f),
+        };
+
+        static readonly (string id, float share)[] RaidWeapons =
+        {
+            (ItemCatalog.Pistol, 0.28f), (ItemCatalog.LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
+            (ItemCatalog.AutoPistol, 0.20f), (ItemCatalog.MachinePistol, 0.06f), (ItemCatalog.CheapSmg, 0.06f),
+            (ItemCatalog.Shotgun, 0.07f), (ItemCatalog.Smg, 0.05f), (ItemCatalog.AkPistol, 0.10f),
+        };
+
+        /// <summary>Ánimo al empezar: pandilleros de 0.45 a 0.85 según su pericia (+0.1 en incursión), policía 0.9, civiles 0.2.</summary>
+        public static float StartMorale(NpcRole role, float skill, bool raider) => role switch
+        {
+            NpcRole.Police => 0.9f,
+            NpcRole.Gang => Mathf.Clamp01(Mathf.Lerp(0.45f, 0.85f, Mathf.Clamp01(skill)) + (raider ? 0.1f : 0f)),
+            _ => 0.2f,
+        };
+
+        /// <summary>Por debajo de este ánimo deja de pelear (huye o se rinde). La policía aguanta casi hasta el final.</summary>
+        public static float FleeMorale(NpcRole role) => role == NpcRole.Police ? 0.06f : 0.25f;
+
+        /// <summary>
+        /// Áreas de la malla de navegación (2026-11-28): la calzada cuesta <see cref="RoadCost"/> veces más que la acera,
+        /// así que los peatones cruzan por los pasos de cebra (área normal) si los tienen cerca. Los costes se ponen al
+        /// empezar (<see cref="NpcPopulation"/>).
+        /// </summary>
+        public const int RoadArea = 3, CrosswalkArea = 4;
+
+        /// <summary>Esperar al semáforo (2026-11-29): a cuánto miran el semáforo y cuánto esperan como mucho.</summary>
+        public const float CrossingLightRange = 22f, CrossingMaxWait = 40f;
+
+        /// <summary>
+        /// Qué muñequito mira quien anda en <paramref name="walk"/>: el de los peatones que cruzan en paralelo a los coches
+        /// que van a lo largo de X si anda más en X que en Z.
+        /// </summary>
+        public static bool CrossesAlongX(Vector3 walk) => Mathf.Abs(walk.x) >= Mathf.Abs(walk.z);
+        public const float RoadCost = 5f;
+
+        /// <summary>Segundos entre dos llamadas de refuerzos de la misma banda.</summary>
+        public const float BackupCooldown = 90f;
+
+        /// <summary>Segundos entre dos coches de banda que salen a perseguir al jugador.</summary>
+        public const float GangCarCooldown = 120f;
+
+        // ---------- Coches: atropellos y esquivar (2026-11-28) ----------
+
+        /// <summary>Por debajo de esta velocidad (m/s) el coche solo le empuja: choca como con una pared.</summary>
+        public const float RunOverMinSpeed = 2f;
+
+        /// <summary>
+        /// Daño de un atropello según la velocidad del coche (m/s), sin chaleco: despacio (10 km/h) un golpe que solo le
+        /// tira; a 30 km/h (8 m/s) unos 35; a 50 km/h (14 m/s) casi siempre mata; a 70 km/h, seguro.
+        /// </summary>
+        public static float RunOverDamage(float speed)
+        {
+            float s = Mathf.Max(0f, speed - RunOverMinSpeed);
+            return s * s * 0.62f + s * 2f;
+        }
+
+        /// <summary>
+        /// Cómo sale despedido: casi a la velocidad del coche y un poco hacia arriba (más cuanto más rápido), apartado
+        /// hacia el lado en el que estaba (<paramref name="side"/>, −1 izquierda, 1 derecha del coche).
+        /// </summary>
+        public static Vector3 KnockVelocity(Vector3 carVelocity, Vector3 carRight, float side)
+        {
+            var flat = new Vector3(carVelocity.x, 0f, carVelocity.z);
+            float speed = flat.magnitude;
+            var v = flat * 0.8f + carRight * (side * Mathf.Min(3f, speed * 0.15f));
+            v.y = Mathf.Lerp(1.2f, 5.5f, Mathf.Clamp01((speed - RunOverMinSpeed) / 18f));
+            return v;
+        }
+
+        /// <summary>Segundos tirado en el suelo tras un atropello antes de levantarse (más cuanto peor ha quedado).</summary>
+        public static float KnockLieSeconds(float healthLeft01) => Mathf.Lerp(5f, 1.8f, Mathf.Clamp01(healthLeft01));
+
+        /// <summary>
+        /// ¿Le va a atropellar ese coche? Mira si en menos de <paramref name="horizon"/> segundos pasa a menos de
+        /// <paramref name="width"/> m de él. Devuelve el tiempo que falta (o infinito) y hacia dónde apartarse.
+        /// </summary>
+        public static float TimeToImpact(Vector3 npc, Vector3 car, Vector3 carVelocity, float width, float horizon, out Vector3 away)
+        {
+            away = Vector3.zero;
+            var v = new Vector3(carVelocity.x, 0f, carVelocity.z);
+            float v2 = v.sqrMagnitude;
+            if (v2 < 25f) return float.PositiveInfinity; // a menos de 18 km/h no se tira nadie
+            var rel = new Vector3(npc.x - car.x, 0f, npc.z - car.z);
+            float t = Vector3.Dot(rel, v) / v2;
+            if (t <= 0f || t > horizon) return float.PositiveInfinity;
+            var closest = rel - v * t;
+            if (closest.magnitude > width) return float.PositiveInfinity;
+            away = closest.sqrMagnitude > 0.01f ? closest.normalized : Vector3.Cross(Vector3.up, v).normalized;
+            return t;
+        }
+
+        /// <summary>Probabilidad de verlo venir y tirarse a tiempo: más con buena vista (de día) y reflejos.</summary>
+        public static float DodgeChance(float skill, float daylight, bool distracted) =>
+            Mathf.Clamp01((0.55f + 0.3f * skill) * Mathf.Lerp(0.8f, 1f, daylight) * (distracted ? 0.6f : 1f));
     }
 }

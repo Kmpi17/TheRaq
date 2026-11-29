@@ -281,7 +281,7 @@ namespace GTAChiraq.Editor
             var rng = new System.Random(2017);
             float y = -HighwayDepth;
             float routeNorth = HighwayTunnelEndZ - 6f, routeSouth = HighwaySouthZ + 6f; // de fondo a fondo de los dos túneles
-            var styles = new[] { CarStyle.Sedan, CarStyle.Sedan, CarStyle.Coupe, CarStyle.Suv, CarStyle.Suv, CarStyle.Van };
+            var styles = new[] { CarStyle.Sedan, CarStyle.Sedan, CarStyle.Coupe, CarStyle.Suv, CarStyle.Suv, CarStyle.Van, CarStyle.Pickup };
             for (int lane = 0; lane < 3; lane++)
             {
                 float offset = ProceduralTextures.HighwayShoulderLeft + (lane + 0.5f) * ProceduralTextures.HighwayLane;

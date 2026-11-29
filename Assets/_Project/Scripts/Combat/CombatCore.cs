@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace GTAChiraq
 {
-    public enum DamageKind { Melee, Bullet, Fall }
+    public enum DamageKind { Melee, Bullet, Fall, Cut }
 
     /// <summary>Dónde da un golpe o un disparo en un personaje. <see cref="Unknown"/>: sin huesos (dianas) o una caída.</summary>
     public enum BodyZone { Unknown, Head, Torso, Arm, Leg }
@@ -164,6 +164,50 @@ namespace GTAChiraq
             => (baseSpread + bloom + speed * 0.35f) * (aiming ? 1f : 2.5f) * (crouched ? CrouchSpreadFactor : 1f);
 
         public const float CrouchSpreadFactor = 0.7f;
+
+        /// <summary>
+        /// Dispersión disparando desde el coche (drive-by): algo más que apuntando a pie y crece con la velocidad, pero
+        /// con tope (a 20 m/s ya no empeora), para que se pueda acertar pasando despacio por delante.
+        /// </summary>
+        public static float DriveBySpread(float baseSpread, float carSpeed, float bloom)
+            => (baseSpread + bloom + Mathf.Min(Mathf.Abs(carSpeed), 20f) * 0.15f) * 1.3f;
+
+        /// <summary>Por la ventanilla: hacia los lados y atrás, no hacia delante a través del parabrisas (menos de 35°).</summary>
+        public const float DriveByMinAngle = 35f;
+
+        public static bool DriveByAllowed(Vector3 aimDirection, Vector3 carForward)
+        {
+            aimDirection.y = 0f;
+            carForward.y = 0f;
+            if (aimDirection.sqrMagnitude < 1e-6f || carForward.sqrMagnitude < 1e-6f) return false;
+            return Vector3.Angle(aimDirection, carForward) >= DriveByMinAngle;
+        }
+
+        /// <summary>A ciegas desde la cobertura: cuatro veces la dispersión y 6° más (se tira «por si acaso»).</summary>
+        public static float BlindFireSpread(float spread) => spread * 4f + 6f;
+
+        /// <summary>
+        /// Probabilidad de quitarle el arma de un empujón: 45 % si la lleva bajada, 25 % si te está apuntando (la tiene
+        /// bien cogida); cansado, la mitad.
+        /// </summary>
+        public static float DisarmChance(bool targetAiming, float stamina01) =>
+            (targetAiming ? 0.25f : 0.45f) * Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(stamina01));
+
+        /// <summary>
+        /// Velocidad para lanzar algo (la botella) de <paramref name="from"/> a <paramref name="target"/> a
+        /// <paramref name="speed"/> m/s en horizontal, con la parábola que hace falta para llegar (hasta 35 m).
+        /// </summary>
+        public static Vector3 ThrowVelocity(Vector3 from, Vector3 target, float speed)
+        {
+            var d = target - from;
+            var flat = new Vector3(d.x, 0f, d.z);
+            float dist = Mathf.Min(flat.magnitude, 35f);
+            if (dist < 0.1f) return Vector3.up * 2f;
+            float t = dist / Mathf.Max(1f, speed);
+            float g = -Physics.gravity.y;
+            float vy = d.y / t + 0.5f * g * t;
+            return flat.normalized * speed + Vector3.up * vy;
+        }
 
         /// <summary>Desvía <paramref name="direction"/> dentro de un cono de <paramref name="angle"/> grados. <paramref name="disc"/> es un punto del círculo unidad.</summary>
         public static Vector3 Scatter(Vector3 direction, float angle, Vector2 disc)

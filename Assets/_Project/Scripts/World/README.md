@@ -91,3 +91,13 @@ Va en las luces de calle. Su intensidad va de `dayLevel` (0: apagada y desactiva
 - `SolidVisual`: en un objeto cuyos colliders no tienen `Renderer` al lado porque el modelo está en los hijos (los coches). `SolidVisual.IsVisible(collider)` es la regla común de escalada y cobertura (Renderer o `SolidVisual`; ni triggers ni WheelCollider). `SolidVisual.IsSeeThrough(collider)` dice si se ve a través: `NoCover`, o material con `_AlphaClip` (verjas, mallas, barandillas caladas).
 - `NoClimb`: no se escala aunque se vea (un pretil).
 - `NoCover`: no sirve de cobertura aunque se vea y sea opaco.
+
+## `WorldStreaming` y `StreamingMath`: carga por zonas
+Lo coloca el generador (`CargaPorZonas`; ver [Editor/Docs/carga-por-zonas.md](../../Editor/Docs/carga-por-zonas.md)). Cada 0.2 s pone cada celda de 40 m según su distancia a la cámara: hasta `detail` todo, hasta `far` solo lo grande y más allá nada (ni luces). Los radios salen del final de la niebla del momento (`StreamingMath.Radii`): de día, unos 143 y 285 m; de noche, unos 105 y 215 m. La cámara dibuja hasta el final de la niebla más 30 m (`FarClip`). Los cambios se reparten a `budgetPerFrame` (4000) renderers por fotograma. **Apagar objetos (`hideFarObjects`) está desactivado por defecto**: medido, no ahorraba CPU (ver la medición en el doc del editor); lo que queda activo es el recorte de la cámara y las luces.
+- `Forget(renderer)`: lo llama quien apague un renderer a propósito (`BreakableFence`), para que la carga no lo vuelva a encender.
+- Las luces con `NightLight` se apagan con `NightLight.SetInRange`, que se combina con el día y la noche; las demás, con `Light.enabled`.
+- Tests: EditMode `StreamingTests` (radios, niveles, distancia a la celda). Medición: PlayMode `PerformancePlayTests`.
+
+## Semáforos para peatones (2026-11-29)
+
+`TrafficLight.All` (los activos), `TrafficLight.Nearest(p, range)` y `PedestrianSignal(alongX)`: si el muñeco está en verde para quien cruza en esa dirección. Lo usan los NPC para esperar en el bordillo (`NpcBrain.Crossing.cs`).

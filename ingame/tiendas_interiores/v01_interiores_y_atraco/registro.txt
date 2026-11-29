@@ -1,0 +1,15 @@
+Tiendas con interior: 17 de 17
+Entrando andando: dentro = True en (80.40, 0.25, 96.07)
+Mostrador: «F: Food & Liquor — comida y licores (24 h)»
+Captura interior_licores: 1902×870
+Captura atraco: 1902×870
+Atraco: +$225; búsqueda 2; después: «Food & Liquor: «Tú aquí no compras nada. Lárgate»»
+Casa de empeños: dentro = True, dependiente = True, «F: Casa de empeños — casa de empeños»
+Captura interior_empenos: 1902×870
+Todo a un dólar: dentro = True, dependiente = True, «F: Todo a un dólar — ropa»
+Captura interior_ropa: 1902×870
+Pizzería: dentro = True, dependiente = True, «F: Pizzería — comida»
+Captura interior_comida: 1902×870
+Tienda de belleza: dentro = True, dependiente = True, «F: Tienda de belleza — gorras, gafas y cadenas»
+Captura interior_belleza: 1902×870
+Cierre: espera a que salgas y baja la persiana

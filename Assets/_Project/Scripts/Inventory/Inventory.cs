@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace GTAChiraq
 {
-    public enum ItemKind { Weapon, Ammo, Consumable }
+    public enum ItemKind { Weapon, Ammo, Consumable, Goods }
 
     /// <summary>Definición de un objeto (lo que es, no cuántos hay). Las armas llevan también sus datos de tiro.</summary>
     public sealed class ItemDef
@@ -16,18 +16,48 @@ namespace GTAChiraq
 
         // Consumibles
         public float Heal, Stamina, Armor, StaminaBoostSeconds;
+        /// <summary>Para el sangrado (venda y botiquín).</summary>
+        public bool StopsBleeding;
+        /// <summary>Además venda los miembros: la cojera y el temblor del brazo bajan a la mitad (botiquín).</summary>
+        public bool TreatsWounds;
 
         // Armas
         public string AmmoId;
         public int MagazineSize;
         public float Damage, FireInterval, Range, Spread, Bloom, MaxBloom, Recoil, ReloadSeconds;
+        /// <summary>Dispara mientras se mantiene el botón (si no, un tiro por pulsación).</summary>
+        public bool Automatic;
+        /// <summary>Perdigones por disparo (escopeta); cada uno hace <see cref="Damage"/> y se abre <see cref="PelletSpread"/> grados.</summary>
+        public int Pellets = 1;
+        public float PelletSpread;
+        /// <summary>Se lleva con las dos manos (la izquierda bajo el cañón): subfusil y escopeta.</summary>
+        public bool TwoHanded;
+        /// <summary>Probabilidad de encasquillarse en cada tiro (las baratas): hay que recargar para seguir.</summary>
+        public float JamChance;
+        // Armas blancas (2026-11-28): sin munición; pegan con el combo de los puños (PlayerCombat) y su daño.
+        /// <summary>Arma blanca: <see cref="Damage"/> es el de cada golpe (el tercero del combo, ×1.6), <see cref="Range"/> el alcance.</summary>
+        public bool Melee;
+        /// <summary>Corta: el golpe hace sangrar (<see cref="DamageKind.Cut"/>).</summary>
+        public bool Cuts;
+        /// <summary>Al dar un golpe se rompe y pasa a ser este otro objeto (la botella, en botella rota).</summary>
+        public string BreaksInto;
+        /// <summary>Se puede tirar: apuntar y pegar la lanza (la botella).</summary>
+        public bool Throwable;
+        public bool UsesAmmo => !Melee && AmmoId != null;
     }
 
     /// <summary>Catálogo de objetos, definido en código (como <see cref="GameInput"/>). Todo es genérico, sin marcas.</summary>
     public static class ItemCatalog
     {
         public const string Pistol = "pistola", Ammo9mm = "municion_9mm", Medkit = "botiquin", Wings = "alitas",
-            EnergyDrink = "bebida_energetica", Vest = "chaleco", Money = "dinero";
+            EnergyDrink = "bebida_energetica", Vest = "chaleco", Money = "dinero",
+            AutoPistol = "pistola_auto", Smg = "subfusil", Shotgun = "escopeta", Shells = "cartuchos", Bandage = "venda",
+            // Armas callejeras (2026-11-28, petición del usuario): genéricas, sin marcas.
+            Revolver = "revolver", Ammo38 = "municion_38", AkPistol = "ak_corta", Ammo762 = "municion_762",
+            CheapSmg = "subfusil_barato", MachinePistol = "subfusil_bolsillo", LongMagPistol = "pistola_cargador_largo",
+            Bat = "bate", Knife = "navaja", Bottle = "botella", BrokenBottle = "botella_rota",
+            // Para vender en las esquinas (2026-11-29): se compran al proveedor por el móvil (Scripts/Street).
+            Weed = "hierba", Pills = "pastillas";
 
         static readonly Dictionary<string, ItemDef> items = new();
 
@@ -41,10 +71,103 @@ namespace GTAChiraq
                 FireInterval = 0.22f, Range = 70f,
                 Spread = 0.6f, Bloom = 1.2f, MaxBloom = 5f, Recoil = 1.6f, ReloadSeconds = 1.4f,
             });
+            // Armas nuevas (2026-11-22, petición del usuario): genéricas, sin marcas. Las automáticas disparan mientras
+            // se mantiene el botón y abren mucho la dispersión: a ráfaga larga se falla casi todo.
+            Add(new ItemDef
+            {
+                Id = AutoPistol, Name = "Pistola 9 mm automática", Kind = ItemKind.Weapon, Color = new Color(0.2f, 0.2f, 0.24f),
+                Description = "Pistola con selector de fuego automático y cargador largo de 30. Vacía el cargador en un suspiro y sube mucho: tiros cortos.",
+                AmmoId = Ammo9mm, MagazineSize = 30, Damage = 50f, Automatic = true,
+                FireInterval = 0.055f, Range = 60f,
+                Spread = 0.9f, Bloom = 1.1f, MaxBloom = 9f, Recoil = 1.3f, ReloadSeconds = 1.7f,
+            });
+            Add(new ItemDef
+            {
+                Id = Smg, Name = "Subfusil compacto", Kind = ItemKind.Weapon, Color = new Color(0.16f, 0.17f, 0.16f), TwoHanded = true,
+                Description = "Automático, cargador de 30 de 9 mm. Más controlable que la pistola automática, pero se abre mucho en ráfaga.",
+                AmmoId = Ammo9mm, MagazineSize = 30, Damage = 45f, Automatic = true,
+                FireInterval = 0.075f, Range = 75f,
+                Spread = 0.7f, Bloom = 0.7f, MaxBloom = 7f, Recoil = 0.9f, ReloadSeconds = 2.1f,
+            });
+            Add(new ItemDef
+            {
+                Id = Shotgun, Name = "Escopeta recortada", Kind = ItemKind.Weapon, Color = new Color(0.35f, 0.22f, 0.12f), TwoHanded = true,
+                Description = "Dos cañones, 8 perdigones por tiro. Letal de cerca, casi inútil a más de 15 m. Cartuchos.",
+                AmmoId = Shells, MagazineSize = 2, Damage = 18f, Pellets = 8, PelletSpread = 4.5f, // 8 × 18 en el pecho a quemarropa
+                FireInterval = 0.35f, Range = 30f,
+                Spread = 0.8f, Bloom = 2.5f, MaxBloom = 5f, Recoil = 4.5f, ReloadSeconds = 2.4f,
+            });
+            // Armas callejeras (2026-11-28). Daño: el de una bala en el pecho (DamageModel); 100 de vida.
+            Add(new ItemDef
+            {
+                Id = Revolver, Name = "Revólver .38", Kind = ItemKind.Weapon, Color = new Color(0.45f, 0.45f, 0.48f),
+                Description = "Seis tiros, no se encasquilla y pega más que la 9 mm. Lento de recargar.",
+                AmmoId = Ammo38, MagazineSize = 6, Damage = 65f,
+                FireInterval = 0.38f, Range = 70f,
+                Spread = 0.5f, Bloom = 1.8f, MaxBloom = 5f, Recoil = 2.6f, ReloadSeconds = 2.8f,
+            });
+            Add(new ItemDef
+            {
+                Id = AkPistol, Name = "AK corta", Kind = ItemKind.Weapon, Color = new Color(0.32f, 0.2f, 0.1f), TwoHanded = true,
+                Description = "Rifle recortado sin culata, 7.62 y 30 balas. Pega como un camión, pero en ráfaga no hay quien la sujete.",
+                AmmoId = Ammo762, MagazineSize = 30, Damage = 75f, Automatic = true,
+                FireInterval = 0.1f, Range = 90f,
+                Spread = 1f, Bloom = 1.6f, MaxBloom = 11f, Recoil = 3.2f, ReloadSeconds = 2.6f,
+            });
+            Add(new ItemDef
+            {
+                Id = CheapSmg, Name = "Subfusil barato", Kind = ItemKind.Weapon, Color = new Color(0.12f, 0.12f, 0.13f), TwoHanded = true,
+                Description = "Automático de chapa, 32 balas de 9 mm. Escupe balas a lo loco y a veces se encasquilla (R).",
+                AmmoId = Ammo9mm, MagazineSize = 32, Damage = 45f, Automatic = true, JamChance = 0.025f,
+                FireInterval = 0.06f, Range = 55f,
+                Spread = 1.3f, Bloom = 1.4f, MaxBloom = 11f, Recoil = 1.2f, ReloadSeconds = 2.2f,
+            });
+            Add(new ItemDef
+            {
+                Id = MachinePistol, Name = "Subfusil de bolsillo", Kind = ItemKind.Weapon, Color = new Color(0.1f, 0.1f, 0.1f),
+                Description = "Cabe en la chaqueta: 32 balas de 9 mm que se van en dos segundos. De cerca o nada.",
+                AmmoId = Ammo9mm, MagazineSize = 32, Damage = 42f, Automatic = true, JamChance = 0.01f,
+                FireInterval = 0.042f, Range = 45f,
+                Spread = 1.4f, Bloom = 1.2f, MaxBloom = 12f, Recoil = 1f, ReloadSeconds = 1.9f,
+            });
+            Add(new ItemDef
+            {
+                Id = LongMagPistol, Name = "Pistola con cargador largo", Kind = ItemKind.Weapon, Color = new Color(0.22f, 0.22f, 0.25f),
+                Description = "Semiautomática con un cargador de 30 que asoma un palmo. Muchos tiros sin recargar.",
+                AmmoId = Ammo9mm, MagazineSize = 30, Damage = 50f,
+                FireInterval = 0.2f, Range = 70f,
+                Spread = 0.7f, Bloom = 1.3f, MaxBloom = 6f, Recoil = 1.7f, ReloadSeconds = 1.8f,
+            });
+            Add(new ItemDef { Id = Ammo38, Name = "Munición .38", Kind = ItemKind.Ammo, MaxStack = 60, Color = new Color(0.8f, 0.7f, 0.35f),
+                Description = "Balas para el revólver." });
+            Add(new ItemDef { Id = Ammo762, Name = "Munición 7.62", Kind = ItemKind.Ammo, MaxStack = 120, Color = new Color(0.6f, 0.45f, 0.2f),
+                Description = "Balas de rifle para la AK corta." });
+            // Armas blancas: pegan con el combo de los puños (clic izquierdo), más fuerte y más lejos.
+            Add(new ItemDef { Id = Bat, Name = "Bate", Kind = ItemKind.Weapon, Melee = true, TwoHanded = true, Color = new Color(0.55f, 0.4f, 0.22f),
+                Damage = 28f, Range = 1.25f, FireInterval = 0.55f,
+                Description = "Bate de madera. Golpes lentos y fuertes: el tercero tumba a cualquiera." });
+            Add(new ItemDef { Id = Knife, Name = "Navaja", Kind = ItemKind.Weapon, Melee = true, Cuts = true, Color = new Color(0.7f, 0.72f, 0.75f),
+                Damage = 22f, Range = 0.95f, FireInterval = 0.3f,
+                Description = "Rápida y silenciosa. Cada corte hace sangrar." });
+            Add(new ItemDef { Id = Bottle, Name = "Botella", Kind = ItemKind.Weapon, Melee = true, Throwable = true, BreaksInto = BrokenBottle,
+                Color = new Color(0.25f, 0.45f, 0.2f), Damage = 20f, Range = 1f, FireInterval = 0.4f,
+                Description = "Se rompe en la cabeza de alguien y te quedas con el cuello cortante. Apuntando, se tira." });
+            Add(new ItemDef { Id = BrokenBottle, Name = "Botella rota", Kind = ItemKind.Weapon, Melee = true, Cuts = true, Color = new Color(0.3f, 0.5f, 0.25f),
+                Damage = 18f, Range = 0.9f, FireInterval = 0.32f,
+                Description = "Cristal roto: corta y hace sangrar." });
+            Add(new ItemDef { Id = Shells, Name = "Cartuchos", Kind = ItemKind.Ammo, MaxStack = 40, Color = new Color(0.7f, 0.15f, 0.12f),
+                Description = "Cartuchos de perdigones para la escopeta." });
             Add(new ItemDef { Id = Ammo9mm, Name = "Munición 9 mm", Kind = ItemKind.Ammo, MaxStack = 120, Color = new Color(0.75f, 0.6f, 0.2f),
-                Description = "Balas para la pistola. Se usan al recargar (R)." });
+                Description = "Balas para las pistolas de 9 mm y los subfusiles. Se usan al recargar (R)." });
             Add(new ItemDef { Id = Medkit, Name = "Botiquín", Kind = ItemKind.Consumable, MaxStack = 3, Heal = 50f, Color = new Color(0.85f, 0.15f, 0.15f),
-                Description = "Cura 50 de vida." });
+                StopsBleeding = true, TreatsWounds = true,
+                Description = "Cura 50 de vida, para el sangrado y venda los brazos y las piernas (cojeas y tiemblas la mitad)." });
+            Add(new ItemDef { Id = Weed, Name = "Hierba", Kind = ItemKind.Goods, MaxStack = 40, Color = new Color(0.3f, 0.55f, 0.25f),
+                Description = "Bolsitas para vender en tus esquinas (20–30 $ cada una). La policía te la quita si te detiene." });
+            Add(new ItemDef { Id = Pills, Name = "Pastillas", Kind = ItemKind.Goods, MaxStack = 40, Color = new Color(0.85f, 0.55f, 0.8f),
+                Description = "Para vender en tus esquinas (40–60 $ cada una). La policía te las quita si te detiene." });
+            Add(new ItemDef { Id = Bandage, Name = "Venda", Kind = ItemKind.Consumable, MaxStack = 6, Color = new Color(0.92f, 0.9f, 0.85f),
+                StopsBleeding = true, Description = "Para el sangrado. No cura." });
             Add(new ItemDef { Id = Wings, Name = "Alitas fritas", Kind = ItemKind.Consumable, MaxStack = 5, Heal = 15f, Stamina = 40f,
                 Color = new Color(0.8f, 0.45f, 0.15f), Description = "Cura 15 de vida y recupera energía." });
             Add(new ItemDef { Id = EnergyDrink, Name = "Bebida energética", Kind = ItemKind.Consumable, MaxStack = 5, Stamina = 100f,

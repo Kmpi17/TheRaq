@@ -20,8 +20,15 @@ Panel con la ropa que tiene el jugador, por partes: cabeza (o nada), torso, pier
 - `SafeBox`: panel con el inventario a la izquierda y la caja a la derecha. Un clic en una casilla la pasa al otro lado; las armas se guardan descargadas (`PlayerInventory.UnloadForStorage`: las balas del cargador vuelven al inventario). Botones para guardar o sacar 10 $, 100 $ o todo.
 - Lo de la caja no se pierde al morir (la factura del hospital cobra lo que se lleva encima). Se guarda entre partidas en PlayerPrefs (`casa.caja`) al cerrar el panel.
 
+## `Bed.cs` (cama) y `SaveGame.cs` (guardar la partida)
+- La cama del piso (`Cama_Dormir`, la pone `PrototypeSceneBuilder.Apartment.cs`): F duerme 8 h con fundido, cura del todo y **guarda la partida**. Con la policía buscándote no se puede.
+- `SaveData` (lógica pura): dinero, objetos que llevas, balas de cada cargador, arma en la mano, chaleco, hora y día. Texto `clave=valor`, una línea por campo; lo roto se ignora y se queda el valor por defecto. `WakeHour` da la hora al despertar y si pasa un día.
+- `SaveGame`: lee y escribe en PlayerPrefs (`partida`). Al empezar, `Bed.Start` carga la partida si la hay (`Bed.Apply` → `PlayerInventory.Restore`, `WeatherSystem.SetHour`) y te despierta junto a la cama.
+- Lo demás ya se guardaba solo: la ropa (`jugador.ropa`), la caja fuerte (`casa.caja`) y la carrera musical.
+- **Tests:** `SaveGame.Disabled` (lo pone `Tests/PlayMode/PlayModeSetup.cs` para todos los PlayMode) y lanzar Unity con `-runTests` apagan el guardado: ni se lee ni se escribe, para no pisar la partida del usuario (PlayerPrefs es el registro de Windows).
+
 ## Limitaciones
-- El inventario del jugador no se guarda entre partidas, pero la caja y la ropa sí.
+- Solo se guarda al dormir (no hay guardado automático). No se guardan el nivel de búsqueda, los coches ni dónde estabas: siempre te despiertas en casa.
 - No hay tiendas de ropa: el armario empieza con todo el catálogo (`ClothingCatalog`). El panel del armario va por partes (cabeza, torso, piernas, pies, cara y cuello), con las prendas en varias líneas si no caben y "Nada" en las partes que pueden ir vacías.
 - Al morir se reaparece donde se empezó, no en casa.
 

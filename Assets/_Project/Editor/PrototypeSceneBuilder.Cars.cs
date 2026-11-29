@@ -6,7 +6,7 @@ namespace GTAChiraq.Editor
 {
     /// <summary>
     /// Coches low-poly genéricos (sin marcas ni logotipos), de finales de los 90 y los 2000: sedán grande, coupé,
-    /// todoterreno y furgoneta. La silueta sale de una malla extruida desde el perfil lateral (carrocería y
+    /// todoterreno, furgoneta y pickup (2026-11-28). La silueta sale de una malla extruida desde el perfil lateral (carrocería y
     /// habitáculo con los cristales inclinados); encima van paragolpes, calandra, faros, pilotos, matrículas en blanco,
     /// retrovisores, juntas de puertas, tiradores, montantes y ruedas con llanta. Los aparcados pueden llevar nieve,
     /// óxido, una puerta en imprimación o una ventana tapada con plástico. Referencias: coches de
@@ -14,7 +14,7 @@ namespace GTAChiraq.Editor
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
-        enum CarStyle { Sedan, Coupe, Suv, Van }
+        enum CarStyle { Sedan, Coupe, Suv, Van, Pickup }
 
         /// <summary>Medidas de un modelo. Z hacia delante, Y arriba, suelo en y = 0.</summary>
         sealed class CarSpec
@@ -49,6 +49,14 @@ namespace GTAChiraq.Editor
                 Belt = 1.15f, Roof = 2.05f, Deck = 1.15f, HoodFront = 1.05f,
                 CabinRearBase = -2.62f, CabinRearTop = -2.62f, CabinFrontTop = 1.25f, CabinFrontBase = 1.85f,
                 FrontSeam = 1.8f, Pillars = new[] { 0.95f, -0.6f, -1.9f }, DoorSeams = new[] { 0.95f, -0.6f },
+            },
+            // Pickup de cabina sencilla con caja detrás (la caja: la carrocería hasta la cintura, con el fondo oscuro encima).
+            CarStyle.Pickup => new CarSpec
+            {
+                Length = 5.35f, Width = 2f, Clearance = 0.36f, WheelRadius = 0.42f, Wheelbase = 3.25f,
+                Belt = 1.2f, Roof = 1.86f, Deck = 1.2f, HoodFront = 1.12f,
+                CabinRearBase = -0.5f, CabinRearTop = -0.45f, CabinFrontTop = 0.7f, CabinFrontBase = 1.25f,
+                DoorSeams = new[] { -0.42f },
             },
             _ => new CarSpec // sedán grande de tracción trasera
             {
@@ -121,6 +129,7 @@ namespace GTAChiraq.Editor
             CarStyle.Coupe => 1350f,
             CarStyle.Suv => 1900f,
             CarStyle.Van => 2000f,
+            CarStyle.Pickup => 2000f,
             _ => 1400f,
         };
 
@@ -209,7 +218,7 @@ namespace GTAChiraq.Editor
         static void ParkedCar(Transform parent, Vector3 ground, float yaw, System.Random rng)
         {
             double roll = rng.NextDouble();
-            var style = roll < 0.4 ? CarStyle.Sedan : roll < 0.55 ? CarStyle.Coupe : roll < 0.85 ? CarStyle.Suv : CarStyle.Van;
+            var style = roll < 0.36 ? CarStyle.Sedan : roll < 0.5 ? CarStyle.Coupe : roll < 0.75 ? CarStyle.Suv : roll < 0.88 ? CarStyle.Pickup : CarStyle.Van;
             var model = CarModel(parent, "CocheAparcado", ground, yaw + 90f, style, carBodyPaints[rng.Next(carBodyPaints.Length)], rng);
             parkedCars.Add((model, style));
         }
@@ -293,7 +302,7 @@ namespace GTAChiraq.Editor
             }
 
             // Delante: paragolpes, calandra, faros y matrícula (en blanco).
-            bool boxy = style == CarStyle.Suv || style == CarStyle.Van;
+            bool boxy = style == CarStyle.Suv || style == CarStyle.Van || style == CarStyle.Pickup;
             foreach (float end in new[] { -1f, 1f })
                 Box("Paragolpes", root, new Vector3(0f, clr + 0.2f, end * hl), new Vector3(s.Width + 0.04f, 0.22f, 0.2f), trim, collider: false);
             float lightY = archTop + 0.04f;
@@ -312,6 +321,13 @@ namespace GTAChiraq.Editor
             Box("Matricula", root, new Vector3(0f, archTop - 0.12f, -hl - 0.012f), new Vector3(0.5f, 0.14f, 0.02f), carPlate, collider: false);
             if (style == CarStyle.Sedan)
                 Strut("Antena", root, new Vector3(hw - 0.25f, s.Deck, -hl + 0.5f), new Vector3(hw - 0.25f, s.Deck + 0.75f, -hl + 0.42f), 0.012f, carPlastic);
+            if (style == CarStyle.Pickup)
+            {
+                // La caja abierta: el fondo oscuro un poco por debajo del borde y el portón trasero marcado.
+                float bedFront = s.CabinRearBase - 0.08f, bedBack = -hl + 0.12f;
+                Box("FondoCaja", root, new Vector3(0f, s.Deck + 0.005f, (bedFront + bedBack) / 2f), new Vector3(s.Width - 0.2f, 0.01f, bedFront - bedBack), carWell, collider: false);
+                Box("Porton", root, new Vector3(0f, s.Deck - 0.25f, -hl - 0.008f), new Vector3(s.Width - 0.3f, 0.02f, 0.016f), carPlastic, collider: false);
+            }
             if (style == CarStyle.Suv)
                 foreach (float side in new[] { -1f, 1f })
                     Box("BarraTecho", root, new Vector3(side * (CabinHalfWidth(s.Roof) - 0.08f), s.Roof + 0.06f, (s.CabinFrontTop + s.CabinRearTop) / 2f),

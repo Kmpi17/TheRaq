@@ -6,13 +6,20 @@
 
   | id | Objeto | Montón | Efecto |
   |---|---|---|---|
-  | `pistola` | Pistola 9 mm (prueba) | 1 | 25 de daño, cargador de 12, 0.22 s entre tiros, 70 m |
+  | `pistola` | Pistola 9 mm | 1 | 50 de daño en el pecho, cargador de 12, semiautomática |
+  | `pistola_auto` | Pistola automática | 1 | 9 mm, 50, cargador de 30, automática (mantener el clic), muy imprecisa en ráfaga |
+  | `subfusil` | Subfusil compacto | 1 | 9 mm, 45, cargador de 30, automático, a dos manos |
+  | `escopeta` | Escopeta recortada | 1 | Cartuchos, 8 perdigones de 18, 2 tiros, 30 m, a dos manos |
   | `municion_9mm` | Munición 9 mm | 120 | Se usa al recargar |
-  | `botiquin` | Botiquín | 3 | +50 de vida |
+  | `cartuchos` | Cartuchos | 30 | Munición de la escopeta |
+  | `venda` | Venda | 6 | Corta el sangrado |
+  | `botiquin` | Botiquín | 3 | +50 de vida, corta el sangrado y deja la cojera y el brazo herido a la mitad |
   | `alitas` | Alitas fritas | 5 | +15 de vida, +40 de energía |
   | `bebida_energetica` | Bebida energética | 5 | Energía llena y recuperación ×2.5 durante 20 s |
   | `chaleco` | Chaleco | 2 | +50 de chaleco (solo protege el tronco) |
   | `dinero` | (no es un objeto) | — | Va a `PlayerInventory.Money` |
+
+Campos de arma en `ItemDef` (2026-11-22): `Automatic`, `Pellets`, `PelletSpread`, `TwoHanded`; de curación: `StopsBleeding`, `TreatsWounds`. Desde 2026-11-28: `JamChance` (se encasquilla), `Melee` (arma blanca: sin munición, `UsesAmmo` falso), `Cuts` (corta y hace sangrar), `BreaksInto` (la botella pasa a botella rota al pegar) y `Throwable` (se tira apuntando). Armas nuevas: `revolver` (munición `municion_38`), `ak_corta` (`municion_762`), `subfusil_barato`, `subfusil_bolsillo`, `pistola_cargador_largo` (9 mm), `bate`, `navaja`, `botella` y `botella_rota`; la tabla con los números está en `Scripts/Combat/README.md`. Se venden en la casa de empeños (la botella, en el súper); los NPC las sacan de `NpcMath.RollWeapon`. `PlayerInventory.Use` también deja usar la venda o el botiquín si solo sangras o estás herido.
 
 - `Inventory`: casillas fijas. `Add` llena primero los montones abiertos y luego las casillas vacías, y devuelve cuántos han cabido. Además: `Remove` (empieza por las últimas casillas), `RemoveAt`, `Count`, `Has`, `SpaceFor`, `Weapons()` y el evento `Changed`.
 
@@ -34,7 +41,15 @@ Objeto en el suelo que gira y flota. Se recoge al pasar por encima a pie (radio 
 
 Tests: `Tests/EditMode/InventoryTests.cs`.
 
+Tiendas: se compra y se vende en los mostradores de los locales (`Scripts/Shops/`, precios en `ShopCatalog`).
+
+## Truco: dinero infinito (2026-11-29)
+**F9** enciende y apaga `PlayerInventory.InfiniteMoney`: se ve $999 999 y comprar, multas y hospital no gastan; al apagarlo vuelves a tener lo de antes. La partida guarda `RealMoney` (sin el truco) y con él encendido no se mete dinero en la caja fuerte. Es para probar; falta quitarlo o esconderlo en una versión final.
+
 ## Pendiente
-- Tiendas y venta (el dinero ya se puede gastar con `SpendMoney`).
 - Guardar el inventario entre partidas.
 - Iconos de verdad en vez de recuadros de color.
+
+## Género para vender (2026-11-29)
+
+`ItemKind.Goods`: `ItemCatalog.Weed` (hierba) y `ItemCatalog.Pills` (pastillas), de 40 en 40. Se compran al proveedor por el móvil y se venden en tus esquinas (`Scripts/Street/README.md`); usarlas desde el inventario solo da una pista. La policía te las quita si te detiene.

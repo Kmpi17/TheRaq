@@ -7,46 +7,52 @@ ficticio: ni los grupos, ni los nombres, ni la ropa copian bandas o personas rea
 
 | Archivo | Qué hace |
 |---|---|
-| `Factions.cs` | `Faction` (AshBlock, Kessler, Crestline, Dunmore, Larkin), `FactionCatalog`: bando de cada una, relación (mismo bando = aliado, distinto = enemigo, civiles = neutral), territorios (rectángulos x/z), centro de cada barrio y ropa al azar con el color de cada grupo. Lógica pura. |
+| `Factions.cs` | `Faction` (AshBlock, Kessler, Crestline, Dunmore, Larkin, Holloway, Merrin), `FactionCatalog`: bando de cada una (Holloway y Merrin, cada uno el suyo), relación (mismo bando = aliado, distinto = enemigo, civiles = neutral), territorios (rectángulos x/z), zonas en disputa (`IsDisputed`: KINGSLEY PLAZA), `Gangs`, centro de cada barrio, ropa al azar con el color de cada grupo y ropa de obrero (`WorkerOutfit`, `IsIndustrial`). Lógica pura. |
 | `NpcMath.cs` | Números de la vida del barrio: civiles y pandilleros según luz del día, lluvia y nieve; probabilidad de ir armado; probabilidad de incursión; horario de las tiendas; puntuación de un sitio; sospecha del enemigo; alcance de vista; dispersión de los tiros. Lógica pura. |
 | `NpcSpot.cs` | Sitio inteligente: actividad (`Hangout`, `Sit`, `Sell`, `Errand`, `Wait`, `Mourn`, `Warm`), plazas, radio, cubierto, para civiles y/o grupo, habitual, facción (o la del territorio) y tienda de la que depende. `Claim` da una plaza; `FacingFrom` hacia dónde mirar. |
 | `ShopHours.cs` | Horario de un local: de 8:00 a 21:00 (la tienda de licores, siempre). Cerrado apaga el OPEN y baja la persiana entera. Lee la hora de `WeatherSystem`. |
 | `NpcAlerts.cs` | Disparos (se oyen a 45 m) y golpes (12 m) de los últimos 3 s, con quién y a quién. Los avisan `PlayerCombat` y `NpcBrain`. |
-| `NpcBrain.cs` | La cabeza de un NPC (piensa cada 0.2 s, anda con `NavMeshAgent`). Estados: `Idle`, `Walking`, `AtSpot`, `Flee`, `Cower`, `Stare`, `Confront`, `Combat`, `Raid`, `Leave`, `Dead`. |
-| `NpcAnimator.cs` | Animación procedural sobre el mismo cuerpo que el jugador (`AnimationMath`): paso según la velocidad del agente, peso en una pierna, mirar alrededor o a quien vigila; sentado, corro (brazos cruzados o gesticulando), vendiendo, calentándose en el bidón, agachado con las manos en la cabeza, apuntando con las dos manos, puñetazo y caída al morir. Coloca la pistola. |
+| `NpcBrain.Clerk.cs` | Dependiente de tienda (`InitClerk`): civil fijo detrás del mostrador, sin NavMeshAgent; mira al jugador si está dentro, se agacha con tiros o golpes (y avisa a la policía si ha sido el jugador) y levanta las manos en el atraco (`HandsUp`, que pinta `NpcAnimator`). Lo saca y lo quita su tienda (`ShopInterior`); la población no lo cuenta ni lo quita. |
+| `NpcBrain.Navigation.cs` | Ir a los sitios sin atascarse: `TryGo` calcula el camino antes de salir y solo va si se llega del todo (si no, otro sitio); `Watchdog` replantea a quien quiere andar y en 4 s no avanza medio metro (paseo → se para, el que se va → otra salida, el que huye → se esconde); `FreeSlot` aparta el puesto de una plaza si cae dentro de algo, y quien esté en un sitio que se le cierra encima (persiana) se va; `Remaining` usa la recta cuando Unity da distancia infinita. `Pinned` (en `NpcBrain.Clerk.cs`): los enemigos de misión, que la población no quita. |
+| `NpcBrain.Police.cs` | La parte policial del cerebro (agentes, testigos que llaman al 911 y pandilleros que se dispersan o se dejan cachear). Ver [`Scripts/Police/README`](../Police/README.md). |
+| `NpcBrain.cs` | La cabeza de un NPC (piensa cada 0.2 s, anda con `NavMeshAgent`). Estados: `Idle`, `Walking`, `AtSpot`, `Flee`, `Cower`, `Stare`, `Confront`, `Combat`, `Raid`, `Leave`, `Dead`, `Respond`, `Order`, `Chase`, `Downed`, `Surrender`. |
+| `NpcBrain.Fight.cs` | Cómo pelea (2026-11-22): arma al azar (`WeaponId`), puntería realista, supresión, moral (huir o rendirse), cobertura con asomarse y disparo a ciegas, moverse de lado sin cobertura, derribado (dispara sentado o se arrastra), incursión que pega y se va. Diseño y fuentes en [`docs/npcs/combate.md`](../../../../docs/npcs/combate.md). |
+| `NpcBrain.Vehicles.cs` | Coches y golpes (2026-11-28): **atropellos** según la velocidad (`RunOver`: por debajo de 2 m/s nada; si no, sale volando con `NpcMath.KnockVelocity`, cae, se queda en el suelo según lo herido (`KnockLieSeconds`), le hace daño `RunOverDamage` y se levanta para huir o pelear; el coche no se para, sigue con el 93 % de la velocidad). **Esquivar coches** (`DodgeCars`, cada 0.1 s): si uno viene a por él (`TimeToImpact`) y le sale la tirada (`DodgeChance`: destreza, luz, sentado), se tira a un lado con el clip «Goalkeeper Diving Save» (espejado al lado que toque). `Shove` (empujón), `Disarm` (le quitan la pistola) y `BeginExecution` (asesinato por la espalda, ver `Combat/README`). |
+| `NpcBrain.Squad.cs` | **Pelear en grupo** (2026-11-28): el que ve al jugador **grita** y los suyos a 25 m se unen; uno de cada tres **flanquea** (`SquadMath.FlankPoint`, a 75° del frente) y los que van sin arma **rodean** (`SurroundAngle`); en su territorio, si cae uno o la pelea dura más de 15 s, **piden refuerzos** (`NpcPopulation.CallBackup`). **Reaccionan mejor**: ven los **cuerpos** a 15 m (los civiles llaman y huyen; los pandilleros van a mirar o pelean), **se acuerdan** de quién les pegó (`NpcMemory`: 3 min por un golpe, 8 por un muerto; banda entera) y con lluvia o al huir **se refugian** en un sitio cubierto (`TryShelter`). |
+| `GangCar.cs` | **Bandas en coche** (2026-11-28): si huyes en coche de una pelea con una banda, sale un coche suyo (`NpcPopulation.GangChaseTick`, una copia de un aparcado, como mucho uno cada 2 min) que te persigue por las calles (`PolicePath`), se pone a tu lado y dispara por la ventanilla (drive-by; una bala que da en tu coche te hiere el 35 % de las veces). Si vas a pie cerca, bajan 2–3 armados. |
+| `NpcAnimator.cs` | Animación procedural sobre el mismo cuerpo que el jugador (`AnimationMath`): paso según la velocidad del agente, peso en una pierna, mirar alrededor o a quien vigila; sentado, corro (brazos cruzados o gesticulando), vendiendo, calentándose en el bidón, agachado con las manos en la cabeza, apuntando con las dos manos, puñetazo y caída al morir. Coloca la pistola. Encima, los clips de Mixamo (`ClipLocomotion`: andar, correr, de lado y atrás apuntando, cojeando; morir de pie o andando) y las poses de combate: agachado tras cobertura, derribado (sentado o boca abajo arrastrándose), rendido de rodillas y el respingo al recibir (`HitReaction`). |
 | `NpcLoot.cs` | Lo que lleva encima un NPC (dinero, su pistola y balas, comida, bebida, botiquín, chaleco) según si es civil o pandillero, si iba armado o en incursión. Lógica pura. |
 | `CorpseLoot.cs` | El cuerpo de un NPC muerto: F lo registra y abre un panel con lo que llevaba; se coge casilla a casilla o todo. |
 | `NpcPopulation.cs` | Población alrededor del jugador e incursiones (ver abajo). `NpcPopulation.Instance`; `Spawn(...)` para tests y capturas; `TryRaid(force)`; `Toast(texto)` para el HUD; `TerritoryLabel`/`TerritoryColor`. |
 
 ## Reglas que se cumplen
 
-- **Población** (cada 1 s): civiles ~22 de día y ~2 de madrugada; pandilleros ~8 de día y ~15 de noche; la lluvia y la
+- **Población** (cada 1 s; cada 0.5 s en coche): civiles ~34 de día (antes 22) y ~3 de madrugada; pandilleros ~8 de día y ~15 de noche; la lluvia y la
   nieve quitan muchos civiles y pocos pandilleros. Salen entre 35 y 110 m, **fuera de la vista**, en un `NpcSpot`
   (los grupos, de 1 a 3, en un sitio de su barrio y vestidos con su color). Se quitan a más de 140 m sin verse y al irse
   (`Leave`) en cuanto no se ven. Los **cuerpos se quedan** hasta que el jugador se aleja más de 140 m (y no se ven);
-  como mucho 12 (`MaxCorpses`: sobran, se quita el más viejo que no se vea) y no cuentan para el tope de 40. Máximo 40 a la vez, 2 tandas por segundo.
+  como mucho 12 (`MaxCorpses`: sobran, se quita el más viejo que no se vea) y no cuentan para el tope de 40. Máximo 55 a la vez, 2 tandas por pasada (3 en coche).
+- **En coche** (más de 8 m/s, 2026-11-21): el anillo donde sale la gente se adelanta lo que se recorre en 4 s (`NpcMath.SpawnLead`, como mucho 70 m), pesan más los sitios de delante y pueden salir a la vista a más de 80 m (`FogSpawnDistance`: los tapa algo la niebla y miden pocos píxeles). Lo que queda atrás, a más de 90 m y sin verse, se quita enseguida.
 - **Elegir sitio** (`NpcMath.SpotScore`): los de su grupo pesan ×3 (habituales ×6); los del enemigo, nunca; con
   precipitación, lo cubierto gana; más lejos y más lleno, menos. Un 15 % de las veces, pasear a un punto al azar.
   Se quedan 60–200 s (grupo), 15–60 s (civiles), 6–14 s (recados). Si la tienda cierra, se van.
 - **Civiles:** huyen de disparos, golpes y de quien les apunta de cerca; se agachan con las manos en la cabeza unos
   segundos y se van.
-- **Enemigos** (Dunmore, Larkin) **en su barrio:** si te ven (22 m de día, 30 de noche, con línea de vista) la sospecha
+- **Enemigos** (Dunmore, Larkin, Holloway, Merrin Court) **en su barrio:** si te ven (22 m de día, 30 de noche, con línea de vista) la sospecha
   sube (más rápido cerca y de noche). A 1 te miran, a 2.5 te encaran (se acercan a 6 m; aviso en el HUD) y a 4 sacan el
   arma. En el coche no te reconocen. **Fuera de su barrio** no te atacan salvo en incursión o si les provocas.
 - **Aliados y propios** (Ash Block, Kessler, Crestline): no te atacan; si les disparas, te guardan rencor y responden
-  (ellos y los de su bando que lo vean). Defienden su zona: disparan a los enemigos que entren en su territorio, a los
+  (ellos y los de su bando que lo vean). Defienden su zona: disparan a los enemigos que entren en su territorio (o con los que coincidan en una zona en disputa, como KINGSLEY PLAZA entre Holloway y Merrin), a los
   de una incursión y a los que ya estén peleando cerca, y ayudan si un enemigo te dispara cerca de ellos.
-- **Combate:** armados, se paran a disparar si te ven a menos de 20 m (si no, van a donde te vieron); ráfagas de 2–4
-  tiros, cargador de 12 y 2.2 s de recarga, con el daño de la 9 mm (50 en el pecho; la zona la decide `Health`, ver
-  `Combat/README`, *Vida realista por zonas*); dispersión según distancia, movimiento y
-  pericia. Sin arma, puñetazos de 7. A los 10 s sin verte lo dejan. Muy heridos, a veces huyen.
+- **Combate** (rehecho el 2026-11-22, [`docs/npcs/combate.md`](../../../../docs/npcs/combate.md)): armados, llevan pistola casi siempre y a veces automática, subfusil o escopeta; buscan cobertura y se asoman a disparar (o se mueven de lado si no hay), fallan como en los tiroteos reales (~35 % a 5 m, ~10 % a 20 m), los presionan las balas cercanas y la moral los hace huir o rendirse. Con la pierna destrozada o muy heridos caen al suelo y disparan desde ahí o se arrastran. Sangran como el jugador. El daño es el de su arma por zonas (`Combat/README`). Sin arma, puñetazos de 7. A los 10 s sin verte lo dejan.
 - **Al morir** (petición del usuario, 2026-11-17): el cuerpo se queda y no tira nada al suelo. Lleva un `CorpseLoot`
   con lo que tenía (`NpcLoot.Roll`): civiles, 70 % con 5–40 $, a veces alitas o una bebida; pandilleros, 85 % con
-  15–120 $ (×1.5 en incursión), a veces balas, una bebida o un botiquín; si iba armado, su pistola y las balas que le
-  quedaban más unas pocas; si le queda la mitad del chaleco, el chaleco. Se registra con F (como la caja fuerte).
+  15–120 $ (×1.5 en incursión), a veces balas, una bebida o un botiquín; si iba armado, su arma y la munición que le
+  quedaba más algo; a veces vendas; si le queda la mitad del chaleco, el chaleco. Se registra con F (como la caja fuerte).
 - **Incursiones:** cada minuto, si estás en un barrio de tu bando, se tira `NpcMath.RaidChance` (~4 % de día, ~22 % de
-  noche, menos con mal tiempo; mínimo 150 s entre una y otra). Llegan 3–4 armados del enemigo más cercano a 70–90 m,
+  noche, menos con mal tiempo; mínimo 150 s entre una y otra). Llegan 3–4 armados del grupo enemigo del jugador cuyo barrio quede más cerca (de `FactionCatalog.Gangs`) a 70–90 m,
   desde el lado de su barrio, hacia ti; aviso en el HUD. Se van a los 25 s si no encuentran pelea.
+- **Obreros:** de día, en el polígono del sur (`IsIndustrial`, z < −95), el 70 % de los civiles salen con ropa de trabajo.
 - **Tiendas:** cierran de 21:00 a 8:00 salvo la FOOD & LIQUOR; cerradas, persiana bajada y sin OPEN.
 
 ## Capas y montaje
@@ -62,21 +68,29 @@ ficticio: ni los grupos, ni los nombres, ni la ropa copian bandas o personas rea
 
 ## Limitaciones y lo que falta
 
-- Los civiles cruzan por donde sea (no hay pasos de cebra en la malla ni semáforos).
-- No hay coches con NPC (drive-bys), policía, diálogos ni misiones de facción.
+- Los civiles prefieren los pasos de cebra (la calzada es un área de la malla 5 veces más cara, `NpcMath.RoadArea`/`CrosswalkArea`, desde 2026-11-28), pero no esperan al semáforo.
+- Solo conducen los coches de banda que persiguen (`GangCar`); no hay diálogos ni misiones de facción.
+- Los NPC no usan armas blancas ni tiran botellas. La policía está en [`Scripts/Police/`](../Police/README.md) (desde el 2026-11-21): `NpcRole.Police`, estados `Respond`, `Order` y `Chase`.
 - La sospecha no tiene en cuenta tu ropa (podrías ir de incógnito con los colores del enemigo: idea pendiente).
 - Los NPC no se cubren ni escalan; solo esquivan con el NavMeshAgent.
 - Sin sonido de voces; el aviso de "te han reconocido" sale en el HUD.
 
 ## Tests
 
-- EditMode `NpcTests`: relaciones, territorios, población día/noche y con tiempo, incursiones, horario, puntuación de
+- EditMode `NpcTests`: relaciones (también las de Holloway y Merrin), territorios (y la plaza en disputa), ropa de obrero, población día/noche y con tiempo, incursiones, horario, puntuación de
   sitios, sospecha, ropa de las facciones y plazas de un sitio.
 - PlayMode `NpcPlayTests` (malla hecha en el momento): el enemigo en su barrio mira y luego dispara; el aliado no; el
   enemigo fuera de su barrio no; el civil huye de un disparo; disparar a un aliado le da rencor; un armado muerto deja
   un cuerpo que se registra con F (su pistola, balas y dinero pasan al jugador) y no tira nada al suelo.
 - EditMode `DrivingAndBreakingTests`: lo que llevan encima (`NpcLoot`).
-- PlayMode `NpcCapturePlayTests` (`[Explicit]`): capturas en la escena real a `ingame/npc/<GTACHIRAQ_CAPTURA>/`.
+- PlayMode `NpcCapturePlayTests` (`[Explicit]`): capturas en la escena real a `ingame/npc/<GTACHIRAQ_CAPTURA>/`. `CaptureNpcs` (el bloque, Kessler, Dunmore, incursión) y `CaptureNorthAndSouth` (Holloway, Merrin, la plaza con gente y en disputa, obreros y el vagabundo).
 
 ## Vida y chaleco
 Los NPC usan el mismo daño por zonas que el jugador (`DamageModel`): un tiro en la cabeza los mata, dos en el pecho también, y en brazos o piernas aguantan seis. Al aparecer, `NpcPopulation.Spawn` les pone a veces chaleco antibalas (`NpcMath.VestChance`: civiles nunca, pandilleros armados 20 %, desarmados 5 %, en incursión 40 %), con `NpcMath.VestArmor` = 100, así que aguantan unos 5 tiros en el pecho. El chaleco todavía no se ve en el modelo.
+
+## Calle, armas de mano y semáforos (2026-11-29)
+
+- **Armas de mano** (`NpcBrain.Fight.cs`): los pandilleros sin pistola sacan a veces bate, navaja o botella (`NpcMath.RollMelee`), que se ven en la mano (`WeaponModels.Show` en el soporte de la pistola; `HasHeldWeapon`). Pegan con el daño del arma (la mitad que el jugador, `NpcMeleeFactor`), la navaja corta (sangrado) y la botella se rompe en el primer golpe. De 4.5 a 14 m, a veces tiran la botella (`TryThrowBottle`, `ThrownBottle`).
+- **Semáforos** (`NpcBrain.Crossing.cs`): andando, si lo que tiene 2.5 m delante es calzada y hay un semáforo a 22 m (`TrafficLight.Nearest`) con el muñeco en rojo para su dirección (`PedestrianSignal`, `NpcMath.CrossesAlongX`), espera en el bordillo (como mucho 40 s).
+- **Calle** (`NpcBrain.Street.cs`): el cliente de tus esquinas (`ComeToBuy`, `BuyerWaiting`, `FinishBuy`; se asusta con tiros) y la crew (`JoinCrew`, `LeaveCrew`, `CrewHold`, `WarpNear`; `CrewThink` va antes que `React` en `Think`). A los de tu crew no les enfadan tus tiros. Ver `Scripts/Street/README.md`.
+- `NpcSpot.SetFaction` (esquina tomada; `OriginalFaction` es la del generador) y `NpcSpot.SetShop` (sitio dentro de un local: solo con el local abierto).

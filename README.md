@@ -19,14 +19,25 @@ Juego de mundo abierto 3D en tercera persona (género tipo GTA San Andreas), amb
 | Escalar, saltar una valla o cruzar un coche / freno de mano | Espacio | A / Cruz · RB |
 | Cubrirse / salir de la cobertura | Q | RB |
 | Agacharse / levantarse | C | Pulsar stick izquierdo |
-| Apuntar | Clic derecho | LT |
-| Pegar / disparar | Clic izquierdo | RT |
+| Apuntar (también desde el coche, por la ventanilla) | Clic derecho | LT |
+| Pegar / disparar (en el coche: drive-by, a los lados y atrás) | Clic izquierdo | RT |
+| Disparar a ciegas desde la cobertura (sin asomarse, mucha dispersión) | Clic izquierdo sin apuntar, cubierto | RT |
+| Empujar o desarmar (sin arma, de cerca; quita la pistola a veces) | Clic derecho + clic izquierdo | LT + RT |
+| Tirar la botella (con la botella en la mano) | Apuntar + clic izquierdo | LT + RT |
+| Asesinato por la espalda (agachado, detrás de alguien que no te ha visto) | F | Y / Triángulo |
 | Recargar | R | X / Cuadrado |
+| Cambiar la cámara de hombro (a pie; en cobertura cambia sola hacia el borde) | X | Cruceta ↓ |
+| Cambiar de emisora en el coche (tus temas, radio del barrio, apagada) | N | Cruceta ↓ |
 | Cambiar de arma | Rueda del ratón | Cruceta ← → |
 | Inventario (cámara lenta) | Tab | Select |
-| Subir o bajar del coche · grabar en el estudio · ascensor, armario y caja fuerte de casa | F | Y / Triángulo |
+| Mapa grande (cámara lenta) | M | Cruceta ↑ |
+| Subir o bajar del coche · grabar en el estudio · ascensor, armario y caja fuerte de casa · dormir y guardar en la cama · comprar en una tienda · reclutar a uno de tu bloque para tu crew · venderle al cliente que viene a tu esquina | F | Y / Triángulo |
+| Móvil: encargos de Teddy, proveedor, crew, tus esquinas y mensajes | T | Start |
 | Robar un coche aparcado (forzar la puerta) | Mantener F | Mantener Y / Triángulo |
+| Atracar la tienda de licores (dentro) | Apuntar al dependiente con la pistola y no dejar de apuntarle | LT |
+| Entregarse a la policía (cuando te dan el alto) | Quedarse quieto, sin el arma levantada | — |
 | Soltar o recuperar el ratón | Esc / clic | — |
+| Truco para probar: dinero infinito (sí / no; no se guarda) | F9 | — |
 
 ## Mundo
 
@@ -41,12 +52,13 @@ Diseño, investigación y facciones en **[NPCS.md](NPCS.md)**; el código, en [`
 - **Con lluvia o nieve** pasa algo parecido: la gente se refugia, pero se mantienen las reglas del día o de la noche.
 - **Esquinas y lugares habituales** para cada grupo, aunque se les puede encontrar por otras partes.
 
-- **Facciones** (ficticias): el bloque del jugador es Ash Block, con Kessler Courts y Crestline como aliados; Dunmore y Larkin Street son enemigos (y aliados entre sí). El HUD dice en qué barrio estás.
+- **Facciones** (ficticias): el bloque del jugador es Ash Block, con Kessler Courts y Crestline como aliados; Dunmore y Larkin Street son enemigos (y aliados entre sí), y en el barrio norte Holloway y Merrin Court van por libre: enemigos de todos y entre ellos, con KINGSLEY PLAZA en disputa. El HUD dice en qué barrio estás.
 - **Enemigos:** en su barrio, si te reconocen, primero te miran, luego te encaran y al final sacan el arma. Fuera de su barrio solo atacan en incursiones o si les provocas.
 - **Aliados:** no te atacan (salvo que les dispares) y defienden su zona de los enemigos.
 - **Incursiones:** de noche, a veces, 3 o 4 armados del barrio enemigo más cercano entran en el tuyo.
+- **Policía** ([docs/npcs/policia.md](docs/npcs/policia.md), [`Scripts/Police/`](Assets/_Project/Scripts/Police/README.md)): búsqueda de 4 niveles (rombos en el HUD). Se entera por testigos (que llaman según el barrio: en tu bloque casi nadie) o por el detector de disparos; la primera patrulla tarda 20–40 s. Te dan el alto apuntándote: quieto, te detienen (pierdes armas y el 30 % del dinero); si corres, te persiguen a pie y en coche; si les disparas, disparan. Nivel 3 con unidad táctica, nivel 4 con helicóptero. Se escapa saliendo de la zona sin que te vean. Hay cacheos en las esquinas y las bandas se van cuando llega la policía.
 
-Está hecho por fases: ya funcionan la vida del barrio (población por hora y tiempo, sitios habituales, tiendas que cierran), los territorios, el combate básico de los NPC y las incursiones. Capturas en `ingame/npc/`.
+Está hecho por fases: ya funcionan la vida del barrio (población por hora y tiempo, sitios habituales, tiendas que cierran), los territorios, el combate de los NPC (cobertura, moral, heridos que se arrastran o se rinden; [docs/npcs/combate.md](docs/npcs/combate.md)) y las incursiones. Capturas en `ingame/npc/`.
 
 ## Mapa del código
 
@@ -55,18 +67,24 @@ Todo lo propio está en `Assets/_Project/`. Cada carpeta tiene su propio README 
 | Carpeta | Qué hay | README |
 |---|---|---|
 | `Scripts/Input/` | `GameInput`: todas las acciones de input, definidas en código | [→](Assets/_Project/Scripts/Input/README.md) |
-| `Scripts/Player/` | `PlayerMovement` (con inercia, esprint con energía, agacharse con C y daño por caída), `PlayerVitals` (energía, regeneración, muerte y reaparición), `PlayerClimb` (escalar, sin salto), `PlayerCover` (cobertura), `PlayerHud`, `PlayerOutfit` y `Clothing` (ropa con textura, con gafas y cadena; pinta según `img/gang.png`), `PlayerAnimator` (animación procedural: andar, correr, agachado, cobertura, escalar, pistola, puñetazos); lógica pura en `MovementMath` y `ClimbMath` | [→](Assets/_Project/Scripts/Player/README.md) |
+| `Scripts/Player/` | `PlayerMovement` (con inercia, esprint con energía, agacharse con C y daño por caída), `PlayerVitals` (energía, regeneración, muerte y reaparición), `PlayerClimb` (escalar, sin salto), `PlayerCover` (cobertura), `PlayerHud`, `PlayerOutfit` y `Clothing` (ropa con textura, con gafas y cadena; pinta según `img/gang.png`), `PlayerAnimator` (clips de Mixamo horneados —`JointClip`, `ClipLocomotion`— sobre animación procedural: andar, correr, cojear, saltar, morir, agachado, cobertura, escalar, pistola, puñetazos; `HitReaction`, el respingo al recibir); lógica pura en `MovementMath` y `ClimbMath` | [→](Assets/_Project/Scripts/Player/README.md) |
 | `Scripts/Camera/` | `ThirdPersonCamera`: cámara orbital con colisión | [→](Assets/_Project/Scripts/Camera/README.md) |
-| `Scripts/Vehicles/` | `VehicleController`: coche con WheelColliders, ayudas al giro tipo arcade (`VehicleMath`), sonido (motor, derrape, golpes, puertas, claxon con H) y rompe lo rompible. `VehicleLock`: cerradura de los coches ajenos, que se fuerza para robarlos |
+| `Scripts/Vehicles/` | `VehicleController`: coche con WheelColliders, ayudas al giro tipo arcade (`VehicleMath`), sonido (motor, derrape, golpes, puertas, claxon con H), rompe lo rompible y atropella (el NPC sale volando según la velocidad; el coche no se para). `CarDamage`: bollos en la chapa y cristales rotos por choques y tiros (`CarDamageMath`). `CarRadio`: la radio con tus temas (N). `VehicleLock`: cerradura de los coches ajenos, que se fuerza para robarlos |
 | `Scripts/Destruction/` | Lo que un coche rompe: `BreakableFence` (vallas: abre un hueco y vuelan los trozos), `BreakableProp` (señales, farolas, semáforos, bocas de incendio con chorro, bancos), `Debris`, `BreakMath` (lógica pura) y `ProceduralMeshes` | [→](Assets/_Project/Scripts/Destruction/README.md) | [→](Assets/_Project/Scripts/Vehicles/README.md) |
-| `Scripts/Interaction/` | `VehicleEntry`: subir y bajar del coche, y forzar la puerta de los ajenos. `Interactable` y `PlayerInteractor`: lo que se usa con F a pie y los viajes en ascensor con fundido | [→](Assets/_Project/Scripts/Interaction/README.md) |
-| `Scripts/Home/` | Casa del jugador: `Elevator` (ascensor del portal de T2 al piso y vuelta), `Wardrobe` (armario: cambiarse de ropa), `SafeBox` y `Stash` (caja fuerte para dinero, armas y objetos) | [→](Assets/_Project/Scripts/Home/README.md) |
+| `Scripts/Interaction/` | `VehicleEntry`: subir y bajar del coche (con los clips «Entering/Exiting Car»), y forzar la puerta de los ajenos. `Interactable` y `PlayerInteractor`: lo que se usa con F a pie y los viajes en ascensor con fundido | [→](Assets/_Project/Scripts/Interaction/README.md) |
+| `Scripts/Home/` | Casa del jugador: `Elevator` (ascensor del portal de T2 al piso y vuelta), `Wardrobe` (armario: cambiarse de ropa), `SafeBox` y `Stash` (caja fuerte para dinero, armas y objetos), `Bed` y `SaveGame` (dormir en la cama guarda dinero, inventario, hora y día) | [→](Assets/_Project/Scripts/Home/README.md) |
 | `Scripts/World/` | `WeatherSystem`, `DayCycleMath`, `WeatherMath` y `NightLight`: día de 20 min, noche con farolas, lluvia y nieve al azar y cielo gris. `ElevatedTrain` y `TrainMotion`: tren elevado decorativo que circula por la avenida. `HighwayCar` y `HighwayLoop`: tráfico decorativo de la autopista hundida. `TrafficLight` y `TrafficSignalMath`: semáforos de los cruces de las calles grandes. `FreightTrain` y `FreightRun`: tren de mercancías que cruza el polígono del sur. `LevelCrossing`: pasos a nivel que se cierran (luces, campana y barreras). `GameLayers`, `SolidVisual`, `NoClimb`, `NoCover`: capas y marcas de obstáculos para escalar y cubrirse | [→](Assets/_Project/Scripts/World/README.md) |
 | `Scripts/Traffic/` | Tráfico de la ciudad: `TrafficNetwork` (red de calles con semáforos, STOP y callejones), `TrafficCar` (coches que paran en rojo y en los STOP, giran, frenan ante lo que tienen delante, pitan, huyen de los tiros y se quedan con los intermitentes si los embistes; también el autobús de la línea 52), `TrafficPopulation` (saca y quita coches según la hora). Lógica pura: `TrafficMath` | [→](Assets/_Project/Scripts/Traffic/README.md) |
-| `Scripts/Combat/` | `Health` (vida y chaleco de cualquier cosa herible), `PlayerCombat` (puños con combo y pistola: apuntar, dispersión, retroceso, recarga), `TrainingDummy` (dianas), `ProceduralSfx` (sonidos provisionales). Lógica pura: `HealthPool`, `StaminaPool`, `CombatMath` y `DamageModel` (daño por zonas: cabeza, tronco, brazos y piernas) | [→](Assets/_Project/Scripts/Combat/README.md) |
+| `Scripts/Combat/` | `Health` (vida, chaleco y heridas de cualquier cosa herible: sangrado, cojera, brazo), `BloodFx` (sangre), `ArmorVisual` (chaleco visible), `WeaponModels` (pistola, automática, subfusil, escopeta), `PlayerCombat` (puños con combo y armas: apuntar, dispersión, retroceso, recarga, automáticas y perdigones), `TrainingDummy` (dianas), `ProceduralSfx` (sonidos provisionales). Lógica pura: `HealthPool`, `StaminaPool`, `CombatMath` y `DamageModel` (daño por zonas: cabeza, tronco, brazos y piernas) | [→](Assets/_Project/Scripts/Combat/README.md) |
 | `Scripts/Inventory/` | `Inventory` (casillas, lógica pura), `ItemCatalog` (objetos en código), `PlayerInventory` (dinero, arma equipada, cargadores y panel con Tab), `ItemPickup` (objetos en el suelo) | [→](Assets/_Project/Scripts/Inventory/README.md) |
-| `Scripts/NPC/` | `NpcPopulation` (aparece y quita gente alrededor del jugador según la hora y el tiempo, y lanza las incursiones), `NpcBrain` (cabeza de cada NPC: sitios, huir, sospechar, encarar, pelear), `NpcAnimator` (animación procedural con el cuerpo del jugador), `NpcSpot` (sitios inteligentes), `ShopHours` (horario de los locales), `NpcAlerts` (disparos y golpes que se oyen). Lógica pura: `FactionCatalog` (facciones, relaciones, territorios y ropa) y `NpcMath` | [→](Assets/_Project/Scripts/NPC/README.md) |
-| `Scripts/Music/` | `RecordingStudio`: micro del estudio casero (se graba pulsando F a tiempo). `StudioSession` y `MusicCareer`: sesión de grabación y progresión musical (temas, fama y rangos), en lógica pura | [→](Assets/_Project/Scripts/Music/README.md) |
+| `Scripts/Police/` | `WantedSystem` (búsqueda de 4 niveles, avisos de testigos y del detector de disparos, patrullas, helicóptero, detención y cárcel, cacheos), `PoliceCar` (patrulla que conduce sola, aparca y baja a los agentes), `PolicePath` (camino por la red de calles), `PoliceHelicopter`. Lógica pura: `PoliceMath`. Los agentes son NPC (`NpcBrain.Police.cs`) | [→](Assets/_Project/Scripts/Police/README.md) |
+| `Scripts/NPC/` | `NpcPopulation` (aparece y quita gente alrededor del jugador según la hora y el tiempo, y lanza las incursiones), `NpcBrain` (cabeza de cada NPC: sitios, huir, sospechar, encarar; pelear en `NpcBrain.Fight.cs`: cobertura, supresión, moral, rendirse, derribado), `NpcAnimator` (animación procedural con el cuerpo del jugador), `NpcSpot` (sitios inteligentes), `ShopHours` (horario de los locales), `NpcAlerts` (disparos y golpes que se oyen). Lógica pura: `FactionCatalog` (facciones, relaciones, territorios y ropa) y `NpcMath` | [→](Assets/_Project/Scripts/NPC/README.md) |
+| `Scripts/Shops/` | `ShopCatalog` (qué vende cada local, precios, lo que paga la casa de empeños; lógica pura), `ShopCounter` (mostrador dentro de la tienda: comprar con F, vender en la de empeños; cierra de noche y no atiende si te busca la policía), `ShopInterior` (interior y dependiente) y `ShopRobbery` (atraco a la tienda de licores, con `RobberyMath`) | [→](Assets/_Project/Scripts/Shops/README.md) |
+| `Scripts/Missions/` | Encargos de Teddy (se piden en el móvil del jugador, T): `MissionCatalog` (misiones y pasos), `MissionRunner` (paso actual, objetivo en el mapa, pago y fama) | [→](Assets/_Project/Scripts/Missions/README.md) |
+| `Scripts/Street/` | La calle: `TurfSystem` (esquinas de venta: tomarlas echando a la banda y aguantando 45 s, ataques a las tuyas), `CornerDealing` y `DealOffer` (vender hierba y pastillas en tus esquinas, con riesgo de policía y rivales), `PlayerCrew` y `CrewRecruit` (hasta 3 de tu bloque que te siguen y pelean). Lógica pura: `StreetMath` | [→](Assets/_Project/Scripts/Street/README.md) |
+| `Scripts/Phone/` | `PlayerPhone`: el móvil del jugador (T): Teddy (misiones), el proveedor, la crew, las esquinas y los mensajes | [→](Assets/_Project/Scripts/Phone/README.md) |
+| `Scripts/Map/` | `Minimap` (solo el mapa grande con M, con territorios, tiendas, casa, misión y policía; sin radar en pantalla desde 2026-11-28), `MapBlip` (marcas fijas), `MapMath` (lógica pura) | [→](Assets/_Project/Scripts/Map/README.md) |
+| `Scripts/Music/` | `RecordingStudio`: micro del estudio casero (se graba pulsando F a tiempo sobre un beat drill generado en código). `StudioSession` y `MusicCareer`: sesión de grabación y progresión musical (temas, fama, rangos y regalías diarias), en lógica pura. `StreetFame`: la gente te reconoce por la calle según el rango | [→](Assets/_Project/Scripts/Music/README.md) |
 | `Editor/` | `PrototypeSceneBuilder` (clase `partial`, un archivo por zona; ver *Zonas del mundo*): genera la escena prototipo, el URP y los materiales. `PrototypeSceneBuilder.Body.cs`: cuerpo del jugador (piezas de anillos facetados con ropa y cara pintadas). `ProceduralTextures`: texturas generadas en código. `IngameScreenshots`: capturas de cada zona en `ingame/` | [→](Assets/_Project/Editor/README.md) |
 | `mapa/` (raíz) | `mapa.png`: plano cenital del mundo con coordenadas, que sirve de referencia para modificarlo. `generar_mapa.py` lo regenera (Python + Pillow) y copia las medidas del generador. Las casas las lee de `edificios_casas.json`, que Unity escribe al construir la escena | [→](ESTRUCTURAS.md) |
 | `Tests/` | Tests EditMode y PlayMode | [→](Assets/_Project/Tests/README.md) |
@@ -83,6 +101,7 @@ La escena se construye desde el menú **GTAChiraq > Construir escena prototipo**
 | Calles grandes | `PrototypeSceneBuilder.cs`, `.MainRoads.cs` | Calles de 14 m en z = ±80 y x = ±110, con textura gastada, cruces con stop y paso de cebra, alcantarillas, sumideros y nieve |
 | Tráfico, tren de mercancías y ambiente | `.Traffic.cs`, `.Freight.cs`, `.Ambient.cs` | Coches que circulan por todas las calles rectas y la curva, autobús 52 con cuatro paradas, tren de mercancías con pasos a nivel que se cierran, vapor de alcantarillas y humo de chimeneas |
 | Manzana central | `.Towers.cs` | 3 torres, casas adosadas, patios y 3 aparcamientos |
+| Interiores con gente | `.ShopInteriors.cs`, `.Interiors.cs` | Tiendas con dependiente, barbería (sillones, espejo, espera), bar «LOUNGE» del oeste lejano (barra, billar, gramola) y unas pocas casas de vecinos abiertas (salón y cocina) |
 | Casa del jugador | `.Apartment.cs` | Vestíbulo dentro de T2 con ascensor al piso de la planta 14 (ventanas reales a la ciudad): salón, cocina, cama, armario y caja fuerte |
 | Barrio de viviendas | `PrototypeSceneBuilder.cs`, `.StreetProps.cs`, `.Vegetation.cs` | Bloques y torres de ladrillo, cancha, plaza, parada de bus y detalle callejero |
 | Barrio de casas (este y copia oeste) | `.Houses.cs` | Casas bajas, greystones y apartamentos de 3 pisos con callejones, garajes, porches traseros y solares |
@@ -161,7 +180,6 @@ Hecho (prototipo, hito 1):
 - Texturas generadas en código (ladrillo con ventanas, asfalto, aceras, césped seco, letreros) y detalle callejero (vallas, canchas, basura, grafitis, nieve, coches aparcados).
 
 Pendiente:
-- NPCs y peatones (NavMesh).
 - NPCs con modelo y animación (el jugador ya tiene cuerpo articulado, ropa con textura y animación procedural básica).
 - Armas y combate.
 - Misiones.

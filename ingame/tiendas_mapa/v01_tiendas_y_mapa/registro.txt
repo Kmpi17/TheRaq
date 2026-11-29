@@ -1,0 +1,31 @@
+Mostradores: 17
+  Alitas (Food) en (73.4, 0.2, 413.0)
+  Pollo frito (Food) en (46.4, 0.2, 461.0)
+  Pollo frito (Food) en (52.6, 0.2, 92.0)
+  Pizzería (Food) en (41.6, 0.2, 300.5)
+  Alitas (Food) en (97.6, 0.2, 300.5)
+  Alitas (Food) en (-236.4, 0.2, 92.0)
+  Pizzería (Food) en (6.6, 0.2, 461.0)
+  Food & Liquor (Market) en (80.4, 0.2, 92.0)
+  Food & Liquor (Market) en (-122.4, 0.2, 300.5)
+  Food & Liquor (Market) en (-9.0, 0.2, 436.6)
+  Tienda de la gasolinera (Market) en (-142.4, 0.2, 112.0)
+  Casa de empeños (Pawn) en (-220.4, 0.2, 92.0)
+  Casa de empeños (Pawn) en (-9.0, 0.2, 439.4)
+  Todo a un dólar (Clothes) en (-11.4, 0.2, 461.0)
+  Tienda de belleza (Accessories) en (-203.4, 0.2, 92.0)
+  Tienda de belleza (Accessories) en (34.6, 0.2, 461.0)
+  Tienda de belleza (Accessories) en (-246.6, 0.2, 409.0)
+Marcas en el mapa: 19
+Licorería: aviso «F: Food & Liquor — comida y licores (24 h)»; alitas a $8, quedan $1142
+Captura tienda_licores: 1902×870
+Empeños: balas ×12 a $12; pistola vendida por $157
+Captura tienda_empenos: 1902×870
+Ropa: Sudadera gris a $40
+Captura tienda_ropa: 1902×870
+De noche: «Todo a un dólar: cerrado (abre a las 8:00)» / «F: Food & Liquor — comida y licores (24 h)»
+Buscado: «Food & Liquor: «Con la policía detrás no te atiendo»»
+Captura radar_buscado: 1902×870
+Captura mapa_grande_buscado: 1902×870
+Captura radar_a_pie: 1902×870
+Captura mapa_grande: 1902×870

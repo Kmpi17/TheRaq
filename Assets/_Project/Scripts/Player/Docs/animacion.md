@@ -1,4 +1,16 @@
 # Animación: `PlayerAnimator.cs` y `AnimationMath.cs`
+
+## Clips de Mixamo (2026-11-22)
+Petición del usuario: «he metido una carpeta de animations en Assets, quiero que las implementes». Los FBX de `Assets/animations/` (Mixamo, *Without Skin*, 30 fps, *In Place*) se hornean a nuestro cuerpo de piezas:
+1. `AnimationImport` (editor) los importa como **Humanoid** (rotación y altura en la pose; los que no son ciclo, también la posición).
+2. `AnimationBaker` (*GTAChiraq > Hornear animaciones*; lo llama también *Construir escena prototipo*) monta un esqueleto oculto con nuestros huesos en T, le hace un `Avatar` humanoide, reproduce cada clip con un `PlayableGraph` y apunta la rotación local de los 15 huesos (`Bone`) a 30 fps. Los ciclos guardan cuánto avanzan por vuelta (`cycleMotion`) y en qué fotograma va adelante el pie izquierdo (`phaseOffset`); se les quita la deriva de la pelvis.
+3. Resultado: un `JointClip` por FBX en `Assets/_Project/Resources/Animaciones/` (se versionan). En juego, `JointClips.Get(nombre)`.
+
+**Uso** (`ClipLocomotion`, en `PlayerAnimator` y `NpcAnimator`): la fase avanza con la distancia recorrida entre la zancada del clip, así que los pies no patinan. Mezcla andar/correr/esprintar por velocidad y, apuntando, adelante/de lado (*Pistol Strafe*, espejado para el otro lado)/atrás. Cojeando (`WoundState.Limp`) la fase va deprisa en la pierna herida, la rodilla no se dobla y la pelvis cae de ese lado (o el clip *Injured Walk* si existe). Las piernas toman el clip entero; el tronco, algo menos apuntando; los brazos no apuntan, ni cubren, ni pegan (lo hace el IK). *Jumping Down* da la pose en el aire y el aterrizaje; *Jumping Up*, el impulso al empezar a escalar; *Dying* / *Walking To Dying* (si iba deprisa), la muerte. `HitReaction` da el respingo al recibir: tronco y cabeza hacia la bala, la rodilla cede si es en la pierna, el hombro se va atrás si es en el brazo.
+
+Para añadir uno: soltar el FBX en `Assets/animations/`, hornear y usarlo por su nombre (`JointClips.First("Nombre", "Alternativa")`). Clips que ya buscan los scripts si existen: `Fast Run`/`Sprint`, `Injured Walk`/`Limping`, `Falling Back Death`.
+
+## Procedural (base)
 Animación procedural (sin Animator ni clips): `PlayerAnimator` gira las articulaciones de `Modelo` en `LateUpdate`, después de que el combate coloque la pistola, y cada articulación va hacia su pose con suavizado (`sharpness`). Rehecha el 2026-11-15 a partir de un vídeo del usuario (piernas tiesas, pataleo, brazos rígidos, sin peso ni personalidad) y de datos de la marcha real.
 
 **Ciclo de paso** (`AnimationMath.Gait(phase, move, jog, sprint)`):
@@ -22,3 +34,10 @@ Animación procedural (sin Animator ni clips): `PlayerAnimator` gira las articul
 - **En cobertura** (alta: de lado contra la pared, brazos recogidos; asomándose, de cara; baja: agachado, con pasitos de lado) y **muerto** (brazos abiertos; `PlayerVitals` tumba el modelo).
 - **IK de brazo** (`SolveTwoBone`, dos huesos de 0.3 m con el codo hacia abajo, atrás y fuera): las dos manos en la pistola al apuntar o recargar; en los **puñetazos**, el puño sale desde la guardia (el gancho, algo más alto) y la otra mano protege la cara; al **forzar un coche**, las dos manos forcejean con la puerta.
 - En el coche no se anima (el modelo está oculto). Si el modelo no tiene articulaciones (uno antiguo), se apaga solo.
+
+## Clips nuevos (2026-11-28)
+- **Boxing, Boxing (1), (2), (3)**: combinaciones de ~2 s. `BoxingStrikes` (`JointClip.cs`) busca los golpes (mínimos de la flexión del codo al menos 35° por debajo de la guardia y por debajo de 95°: 1–2 por clip) y cada puñetazo **sin arma** usa uno, el que toca la mano y el golpe del combo (`PlayerCombat.Combo`), alrededor del impacto (medio segundo del clip, con el impacto al 45 %, cuando hace daño). Solo el tronco, la cabeza y los brazos (`JointPose.CopyUpperFrom`); las piernas siguen con lo suyo y no hay IK de puñetazo. Los NPC igual, alternando las manos (`NpcBrain.PunchCount`). Sin los clips, el IK de siempre.
+- **Brutal Assassination** (el jugador, en el asesinato por la espalda; acaba en el suelo con la víctima) y **Hit Reaction** (la víctima forcejea).
+- **Goalkeeper Diving Save**: el NPC que se tira para esquivar un coche (espejado según el lado).
+- **Entering Car / Exiting Car**: solo el tramo de sentarse (0.42–0.6) y el de levantarse (0.3–0.6), deprisa (`VehicleEntry`).
+- `PlayerAnimator.PlayAction(clip, duración, desde, hasta)` hace un tramo del clip. **Regla**: en los clips de acción no se usa el desplazamiento horizontal de la pelvis (la estirada del portero se va 2,6 m; «Entering Car», 1,8 m): el personaje se queda donde lo pone el código o lo mueve su física; solo se usa la altura. Ningún clip nuevo debe ignorarla.

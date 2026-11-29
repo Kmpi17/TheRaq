@@ -46,6 +46,7 @@ namespace GTAChiraq
             BreakMath.SplitFence(size.x, hit, Gap, MinKeep, MaxPiece, kept, flying);
 
             look.enabled = false;
+            WorldStreaming.Forget(look); // que la carga por zonas no la vuelva a encender
             box.enabled = false;
             var right = Vector3.Cross(Vector3.up, velocity).normalized;
 
@@ -60,6 +61,7 @@ namespace GTAChiraq
                 railThick = rail.lossyScale.x;
                 railMat = railLook.sharedMaterial;
                 railLook.enabled = false;
+                WorldStreaming.Forget(railLook);
             }
 
             foreach (var s in kept)
@@ -92,6 +94,7 @@ namespace GTAChiraq
                 foreach (var s in kept) if (s.Contains(x, 0.05f)) standing = true;
                 if (standing) continue;
                 postLook.enabled = false;
+                WorldStreaming.Forget(postLook);
                 var copy = new GameObject(post.name);
                 copy.transform.SetPositionAndRotation(post.position, post.rotation);
                 copy.transform.localScale = post.lossyScale;

@@ -39,6 +39,8 @@ namespace GTAChiraq
         /// <summary>Lo pone el combate mientras se apunta.</summary>
         public bool Peeking { get; set; }
         public Vector3 WallNormal => normal;
+        /// <summary>En el borde de la cobertura: hacia dónde queda el borde (mundo); cero si no está en uno.</summary>
+        public Vector3 EdgeDirection => AtEdge && edgeSide != 0 ? Tangent() * edgeSide : Vector3.zero;
 
         void Awake()
         {
@@ -63,7 +65,7 @@ namespace GTAChiraq
                 Tick();
                 return;
             }
-            if (movement.Locked || !controller.isGrounded) return;
+            if (movement.Locked || !movement.OnFloor) return;
             Available = Find(out var n, out bool low);
             if (Available && GameInput.Actions.Cover.WasPressedThisFrame()) Enter(n, low);
         }

@@ -14,6 +14,10 @@ namespace GTAChiraq
         /// que le quedan si iba armado, a veces comida, una bebida o un botiquín, y el chaleco si le queda la mitad.
         /// </summary>
         public static Stash Roll(NpcRole role, bool armed, bool raider, int bulletsLeft, float armorLeft, System.Random rng)
+            => Roll(role, armed, raider, bulletsLeft, armorLeft, rng, ItemCatalog.Pistol);
+
+        /// <summary>Como el otro, con el arma que llevaba (<paramref name="weaponId"/>: pistola, automática, subfusil o escopeta) y su munición.</summary>
+        public static Stash Roll(NpcRole role, bool armed, bool raider, int bulletsLeft, float armorLeft, System.Random rng, string weaponId)
         {
             var s = new Stash(Slots);
             bool gang = role == NpcRole.Gang;
@@ -27,15 +31,17 @@ namespace GTAChiraq
 
             if (armed)
             {
-                s.Items.Add(ItemCatalog.Pistol, 1);
-                int ammo = bulletsLeft + rng.Next(0, 13);
-                if (ammo > 0) s.Items.Add(ItemCatalog.Ammo9mm, ammo);
+                var weapon = ItemCatalog.Get(weaponId) ?? ItemCatalog.Get(ItemCatalog.Pistol);
+                s.Items.Add(weapon.Id, 1);
+                int ammo = bulletsLeft + rng.Next(0, weapon.MagazineSize + 1);
+                if (ammo > 0) s.Items.Add(weapon.AmmoId, ammo);
             }
             else if (gang && rng.NextDouble() < 0.3) s.Items.Add(ItemCatalog.Ammo9mm, rng.Next(6, 13));
 
             if (gang)
             {
                 if (rng.NextDouble() < 0.12) s.Items.Add(ItemCatalog.Medkit, 1);
+                if (rng.NextDouble() < 0.2) s.Items.Add(ItemCatalog.Bandage, rng.Next(1, 3));
                 if (rng.NextDouble() < 0.15) s.Items.Add(ItemCatalog.EnergyDrink, 1);
             }
             else

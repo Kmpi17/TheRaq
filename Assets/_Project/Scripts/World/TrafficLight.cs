@@ -21,6 +21,33 @@ namespace GTAChiraq
 
         public void Configure(float secondsOffset) => offset = secondsOffset;
 
+        static readonly List<TrafficLight> all = new();
+        public static IReadOnlyList<TrafficLight> All => all;
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
+
+        /// <summary>El semáforo más cercano a <paramref name="p"/> dentro de <paramref name="range"/> m (en planta), o null.</summary>
+        public static TrafficLight Nearest(Vector3 p, float range)
+        {
+            TrafficLight best = null;
+            float bestSqr = range * range;
+            foreach (var l in all)
+            {
+                if (!l) continue;
+                var d = l.transform.position - p;
+                d.y = 0f;
+                if (d.sqrMagnitude < bestSqr)
+                {
+                    bestSqr = d.sqrMagnitude;
+                    best = l;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Lo que ve ahora el peatón que cruza en paralelo a <paramref name="alongX"/> (los NPC esperan si no es Walk).</summary>
+        public WalkSignal PedestrianSignal(bool alongX) => TrafficSignalMath.Pedestrian(Time.time + offset, alongX, timing);
+
         /// <summary>Color que ven ahora (o hace <c>secondsAgo</c> s) los coches que van a lo largo de X (o de Z). Lo usa el tráfico (<see cref="TrafficCar"/>).</summary>
         public SignalColor VehicleColor(bool alongX, float secondsAgo = 0f) => TrafficSignalMath.Vehicle(Time.time - secondsAgo + offset, alongX, timing);
 

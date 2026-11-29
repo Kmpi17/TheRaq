@@ -14,13 +14,14 @@ namespace GTAChiraq
         /// Caja de <paramref name="size"/> centrada en el origen con la textura repetida cada <paramref name="tile"/> metros
         /// (un número entero de veces por cara). Con <paramref name="sidesOnly"/>, sin tapas arriba y abajo.
         /// </summary>
-        public static Mesh Box(string name, Vector3 size, Vector2 tile, bool sidesOnly)
+        public static Mesh Box(string name, Vector3 size, Vector2 tile, bool sidesOnly, bool openBack = false)
         {
             var faces = new List<(Vector3 normal, Vector3 up)>
             {
-                (Vector3.forward, Vector3.up), (Vector3.back, Vector3.up),
+                (Vector3.forward, Vector3.up),
                 (Vector3.right, Vector3.up), (Vector3.left, Vector3.up),
             };
+            if (!openBack) faces.Insert(1, (Vector3.back, Vector3.up)); // sin la cara −Z: fachada con puerta de verdad
             if (!sidesOnly)
             {
                 faces.Add((Vector3.up, Vector3.forward));

@@ -1,0 +1,137 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace GTAChiraq.Tests
+{
+    public class ShopAndMapTests
+    {
+        // ---------- Tiendas ----------
+
+        [Test]
+        public void EveryShopSellsSomethingWithAPrice()
+        {
+            foreach (ShopStock s in System.Enum.GetValues(typeof(ShopStock)))
+            {
+                var stock = ShopCatalog.Stock(s);
+                if (s == ShopStock.None) Assert.IsEmpty(stock);
+                else Assert.IsNotEmpty(stock, s.ToString());
+                foreach (var item in stock) Assert.Greater(item.Price, 0, $"{s}: {item.Id}");
+            }
+        }
+
+        [Test]
+        public void PricesMakeSense()
+        {
+            Assert.Less(ShopCatalog.ItemPrice(ItemCatalog.Wings), ShopCatalog.ItemPrice(ItemCatalog.Medkit), "la comida es barata");
+            Assert.Greater(ShopCatalog.ItemPrice(ItemCatalog.Pistol), ShopCatalog.ItemPrice(ItemCatalog.Vest), "la pistola es lo más caro");
+            Assert.Greater(ShopCatalog.ClothingPrice(ClothingCatalog.Get("cadena_oro")), ShopCatalog.ClothingPrice(ClothingCatalog.Get("cadena_plata")));
+            Assert.Greater(ShopCatalog.ClothingPrice(ClothingCatalog.Get("plumifero_naranja")), ShopCatalog.ClothingPrice(ClothingCatalog.Get("camiseta_morada")));
+            var ammo = ShopCatalog.Stock(ShopStock.Pawn).First(i => i.Id == ItemCatalog.Ammo9mm);
+            Assert.AreEqual(ShopCatalog.AmmoPack * ShopCatalog.ItemPrice(ItemCatalog.Ammo9mm), ammo.Price, "las balas van de cargador en cargador");
+        }
+
+        [Test]
+        public void PawnShopPaysLessThanItCharges()
+        {
+            Assert.Less(ShopCatalog.SellPrice(ItemCatalog.Pistol), ShopCatalog.ItemPrice(ItemCatalog.Pistol));
+            Assert.Greater(ShopCatalog.SellPrice(ItemCatalog.Pistol), 0);
+            Assert.AreEqual(0, ShopCatalog.SellPrice("no_existe"));
+        }
+
+        [Test]
+        public void ClothesShopsSellOnlyTheirPartsAndNoUniforms()
+        {
+            var clothes = ShopCatalog.Stock(ShopStock.Clothes);
+            var acc = ShopCatalog.Stock(ShopStock.Accessories);
+            Assert.IsTrue(clothes.All(i => i.Clothing && ClothingCatalog.Get(i.Id).Slot is ClothingSlot.Torso or ClothingSlot.Legs or ClothingSlot.Feet));
+            Assert.IsTrue(acc.All(i => i.Clothing && ClothingCatalog.Get(i.Id).Slot is ClothingSlot.Head or ClothingSlot.Face or ClothingSlot.Neck));
+            Assert.IsFalse(clothes.Concat(acc).Any(i => ClothingCatalog.Get(i.Id).Uniform), "los uniformes de la policía no se venden");
+            // Todo lo que no se tiene al empezar se puede comprar en algún sitio.
+            var forSale = clothes.Concat(acc).Select(i => i.Id).ToHashSet();
+            foreach (var def in ClothingCatalog.All.Where(d => !d.Uniform))
+                Assert.IsTrue(forSale.Contains(def.Id) || ClothingCatalog.StarterWardrobe.Contains(def.Id), def.Id);
+        }
+
+        [Test]
+        public void CanBuy_ChecksMoneySpaceAndOwnership()
+        {
+            var wings = new ShopItem(ItemCatalog.Wings, false, 8);
+            Assert.IsNull(ShopCatalog.CanBuy(wings, 10, false, 5));
+            Assert.AreEqual("Te faltan $3", ShopCatalog.CanBuy(wings, 5, false, 5));
+            Assert.AreEqual("No te cabe", ShopCatalog.CanBuy(wings, 10, false, 0));
+            var cap = new ShopItem("gorra_morada", true, 18);
+            Assert.AreEqual("Ya la tienes", ShopCatalog.CanBuy(cap, 100, true, 0));
+            Assert.IsNull(ShopCatalog.CanBuy(cap, 100, false, 0), "la ropa no ocupa inventario");
+        }
+
+        [Test]
+        public void ShopsCloseAtNightExceptLiquor()
+        {
+            Assert.IsTrue(NpcMath.ShopOpen(12f, false));
+            Assert.IsFalse(NpcMath.ShopOpen(NpcMath.ShopClosesAt + 0.5f, false));
+            Assert.IsFalse(NpcMath.ShopOpen(NpcMath.ShopOpensAt - 0.5f, false));
+            Assert.IsTrue(NpcMath.ShopOpen(3f, true));
+        }
+
+        // ---------- Atraco ----------
+
+        [Test]
+        public void Robbery_PaysMoreAtNightAndOnlyWhatIsInTheBag()
+        {
+            int day = RobberyMath.Take(0.5f, 14f, 1f), night = RobberyMath.Take(0.5f, 2f, 1f);
+            Assert.Greater(night, day, "de noche hay más caja");
+            Assert.GreaterOrEqual(RobberyMath.Take(0f, 14f, 1f), 180);
+            Assert.LessOrEqual(RobberyMath.Take(1f, 2f, 1f), 600);
+            Assert.AreEqual(0, RobberyMath.Take(0.5f, 14f, 0f), "cortado al empezar: nada");
+            Assert.Less(RobberyMath.Take(0.5f, 14f, 0.5f), day, "a medias, la mitad");
+            Assert.AreEqual(0, RobberyMath.Take(0.7f, 14f, 1f) % 5, "en billetes redondos");
+            Assert.AreEqual(2, PoliceMath.LevelFor(Crime.Robbery), "atraco a mano armada: nivel 2");
+        }
+
+        [Test]
+        public void Robbery_AimMustPointAtTheClerk()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var clerk = new Vector3(0f, 1.3f, 5f);
+            Assert.IsTrue(RobberyMath.AimsAt(eye, Vector3.forward, clerk, 5f));
+            Assert.IsFalse(RobberyMath.AimsAt(eye, Vector3.right, clerk, 5f), "apuntando a otro lado");
+            Assert.IsFalse(RobberyMath.AimsAt(eye, Vector3.forward, clerk, RobberyMath.AimRange + 1f), "demasiado lejos");
+            Assert.Greater(RobberyMath.RefillSeconds, RobberyMath.BannedSeconds);
+        }
+
+        // ---------- Mapa ----------
+
+        [Test]
+        public void MapFrame_RoundTrips()
+        {
+            var f = new MapFrame(new Vector2(-310f, -495f), new Vector2(620f, 1005f));
+            Assert.That(f.ToUv(new Vector3(-310f, 5f, -495f)), Is.EqualTo(Vector2.zero));
+            var uv = f.ToUv(new Vector3(0f, 0f, 7.5f));
+            Assert.AreEqual(0.5f, uv.x, 1e-4f);
+            Assert.AreEqual(0.5f, uv.y, 1e-4f);
+            var back = f.ToWorld(f.ToUv(new Vector3(123f, 0f, -45f)));
+            Assert.AreEqual(123f, back.x, 1e-3f);
+            Assert.AreEqual(-45f, back.z, 1e-3f);
+        }
+
+        [Test]
+        public void FullMap_FitsWithoutStretching()
+        {
+            var f = new MapFrame(Vector2.zero, new Vector2(620f, 1005f));
+            var r = MapMath.FitMap(f, new Rect(0f, 0f, 1600f, 900f));
+            Assert.AreEqual(620f / 1005f, r.width / r.height, 1e-3f);
+            Assert.LessOrEqual(r.height, 900f + 1e-3f);
+            Assert.AreEqual(800f, r.center.x, 1e-3f);
+            var top = MapMath.ToScreen(new Vector2(0.5f, 1f), r);
+            Assert.AreEqual(r.y, top.y, 1e-3f, "el norte arriba");
+        }
+
+        [Test]
+        public void EveryGangHasAMapColor()
+        {
+            foreach (var g in FactionCatalog.Gangs) Assert.Greater(FactionCatalog.MapColor(g).a, 0f, g.ToString());
+            Assert.AreEqual(0f, FactionCatalog.MapColor(Faction.None).a);
+        }
+    }
+}

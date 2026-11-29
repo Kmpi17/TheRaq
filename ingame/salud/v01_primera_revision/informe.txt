@@ -1,0 +1,49 @@
+Revisión del mundo: 455 muestras (15023 de NPC, 9457 de tráfico).
+calle_central: 51 s reales, 42 NPC, 22 coches de tráfico activos
+negocios: 51 s reales, 40 NPC, 24 coches de tráfico activos
+kessler: 51 s reales, 42 NPC, 24 coches de tráfico activos
+dunmore: 51 s reales, 42 NPC, 22 coches de tráfico activos
+calle_central_noche: 51 s reales, 18 NPC, 9 coches de tráfico activos
+
+Problemas distintos: 37
+  npc_atascado: 28 sitios, 31 veces
+  npc_dentro_de_algo: 7 sitios, 9 veces
+  npc_pies_flotando: 2 sitios, 2 veces
+
+[npc_atascado] x3 en dunmore (36.7, 0.2, 91.6) Civil Leave quedan Infinito m → 01_npc_atascado.ppm
+[npc_atascado] x2 en calle_central (-58.8, 0.2, -71.7) Civil Walking quedan Infinito m → 02_npc_atascado.ppm
+[npc_dentro_de_algo] x2 en dunmore (41.9, 0.2, 302.3) Civil AtSpot → 03_npc_dentro_de_algo.ppm
+[npc_dentro_de_algo] x2 en dunmore (65.1, 0.2, 93.8) Civil AtSpot → 04_npc_dentro_de_algo.ppm
+[npc_pies_flotando] x1 en calle_central (66.3, 0.4, -9.0) Civil Walking 0,30 m → 05_npc_pies_flotando.ppm
+[npc_atascado] x1 en calle_central (-101.1, 0.2, -29.5) Civil Leave quedan Infinito m → 06_npc_atascado.ppm
+[npc_atascado] x1 en calle_central (106.5, 0.2, -23.5) Civil Walking quedan Infinito m → 07_npc_atascado.ppm
+[npc_atascado] x1 en calle_central (74.8, 0.2, -7.5) Civil Leave quedan Infinito m → 08_npc_atascado.ppm
+[npc_atascado] x1 en calle_central (39.1, 0.2, -70.8) Civil Leave quedan 70 m → 09_npc_atascado.ppm
+[npc_atascado] x1 en calle_central (35.8, 0.2, -8.0) Civil Leave quedan 75 m → 10_npc_atascado.ppm
+[npc_dentro_de_algo] x1 en negocios (125.0, 0.2, 20.9) Pandillero_Kessler AtSpot 
+[npc_dentro_de_algo] x1 en negocios (126.0, 0.2, 22.4) Pandillero_Kessler AtSpot 
+[npc_dentro_de_algo] x1 en negocios (-6.8, 0.2, 93.9) Civil AtSpot 
+[npc_dentro_de_algo] x1 en negocios (0.4, 0.2, 93.9) Civil AtSpot 
+[npc_atascado] x1 en negocios (103.0, 9.7, 47.4) Civil Walking quedan 13 m 
+[npc_atascado] x1 en negocios (181.5, 0.2, 70.4) Civil Walking quedan Infinito m 
+[npc_atascado] x1 en negocios (-6.5, 0.2, 91.6) Civil Leave quedan Infinito m 
+[npc_atascado] x1 en negocios (153.5, 0.2, 48.9) Civil Walking quedan 20 m 
+[npc_atascado] x1 en negocios (-1.0, 0.2, 91.6) Civil Leave quedan Infinito m 
+[npc_atascado] x1 en negocios (103.0, 9.7, 37.0) Civil Walking quedan 11 m 
+[npc_atascado] x1 en negocios (154.8, 0.2, 29.5) Civil Walking quedan 3 m 
+[npc_atascado] x1 en negocios (138.4, 0.3, 16.4) Pandillero_Kessler Walking quedan 21 m 
+[npc_atascado] x1 en kessler (154.8, 0.2, -29.8) Civil Walking quedan 3 m 
+[npc_atascado] x1 en kessler (170.0, 0.1, 1.3) Civil Walking quedan 36 m 
+[npc_pies_flotando] x1 en kessler (149.6, 0.5, 51.3) Civil Walking 0,44 m 
+[npc_atascado] x1 en kessler (249.0, 0.2, -73.1) Pandillero_Kessler Walking quedan Infinito m 
+[npc_atascado] x1 en kessler (193.2, 0.2, -49.2) Civil Leave quedan Infinito m 
+[npc_atascado] x1 en kessler (198.6, 0.2, -48.0) Civil Leave quedan Infinito m 
+[npc_dentro_de_algo] x1 en dunmore (53.4, 0.2, 93.8) Civil AtSpot 
+[npc_atascado] x1 en dunmore (61.1, 0.2, 89.8) Civil Walking quedan 9 m 
+[npc_atascado] x1 en dunmore (72.8, 0.2, 93.8) Civil Walking quedan 8 m 
+[npc_atascado] x1 en dunmore (51.1, 0.2, 300.4) Civil Walking quedan 17 m 
+[npc_atascado] x1 en dunmore (43.5, 0.2, 93.8) Civil Leave quedan 2 m 
+[npc_atascado] x1 en dunmore (50.8, 0.2, 73.5) Pandillero_Dunmore Walking quedan 19 m 
+[npc_atascado] x1 en dunmore (85.0, 0.2, 101.3) Pandillero_Dunmore Walking quedan Infinito m 
+[npc_atascado] x1 en dunmore (65.5, 0.2, 91.6) Civil Walking quedan 14 m 
+[npc_atascado] x1 en dunmore (-40.6, 0.2, 229.5) Civil Leave quedan Infinito m 

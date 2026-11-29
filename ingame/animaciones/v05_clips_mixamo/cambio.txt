@@ -1,0 +1,1 @@
+Clips de Mixamo (Assets/animations, horneados a Resources/Animaciones): andar, correr, de lado y atrás apuntando, saltar y caer, morir. Cojera por heridas de pierna, respingo al recibir.

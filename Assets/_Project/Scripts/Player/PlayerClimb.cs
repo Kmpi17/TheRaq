@@ -56,7 +56,7 @@ namespace GTAChiraq
         void Update()
         {
             Available = ClimbKind.None;
-            if (Climbing || movement.Locked || !controller.enabled || !controller.isGrounded || GameUi.MenuOpen) return;
+            if (Climbing || movement.Locked || !controller.enabled || !movement.OnFloor || GameUi.MenuOpen) return;
             var input = movement.InputDirection;
             var forward = input.sqrMagnitude > 0.1f ? input.normalized : transform.forward;
             if (!Probe(forward, out plan)) return;

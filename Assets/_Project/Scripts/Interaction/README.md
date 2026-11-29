@@ -7,6 +7,7 @@ Va en el **jugador**. Gestiona subir y bajar de los coches con `Interact` (F).
   - **F** con un coche abierto (el del jugador, o uno ya robado): `EnterVehicle`.
   - **F** con un coche ajeno (`VehicleLock` cerrado): empieza a **forzar la puerta** (`Forcing`, `ForceProgress`). Bloquea el movimiento y se gira hacia el coche. Hay que **mantener F** los `forceSeconds` del coche (2.5 s); suena un traqueteo. Si se suelta F, se abre el inventario, se muere o alguien se lleva el coche, se pierde lo forzado. Al terminar, la cerradura queda abierta para siempre, a veces salta la alarma (35 %, 10 s) y entra.
 - **F conduciendo**: llama a `ExitVehicle`.
+- **Con animación** (2026-11-28): con F (y al acabar de forzar) no se entra de golpe: el jugador se pone en la puerta de cara al coche y hace el tramo de sentarse de «Entering Car» (0.42–0.6 del clip, en `EnterSeconds` 0.85 s, `Entering`) y entonces llama a `EnterVehicle`; al bajar con F hace el de levantarse de «Exiting Car» (0.3–0.6, `ExitSeconds` 0.75 s) sin poder andar. Sin los clips, como antes. `EnterVehicle`/`ExitVehicle` llamados a mano (tests, misiones) siguen siendo instantáneos. También añade `CarRadio` al jugador.
 
 ### `EnterVehicle(vehicle)`
 No hace nada si ya está conduciendo o si el coche tiene conductor. Si no:

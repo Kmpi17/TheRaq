@@ -26,7 +26,18 @@ namespace GTAChiraq
         float messageUntil;
 
         public Inventory Items { get; private set; }
-        public int Money { get; private set; }
+        int money;
+        /// <summary>Lo que llevas (con el truco del dinero infinito, siempre <see cref="CheatMoney"/>).</summary>
+        public int Money { get => InfiniteMoney ? CheatMoney : money; private set => money = value; }
+        /// <summary>El dinero de verdad, sin el truco (es lo que se guarda en la partida).</summary>
+        public int RealMoney => money;
+
+        /// <summary>
+        /// Truco para probar (petición del usuario, 2026-11-29): F9 lo enciende y lo apaga. Encendido, comprar no gasta y
+        /// se ve <see cref="CheatMoney"/>; al apagarlo vuelves a tener lo que llevabas. No se guarda en la partida.
+        /// </summary>
+        public static bool InfiniteMoney;
+        public const int CheatMoney = 999999;
         public string EquippedId { get; private set; } // null: puños
         public bool IsOpen { get; private set; }
 
@@ -54,8 +65,28 @@ namespace GTAChiraq
             if (IsOpen) SetOpen(false);
         }
 
+        /// <summary>Pone el dinero, los objetos, los cargadores y el arma de una partida guardada (<see cref="SaveGame"/>).</summary>
+        public void Restore(SaveData data)
+        {
+            if (data == null) return;
+            Items = new Inventory(slotCount);
+            foreach (var (id, n) in data.Items)
+                if (ItemCatalog.Get(id) != null) Items.Add(id, n);
+            Money = data.Money;
+            magazines.Clear();
+            foreach (var w in Items.Weapons()) magazines[w.Id] = data.Magazines.TryGetValue(w.Id, out var m) ? Mathf.Clamp(m, 0, w.MagazineSize) : 0;
+            EquippedId = null;
+            if (data.Equipped != null) Equip(data.Equipped);
+        }
+
         void Update()
         {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.f9Key.wasPressedThisFrame)
+            {
+                InfiniteMoney = !InfiniteMoney;
+                if (NpcPopulation.Instance) NpcPopulation.Instance.Toast(InfiniteMoney ? "Truco: dinero infinito (F9 para quitarlo)" : "Truco quitado: dinero normal");
+            }
             bool onFoot = !controller || controller.enabled;
             // Con otro menú abierto (armario, caja fuerte) Tab no abre el inventario.
             if (GameInput.Actions.Inventory.WasPressedThisFrame() && (onFoot || IsOpen) && (IsOpen || !GameUi.MenuOpen)) SetOpen(!IsOpen);
@@ -63,7 +94,7 @@ namespace GTAChiraq
             if (EquippedId != null && !Items.Has(EquippedId)) EquippedId = null;
 
             float scroll = GameInput.Actions.WeaponScroll.ReadValue<float>();
-            if (!IsOpen && onFoot && Mathf.Abs(scroll) > 0.1f && Mathf.Abs(previousScroll) <= 0.1f) Cycle(scroll > 0f ? 1 : -1);
+            if (!IsOpen && !GameUi.MenuOpen && Mathf.Abs(scroll) > 0.1f && Mathf.Abs(previousScroll) <= 0.1f) Cycle(scroll > 0f ? 1 : -1);
             previousScroll = scroll;
         }
 
@@ -101,7 +132,7 @@ namespace GTAChiraq
         public int Reload(string weaponId)
         {
             var def = ItemCatalog.Get(weaponId);
-            if (def == null || def.Kind != ItemKind.Weapon) return 0;
+            if (def == null || !def.UsesAmmo) return 0;
             int need = def.MagazineSize - Magazine(weaponId);
             int taken = need > 0 ? Items.Remove(def.AmmoId, need) : 0;
             SetMagazine(weaponId, Magazine(weaponId) + taken);
@@ -147,12 +178,13 @@ namespace GTAChiraq
             int rounds = Magazine(def.Id);
             magazines.Remove(def.Id);
             if (EquippedId == def.Id) EquippedId = null;
-            if (rounds > 0) Items.Add(def.AmmoId, rounds);
+            if (rounds > 0 && def.UsesAmmo) Items.Add(def.AmmoId, rounds);
         }
 
         public bool SpendMoney(int amount)
         {
             if (amount < 0 || Money < amount) return false;
+            if (InfiniteMoney) return true; // el truco: no gasta
             Money -= amount;
             return true;
         }
@@ -170,11 +202,17 @@ namespace GTAChiraq
                 case ItemKind.Ammo:
                     Say("La munición se usa al recargar (R)");
                     return false;
+                case ItemKind.Goods:
+                    Say("Esto se vende en tus esquinas (quédate en una y vendrán clientes)");
+                    return false;
             }
 
             var pool = health ? health.Pool : null;
             var stamina = vitals ? vitals.Stamina : null;
+            var wounds = health ? health.Wounds : null;
             bool useful = (def.Heal > 0f && pool != null && pool.Current < pool.Max)
+                          || (def.StopsBleeding && wounds != null && wounds.Bleeding)
+                          || (def.TreatsWounds && wounds != null && (wounds.Limp > 0.01f || wounds.ArmPenalty > 0.01f))
                           || (def.Armor > 0f && pool != null && pool.Armor < pool.MaxArmor)
                           || (def.Stamina > 0f && stamina != null && (stamina.Current < stamina.Max || def.StaminaBoostSeconds > 0f));
             if (!useful)
@@ -186,6 +224,8 @@ namespace GTAChiraq
             {
                 health.Heal(def.Heal);
                 health.AddArmor(def.Armor);
+                if (def.TreatsWounds) health.Wounds.Treat();
+                else if (def.StopsBleeding) health.Wounds.StopBleeding();
             }
             if (stamina != null)
             {
@@ -206,7 +246,7 @@ namespace GTAChiraq
             Items.RemoveAt(slot, stack.Count);
             if (def.Kind == ItemKind.Weapon && !Items.Has(def.Id))
             {
-                Items.Add(def.AmmoId, Magazine(def.Id));
+                if (def.UsesAmmo) Items.Add(def.AmmoId, Magazine(def.Id));
                 magazines.Remove(def.Id);
                 if (EquippedId == def.Id) EquippedId = null;
             }

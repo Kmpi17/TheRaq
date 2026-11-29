@@ -61,6 +61,7 @@ namespace GTAChiraq.Editor
             EnsureFolder(Root + "/Scenes");
             EnsureFolder(MaterialsDir);
             EnsureUrp();
+            AnimationBaker.BakeAll(); // clips de Mixamo (Assets/animations) → Resources/Animaciones, para PlayerAnimator y NpcAnimator
             PrepareCars(); // PrototypeSceneBuilder.Cars.cs: los coches salen en todas las zonas
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -93,7 +94,10 @@ namespace GTAChiraq.Editor
             BuildNpcs(world, player); // PrototypeSceneBuilder.Npc.cs: malla de navegación, sitios, plantilla y población (al final: la malla ve todo)
             BuildFreightTraffic();    // PrototypeSceneBuilder.Freight.cs: tren de mercancías que pasa y pasos a nivel que se cierran
             BuildCityTraffic();       // PrototypeSceneBuilder.Traffic.cs: red de calles, coches que circulan y autobús (después de la malla y de los pasos a nivel)
+            BuildPolice(player);      // PrototypeSceneBuilder.Police.cs: búsqueda y patrullas plantilla (después del tráfico: usa su red de calles)
             BuildAmbient(world);      // PrototypeSceneBuilder.Ambient.cs: vapor de alcantarillas y humo de chimeneas
+            BuildStreaming(world);    // PrototypeSceneBuilder.Streaming.cs: carga por zonas (lo lejano se apaga tras la niebla; al final, con todo hecho)
+            BuildMinimap(player);     // PrototypeSceneBuilder.Minimap.cs: foto cenital del mundo para el mapa grande (lo último: con todo hecho)
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild(ScenePath);
@@ -496,6 +500,11 @@ namespace GTAChiraq.Editor
             player.AddComponent<PlayerHud>();
             player.AddComponent<VehicleEntry>();
             player.AddComponent<PlayerInteractor>(); // ascensor, armario y caja fuerte (Scripts/Home)
+            // La calle (2026-11-29): esquinas, venta, crew y el móvil (Scripts/Street, Scripts/Phone).
+            player.AddComponent<TurfSystem>();
+            player.AddComponent<CornerDealing>();
+            player.AddComponent<PlayerCrew>();
+            player.AddComponent<PlayerPhone>();
 
             // Modelo (hijo propio: la cobertura lo agacha y al morir se tumba).
             var model = new GameObject("Modelo").transform;

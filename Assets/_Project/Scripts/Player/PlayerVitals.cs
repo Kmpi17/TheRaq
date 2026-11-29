@@ -52,7 +52,8 @@ namespace GTAChiraq
             }
             Stamina.Tick(Time.deltaTime);
             var pool = Health.Pool;
-            if (Time.time - Health.LastDamageTime > regenDelay && pool.Current < pool.Max * regenUpTo)
+            // Sangrando no se recupera sola (si no, la regeneración taparía el sangrado).
+            if (!Health.Wounds.Bleeding && Time.time - Health.LastDamageTime > regenDelay && pool.Current < pool.Max * regenUpTo)
                 Health.Heal(Mathf.Min(regenPerSecond * Time.deltaTime, pool.Max * regenUpTo - pool.Current));
         }
 
@@ -65,10 +66,20 @@ namespace GTAChiraq
                 movement.ForceStand();
                 movement.Locked = true;
             }
-            if (model) model.localRotation = Quaternion.Euler(-88f, 0f, 0f); // tumbado boca arriba
+            // Con el clip de morir (Mixamo), la caída la anima PlayerAnimator; si no, se tumba de golpe boca arriba.
+            var anim = GetComponent<PlayerAnimator>();
+            if (model && !(anim && anim.isActiveAndEnabled && anim.AnimatesDeath)) model.localRotation = Quaternion.Euler(-88f, 0f, 0f);
         }
 
         public void Respawn()
+        {
+            ReturnToSpawn();
+            var inventory = GetComponent<PlayerInventory>();
+            if (inventory) inventory.SpendMoney(Mathf.Min(hospitalBill, inventory.Money));
+        }
+
+        /// <summary>Vuelve al punto de salida, vivo y descansado (al salir del hospital o del calabozo).</summary>
+        public void ReturnToSpawn()
         {
             if (controller) controller.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
@@ -82,8 +93,6 @@ namespace GTAChiraq
                 movement.ResetMotion();
                 movement.Locked = false;
             }
-            var inventory = GetComponent<PlayerInventory>();
-            if (inventory) inventory.SpendMoney(Mathf.Min(hospitalBill, inventory.Money));
         }
     }
 }

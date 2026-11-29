@@ -246,6 +246,22 @@ namespace GTAChiraq.Editor
                 BareTree(group, G(Range(rng, r.xMin + 4f, r.xMax - 4f), Range(rng, r.yMin + 4f, r.yMax - 10f), LawnTop), bark, rng, Range(rng, 0.8f, 1.2f));
             Box("Colchon", group, G(-140f, -150f, LawnTop + 0.12f), new Vector3(1.4f, 0.22f, 2f), Mat("Colchon", new Color(0.62f, 0.58f, 0.5f)), collider: false)
                 .transform.localRotation = Quaternion.Euler(0f, 30f, 4f);
+            // Junto al colchón, el bidón con fuego de un vagabundo (sitio de civiles: lo pone ScanProps en Npc.cs).
+            var camp = new GameObject("CampamentoVagabundo").transform;
+            camp.SetParent(group, false);
+            var drumPos = G(-136f, -146f, LawnTop);
+            Primitive(PrimitiveType.Cylinder, "Bidon", camp, drumPos + Vector3.up * 0.45f, new Vector3(0.6f, 0.45f, 0.6f), Mat("BidonOxido", new Color(0.32f, 0.17f, 0.1f)), keepCollider: true);
+            Primitive(PrimitiveType.Cylinder, "Brasas", camp, drumPos + Vector3.up * 0.86f, new Vector3(0.5f, 0.02f, 0.5f), EmissiveMat("Brasas", new Color(1f, 0.42f, 0.1f), 3f), keepCollider: false);
+            var fire = new GameObject("LuzFuego").AddComponent<Light>();
+            fire.transform.SetParent(camp, false);
+            fire.transform.localPosition = drumPos + Vector3.up * 1.3f;
+            fire.type = LightType.Point;
+            fire.color = new Color(1f, 0.5f, 0.2f);
+            fire.range = 7f;
+            fire.intensity = 2.5f;
+            fire.shadows = LightShadows.None;
+            GarbageBag(camp, drumPos + new Vector3(1.6f, 0f, 1.2f), rng);
+            GarbageBag(camp, drumPos + new Vector3(-1.4f, 0f, 1.5f), rng);
             for (int i = 0; i < 6; i++) GarbageBag(group, G(Range(rng, -160f, -125f), Range(rng, -275f, -115f), LawnTop), rng);
         }
 

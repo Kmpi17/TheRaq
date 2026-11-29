@@ -35,7 +35,25 @@ namespace GTAChiraq
         public bool Covered => covered;
         public bool Habitual => habitual;
         public int Occupants => occupants.Count;
+        /// <summary>Lo ata al horario de un local (la gente de dentro de la barbería solo va con ella abierta).</summary>
+        public void SetShop(ShopHours hours) => shop = hours;
+
         public Faction Faction => faction != Faction.None ? faction : FactionCatalog.TerritoryAt(transform.position);
+        bool originalSet;
+        Faction original;
+        /// <summary>El dueño que le puso el generador (antes de que nadie tomara la esquina).</summary>
+        public Faction OriginalFaction => originalSet ? original : Faction;
+
+        /// <summary>Cambia de dueño (una esquina tomada, <see cref="TurfSystem"/>): desde entonces la vigila esa banda.</summary>
+        public void SetFaction(Faction f)
+        {
+            if (!originalSet)
+            {
+                original = Faction;
+                originalSet = true;
+            }
+            faction = f;
+        }
         public bool Open => !shop || shop.IsOpen;
 
         public bool Serves(NpcRole role) => role == NpcRole.Civilian ? forCivilians : forGang;

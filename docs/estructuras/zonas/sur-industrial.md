@@ -1,5 +1,5 @@
 # Polígono industrial del sur (z −90…−485, de x −300 a 300)
-*Facción: ninguna todavía, libre para las que vengan con la ampliación (ver [facciones](../../npcs/facciones.md)).*
+*Facción: ninguna (zona de nadie). Gente (2026-11-21): de día, obreros (chaleco reflectante) en las cocheras de autobuses, el taller, el desguace, el almacén, los tubos, el frigorífico y la sal; de noche, un vagabundo en el bidón del solar (ver [facciones](../../npcs/facciones.md)).*
 
 Segunda zona de la ampliación a 1 km (fase 2, hecha el 2026-11-17). Rellena el suroeste vacío y baja del borde sur antiguo (z −300) hasta el **canal**, que cierra el mundo por el sur. Cumple lo que se pidió al elegir la ampliación: una zona industrial que **conecte con el tren** (vía de mercancías con apartadero a la fábrica, y una **estación nueva del elevado**). Código: [`Editor/Docs/sur.md`](../../../Assets/_Project/Editor/Docs/sur.md).
 
@@ -18,7 +18,7 @@ Segunda zona de la ampliación a 1 km (fase 2, hecha el 2026-11-17). Rellena el 
 
 ## Lo que hay
 - **Cocheras de autobuses escolares** (SOUTHSIDE STUDENT TRANSPORT, x −247…−170, z −300…−118): nave de chapa con 5 portones (uno abierto con un autobús asomando), patio vallado con dos filas de autobuses amarillos, isla de gasoil con marquesina y dos torres de focos. Entrada desde J.
-- **Solar** con dos vallas publicitarias y malla medio caída hacia S CALDER AVE; maleza, árboles pelados, un colchón y bolsas.
+- **Solar** con dos vallas publicitarias y malla medio caída hacia S CALDER AVE; maleza, árboles pelados, un colchón y bolsas, y junto al colchón el **campamento de un vagabundo**: bidón con brasas y luz de fuego y dos bolsas (2026-11-21).
 - **Taller de chapa y neumáticos** (AUTO BODY · TIRES, USED TIRES $20 & UP) en la esquina de Gantry con S CALDER AVE: pilas de neumáticos, un coche desguazado y uno aparcado.
 - **Desguace** ACE AUTO SALVAGE (x −247…−122, z −452…−329): muro de chapa de colores con WE BUY JUNK CARS · CASH PAID y BEWARE OF DOG, caseta de oficina, calles de **balas de chatarra prensada** y coches sin ruedas, **grúa de electroimán** con la pluma de celosía, prensa, montaña de neumáticos, barro y focos.
 - **Fábrica abandonada** MIDLAND STEEL CASTINGS CO. (nave de 45 × 96 m): ladrillo, ventanales de fábrica rotos o sucios, **tejado en diente de sierra**, rótulo pintado y desvaído, ventanas tapiadas, grafitis, muelle de carga con marquesina junto al apartadero, valla con agujeros y NO TRESPASSING, escombros, bidones oxidados y un coche quemado. Al lado, la **chimenea de ladrillo de 45 m**: el hito del sur, se ve desde todo el mapa.

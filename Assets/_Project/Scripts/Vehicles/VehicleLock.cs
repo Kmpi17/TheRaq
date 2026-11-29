@@ -20,6 +20,10 @@ namespace GTAChiraq
         static AudioClip rattle, alarm;
 
         public bool Locked => locked;
+        /// <summary>Lo ha forzado el jugador: es robado (una patrulla que lo vea puede reconocerlo).</summary>
+        public bool Stolen { get; set; }
+        /// <summary>Se acaba de forzar una cerradura (la policía mira si alguien lo ha visto).</summary>
+        public static event System.Action<VehicleLock> Opened;
         public float ForceSeconds => forceSeconds;
         /// <summary>Lo que lleva forzado, de 0 a 1.</summary>
         public float Progress => locked ? Mathf.Clamp01(elapsed / Mathf.Max(0.01f, forceSeconds)) : 1f;
@@ -47,6 +51,8 @@ namespace GTAChiraq
             if (elapsed < forceSeconds) return false;
             locked = false;
             elapsed = 0f;
+            Stolen = true;
+            if (Application.isPlaying) Opened?.Invoke(this);
             if (Application.isPlaying && Random.value < alarmChance) StartAlarm();
             return true;
         }

@@ -23,9 +23,13 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.RailYard.cs`: cocheras del tren al sur de la calle z = −80 (ver *Cocheras*).
 - `PrototypeSceneBuilder.Apartment.cs`: casa del jugador. Define `T2Center`, `T2Floors` y `T2Openings()` (los huecos que se le pasan a `HighRise` para T2). `BuildApartment` (desde `BuildTowersBlock`, después del estudio) construye:
   - **Vestíbulo** (`BuildLobby`, coordenadas locales de la torre): sala de x −5…5, z −7.2…−0.5, suelo a `LobbyFloor` 0.25 y techo a 2.75 m, por debajo del forjado de 2.89. Pared sur con el hueco del portal (2.6 × 2.6 m), buzones, escalera, dos ascensores y el `Elevator` que sube en `LobbyLiftCall`; telefonillo por fuera.
-  - **Piso** (`BuildApartmentRoom`), con origen en `ApartmentCenter` (9, 39.12, −3.35) local de la torre: suelo encima del forjado de 39 m, sala de ±`AptHalfX` × ±`AptHalfZ` (4.2 × 3.85) y 2.7 m de alto. Las fachadas sur (z −4.15) y este (x 4.5) se hacen con `FacadeWall`: en cada celda abierta de la torre, ladrillo liso por fuera, pared pintada por dentro y una ventana de 2 m (alféizar a `AptSill` 0.75, dintel a `AptHead` 2.45) con marco y cristal `GlassMat` (URP transparente) con collider, `NoClimb` y `NoCover`. Ascensor en la pared oeste (el `Elevator` que baja), salón, sillón mirando a la ventana sur, cocina, cama, `Wardrobe`, `SafeBox` y tres luces sin sombras.
+  - **Piso** (`BuildApartmentRoom`), con origen en `ApartmentCenter` (9, 39.12, −3.35) local de la torre: suelo encima del forjado de 39 m, sala de ±`AptHalfX` × ±`AptHalfZ` (4.2 × 3.85) y 2.7 m de alto. Las fachadas sur (z −4.15) y este (x 4.5) se hacen con `FacadeWall`: en cada celda abierta de la torre, ladrillo liso por fuera, pared pintada por dentro y una ventana de 2 m (alféizar a `AptSill` 0.75, dintel a `AptHead` 2.45) con marco y cristal `GlassMat` (URP transparente) con collider, `NoClimb` y `NoCover`. Ascensor en la pared oeste (el `Elevator` que baja), salón, sillón mirando a la ventana sur, cocina, cama (`Cama_Dormir` con `Bed`: dormir y guardar; te despiertas en `Despertar`), `Wardrobe`, `SafeBox` y tres luces sin sombras.
 - `PrototypeSceneBuilder.Body.cs`: cuerpo del personaje (`BuildPlayerBody`) y `LoftMesh`/`Loft`, la malla low-poly por anillos (superelipses de N lados, sombreado suave, tapas opcionales; U alrededor con el frente en 0.5, V de abajo arriba) con la que se hace. `FrontZ` da el frente del torso a una altura, para apoyar bolsillos, botonera, cordones y cadena.
 - `PrototypeSceneBuilder.Cars.cs`: modelos de coche (aparcados, el que se conduce y el abandonado).
+- `PrototypeSceneBuilder.Streaming.cs`: carga por zonas (lo lejano se apaga tras la niebla; va al final de `Build()`).
+- `PrototypeSceneBuilder.ShopInteriors.cs`: interiores de las tiendas que venden (cáscara con puerta de verdad, mostrador, dependiente, género); lo llama `Storefront`.
+- `PrototypeSceneBuilder.Minimap.cs`: foto cenital del mapa (`Textures/Minimapa.png`), marcas fijas (casa, estudio) y `Minimap` en el jugador; es el último paso de `Build()`, después de la carga por zonas.
+- `PrototypeSceneBuilder.Police.cs`: la policía (objeto `Policia` con `WantedSystem` y las dos patrullas plantilla; va después del tráfico).
 - `PrototypeSceneBuilder.StreetDetail.cs`: detalle vial de toda la ciudad (nombres de calle, semáforos, STOP, pasos de cebra, flechas, postes con cables, límites de velocidad y alcantarillado).
 
 Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes/Prototype.unity` desde cero. Se puede ejecutar todas las veces que quieras: sobrescribe la escena y reutiliza los materiales.
@@ -76,7 +80,9 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 
 | Archivo | Tema |
 |---|---|
+| [animaciones.md](Docs/animaciones.md) | Clips de Mixamo: `AnimationImport.cs` y `AnimationBaker.cs` (hornear a `Resources/Animaciones`) |
 | [npc.md](Docs/npc.md) | Gente: `PrototypeSceneBuilder.Npc.cs` (malla de navegación, `NpcSpot`, horario de tiendas) |
+| [policia.md](Docs/policia.md) | Policía: `PrototypeSceneBuilder.Police.cs` (`WantedSystem` y las patrullas plantilla) |
 | [materiales.md](Docs/materiales.md) | Paleta, materiales y helpers comunes |
 | [texturas.md](Docs/texturas.md) | `ProceduralTextures.cs`: texturas generadas en código |
 | [calles.md](Docs/calles.md) | Calles grandes: `MainRoads.cs` |
@@ -99,5 +105,8 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [instituto.md](Docs/instituto.md) | Instituto: `School.cs` |
 | [tiempo.md](Docs/tiempo.md) | Hora y tiempo: `Weather.cs` |
 | [capturas.md](Docs/capturas.md) | Capturas in-game: `IngameScreenshots.cs` |
+| [carga-por-zonas.md](Docs/carga-por-zonas.md) | Carga por zonas (rendimiento): `Streaming.cs` |
+| [interiores.md](Docs/interiores.md) | Interiores con gente: barbería, bar y casas de vecinos (`Interiors.cs`) |
+| [tiendas-y-mapa.md](Docs/tiendas-y-mapa.md) | Interiores de las tiendas (`ShopInteriors.cs`), mostradores (`Npc.cs` → `ShopCounterAt`) y mapa (solo el grande, sin radar): `Minimap.cs` |
 
 La casa del jugador (`Apartment.cs`) y el cuerpo (`Body.cs`) están descritos arriba, en la lista de archivos; el cuerpo, con más detalle, en [Scripts/Player/README](../Scripts/Player/README.md).

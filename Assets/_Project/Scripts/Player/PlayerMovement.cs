@@ -52,6 +52,12 @@ namespace GTAChiraq
         public bool Crouching { get; private set; }
         /// <summary>Alto del CharacterController de pie (para quien mire si cabe, como escalar).</summary>
         public float StandHeight => standHeight;
+
+        /// <summary>
+        /// En el suelo o lo ha tocado hace menos de 0,2 s. <c>CharacterController.isGrounded</c> parpadea estando quieto
+        /// (el empujón hacia abajo de un fotograma corto no llega a tocar el suelo): para decidir acciones, usar esto.
+        /// </summary>
+        public bool OnFloor => Time.time - lastGroundedTime < 0.2f;
         /// <summary>Última vez que quiso levantarse y no había sitio encima (para el aviso del HUD).</summary>
         public float StandBlockedTime { get; private set; } = float.NegativeInfinity;
         public Vector3 PlanarVelocity => planar;
@@ -64,6 +70,9 @@ namespace GTAChiraq
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            // Con 0, ningún Move se ignora por corto: con muchos fps el empujón hacia abajo de cada fotograma no llega
+            // al mínimo, el jugador se queda flotando y isGrounded parpadea.
+            controller.minMoveDistance = 0f;
             vitals = GetComponent<PlayerVitals>();
             health = GetComponent<Health>();
             if (!cameraTransform && Camera.main) cameraTransform = Camera.main.transform;
@@ -145,18 +154,20 @@ namespace GTAChiraq
 
             // Agacharse (C) solo en el suelo (isGrounded parpadea a veces: vale haberlo tocado hace un momento);
             // levantarse, donde quepa. Esprintar también lo levanta.
-            bool onFloor = Time.time - lastGroundedTime < 0.2f;
-            if (!GameUi.MenuOpen && actions.Crouch.WasPressedThisFrame() && (Crouching || onFloor)) SetCrouching(!Crouching);
+            if (!GameUi.MenuOpen && actions.Crouch.WasPressedThisFrame() && (Crouching || OnFloor)) SetCrouching(!Crouching);
             if (Crouching && !Aiming && actions.Sprint.WasPressedThisFrame() && direction.sqrMagnitude > 0.1f) SetCrouching(false);
             ApplyHeight(); // la cobertura cambia el alto por su cuenta y lo deja de pie al salir
 
-            bool wantsSprint = actions.Sprint.IsPressed() && !Aiming && !Crouching && direction.sqrMagnitude > 0.1f;
+            // Herido en una pierna: más lento y, muy herido, sin esprintar (WoundState).
+            var wounds = health ? health.Wounds : null;
+            bool wantsSprint = actions.Sprint.IsPressed() && !Aiming && !Crouching && direction.sqrMagnitude > 0.1f && (wounds == null || wounds.CanSprint);
             IsSprinting = wantsSprint && (stamina == null || stamina.CanSprint);
             if (IsSprinting) stamina?.Drain(sprintStaminaPerSecond * dt);
 
             float speed = Aiming ? walkSpeed : IsSprinting ? sprintSpeed : runSpeed;
             if (stamina != null && stamina.Exhausted && !Aiming) speed = runSpeed * 0.75f; // agotado: jadeando
             if (Crouching) speed = Mathf.Min(speed, crouchSpeed);
+            if (wounds != null) speed *= wounds.SpeedFactor;
             float control = grounded ? 1f : airControl;
             float accel = planar.magnitude > runSpeed ? sprintAcceleration : acceleration;
             planar = MovementMath.Accelerate(planar, direction * speed, accel * control, deceleration * control, dt);
