@@ -79,11 +79,12 @@ namespace GTAChiraq.Editor
             AddLocal(FarWestRoads[3], "W FENWICK ST");
             AddLocal(FarWestRoads[4], "W HARLAND ST");
             // Barrio de viviendas (Kessler Courts): la calle que sale de la avenida.
-            AddLocal(Rect.MinMaxRect(DistrictMinX - SidewalkWidth, -DistrictRoadWidth / 2f, DistrictMaxX, DistrictRoadWidth / 2f), "W KESSLER CT", SidewalkWidth);
+            AddLocal(Rect.MinMaxRect(DistrictMinX - SidewalkWidth, -DistrictRoadWidth / 2f, EastRoadEndX, DistrictRoadWidth / 2f), "W KESSLER CT", SidewalkWidth); // sigue por la zona este
             // Barrio norte (North.cs): bulevar, calle del borde, J, G, la nueva norte–sur y la calle sin salida. La diagonal no
             // es un rectángulo: su detalle lo pone BuildNorthStreetDetail.
             foreach (var (r, n, sidewalk) in NorthBandStreets()) AddLocal(r, n, sidewalk);
             foreach (var (r, n, sidewalk) in SouthBandStreets()) AddLocal(r, n, sidewalk); // polígono industrial (South.cs)
+            foreach (var (r, n, sidewalk) in EastBandStreets()) AddLocal(r, n, sidewalk);  // zona este (East.cs)
             return list;
         }
 

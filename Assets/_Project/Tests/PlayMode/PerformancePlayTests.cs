@@ -76,6 +76,22 @@ namespace GTAChiraq.Tests
             }
             if (population) population.AutoSpawn = true;
 
+            // A/B de los personajes (2026-11-29): con la versión ligera de lejos (LODGroup del personaje de Blender) y
+            // con todos a la entera, en el mismo sitio y con la misma gente.
+            // Primero se llena la plaza y luego se congela la población, para que los dos tramos tengan la misma gente.
+            yield return Segment("ab_gente_llenar", 6f, cc, t => new Vector3(40f, 0.2f, 430f));
+            static void ForceCharacterLod(int level)
+            {
+                foreach (var g in Object.FindObjectsByType<LODGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (g.name == "CuerpoPS2") g.ForceLOD(level);
+            }
+            if (population) population.AutoSpawn = false;
+            yield return Segment("ab_gente_lod", 10f, cc, t => new Vector3(40f, 0.2f, 430f));
+            ForceCharacterLod(0);
+            yield return Segment("ab_gente_sin_lod", 10f, cc, t => new Vector3(40f, 0.2f, 430f));
+            ForceCharacterLod(-1);
+            if (population) population.AutoSpawn = true;
+
             // Día.
             yield return Segment("dia_a_pie_inicio", 12f, cc, t => new Vector3(-10f, 0.2f, -71.5f));
             // En coche (20 m/s): calle sur hacia el oeste, la calle x = −110 hacia el norte y el bulevar al este.

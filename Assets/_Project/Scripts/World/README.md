@@ -17,7 +17,7 @@ Tren elevado decorativo, sin colisiones y sin poderse usar. Mueve su `GameObject
 El tren **no puede ser estático**. El generador lo crea fuera de `Mundo`, que se marca como estático.
 
 ## `HighwayCar` y `HighwayLoop`
-Coche decorativo de la autopista hundida, sin colisiones. Recorre en línea recta su carril de `start` a `end` a velocidad constante y, al llegar al final, vuelve a empezar. Lo crea y configura `PrototypeSceneBuilder.Highway.cs` (`BuildHighwayTraffic`) con `Configure(from, to, metersPerSecond, initialDistance)`. Los coches van fuera de `Mundo`, como los trenes.
+Coche decorativo de las autopistas hundidas. En la del oeste no tiene colisiones. Recorre en línea recta su carril de `start` a `end` a velocidad constante y, al llegar al final, vuelve a empezar. Lo crea y configura `PrototypeSceneBuilder.Highway.cs` (`BuildHighwayTraffic`) con `Configure(from, to, metersPerSecond, initialDistance)`. Los coches van fuera de `Mundo`, como los trenes.
 
 | Campo | Por defecto | Qué hace |
 |---|---|---|
@@ -27,7 +27,9 @@ Coche decorativo de la autopista hundida, sin colisiones. Recorre en línea rect
 
 `HighwayLoop.Advance(distance, delta, length)` es la lógica pura: vuelve al principio con `Mathf.Repeat` y siempre devuelve un valor en [0, largo). Se testea en `Tests/EditMode/HighwayLoopTests.cs`.
 
-**Limitaciones:** no frenan ni cambian de carril y no se ven entre sí (pueden solaparse si sus velocidades son distintas). El salto del final al principio se hace fuera de la vista.
+**Con `SetYields(largo)`** (autopista este, `PrototypeSceneBuilder.Expressway.cs`, donde el jugador sí puede bajar): cada 0.15 s mira hacia delante con un `SphereCast` (radio 0.9 m, 30 m; coches, jugador y NPC) y va a la fracción de su velocidad que da `HighwayLoop.Yield(distancia)` (parado a 6 m, entera a 28 m), frenando deprisa y acelerando despacio. Estos coches llevan collider y Rigidbody cinemático en la capa `Vehiculo`.
+
+**Limitaciones:** no cambian de carril. Sin `SetYields` no frenan ni se ven entre sí (pueden solaparse si sus velocidades son distintas). El salto del final al principio se hace fuera de la vista.
 
 ## `TrafficLight` y `TrafficSignalMath`
 Semáforos de un cruce de las calles grandes. El tráfico (`Scripts/Traffic/`) les pregunta el color con `VehicleColor(alongX, secondsAgo)`. Los crea `PrototypeSceneBuilder.StreetDetail.cs` (uno por cruce, fuera de `Mundo`, que es estático) y los configura con `Configure(segundosDeDesfase)`. En `Awake` busca entre sus hijos las luces por nombre (`Luz_Roja_X`, `Luz_Ambar_X`, `Luz_Verde_X`, `Peaton_Anda_X`, `Peaton_Mano_X` y lo mismo con `_Z`) y en `Update` activa solo las que tocan (y solo cuando cambian).

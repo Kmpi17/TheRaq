@@ -273,6 +273,8 @@ namespace GTAChiraq
         {
             if (speed < 2.5f || !impacts || Time.time - lastImpact < 0.15f) return;
             lastImpact = Time.time;
+            // Conduciendo tú: la cámara se sacude con el golpe (2026-11-30).
+            if (HasDriver && !autoInput) ThirdPersonCamera.Shake(Mathf.Clamp01((speed - 2.5f) / 14f));
             impacts.pitch = UnityEngine.Random.Range(0.85f, 1.1f);
             impacts.PlayOneShot(crashClip, Mathf.Clamp01(speed / 14f));
         }

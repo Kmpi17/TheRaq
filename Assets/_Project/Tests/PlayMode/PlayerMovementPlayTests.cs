@@ -72,22 +72,28 @@ namespace GTAChiraq.Tests
         // Los eventos van a la cola y los procesa el bucle de Unity en el fotograma siguiente, antes de los Update,
         // como en el juego: así WasPressedThisFrame se ve en ese fotograma. Cada uno avanza el reloj de la entrada
         // simulada (si no, se descartan los que repiten marca de tiempo).
+        // El reloj simulado tiene que ir por delante de la última actualización del teclado: después de otros tests
+        // (2026-11-30, tras la tanda de escalada) iba por detrás y el sistema de entrada descartaba la pulsación.
+        void Tick() => currentTime = System.Math.Max(currentTime, keyboard.lastUpdateTime) + 0.01;
+
         void Down(UnityEngine.InputSystem.Controls.ButtonControl key)
         {
-            currentTime += 0.01;
+            Tick();
             Press(key, queueEventOnly: true);
         }
 
         void Up(UnityEngine.InputSystem.Controls.ButtonControl key)
         {
-            currentTime += 0.01;
+            Tick();
             Release(key, queueEventOnly: true);
         }
 
         IEnumerator Tap(UnityEngine.InputSystem.Controls.ButtonControl key)
         {
             Down(key);
-            yield return null;
+            // El evento lleva la marca del reloj simulado y puede tardar algún fotograma en procesarse: se espera a
+            // que la tecla esté pulsada de verdad (antes se soltaba a ciegas y, según el orden de los tests, se perdía).
+            for (int i = 0; i < 30 && !key.isPressed; i++) yield return null;
             yield return null;
             Up(key);
             yield return null;
@@ -102,7 +108,7 @@ namespace GTAChiraq.Tests
             yield return new WaitForSeconds(0.2f);
 
             yield return Tap(keyboard.cKey);
-            Assert.IsTrue(movement.Crouching, $"C debería agacharlo (en el suelo: {controller.isGrounded}).");
+            Assert.IsTrue(movement.Crouching, $"C debería agacharlo (en el suelo: {controller.isGrounded}, OnFloor {movement.OnFloor}).");
             Assert.Less(controller.height, 1.4f, "Agachado, el CharacterController es más bajo.");
 
             Down(keyboard.wKey);

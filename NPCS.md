@@ -15,4 +15,5 @@ Este archivo es solo el **índice**; el contenido está separado por tema en [`d
 | [diseno.md](docs/npcs/diseno.md) | Cómo se hace: población, aparición, sitios, utilidad, incursiones, tiendas, reacciones y orden de trabajo |
 | [facciones.md](docs/npcs/facciones.md) | Facciones, territorios, alianzas, colores y esquinas habituales |
 | [combate.md](docs/npcs/combate.md) | Combate (2026-11-22): cómo son los tiroteos callejeros reales, puntería, supresión, moral, cobertura, derribados y rendidos, armas |
+| [ropa_epoca.md](docs/npcs/ropa_epoca.md) | Ropa, peinados y caras de la época (2011-2014): investigación con fuentes y qué hay en el juego |
 | [policia.md](docs/npcs/policia.md) | Policía: investigación de Chicago, decisiones del usuario, niveles de búsqueda, testigos, cárcel y relación con el barrio |

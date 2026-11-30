@@ -12,7 +12,7 @@ Todos **inventados**: no son calles reales de Chicago (tampoco las numeradas, co
 | Calle sur, z = −80 | W ASHGROVE ST | De x −300 a la avenida | Ash Block (el inicio está en su acera norte) |
 | Avenida, x = 110 | S MARLOW AVE | Todo el mapa, bajo el tren | Paso seguro Ash Block / Kessler |
 | Calle oeste, x = −110 | S CALDER AVE | Todo el mapa | Frontera con Crestline y el instituto |
-| Calle del barrio de viviendas | W KESSLER CT | x 117–250, z = 0 | Kessler Courts |
+| Calle del barrio de viviendas | W KESSLER CT | x 117–488, z = 0 (sigue por la zona este) | Kessler Courts |
 | A | W LARKIN ST | Barrio de casas este | Larkin Street |
 | B y G | S TENNEY AVE | Barrio de casas este, su ampliación norte y el barrio norte | Larkin |
 | C (C1 y C2) | W HOLLIS ST | Barrio de casas este | Larkin |
@@ -24,12 +24,18 @@ Todos **inventados**: no son calles reales de Chicago (tampoco las numeradas, co
 | F y Fe | W FENWICK ST | Cruza todo el norte (de x −252 a 207) | Dunmore / Larkin |
 | H | W HARLAND ST | Borde norte del mapa | Dunmore / Larkin |
 | J | S JUDSON AVE | Del muelle del sur a Prescott (oeste lejano, polígono y barrio norte) | Crestline |
-| z = −319 | W GANTRY ST | Polígono del sur, de J al borde este | Libre |
-| z = −475 | W DOCK ST | Polígono del sur, calle del muelle | Libre |
+| z = −319 | W GANTRY ST | Polígono del sur y zona este, de J a Renfrew | Libre |
+| z = −475 | W DOCK ST | Polígono del sur y zona este, calle del muelle | Libre |
 | Curva | S WHARF RD | Polígono del sur: de Gantry (x = −40) a la avenida (z = −410) | Libre |
 | Bulevar, z = 395 | W KINGSLEY BLVD | Barrio norte, de borde a borde | Libre |
 | Calle del borde norte, z = 491 | W PRESCOTT ST | Barrio norte, al pie del terraplén | Libre |
 | x = −40 | S WEBLEY AVE | Barrio norte (centro) | Libre |
+| x = 308 | S CORLISS AVE | Zona este, de Dock a Prescott (paso a nivel en la vía) | Libre |
+| x = 373 | S VANCE AVE | Zona este, de Kessler al bulevar | Libre |
+| x = 483 | S RENFREW AVE | Zona este, calle de servicio entre la autopista y la pared del borde | Libre |
+| z = 200 | W QUINLAN ST | Zona este, de Corliss a Renfrew (puente sobre la autopista) | Libre |
+| z = −145 | W OSGOOD ST | Zona este, de Corliss a Renfrew (puente sobre la autopista) | Libre |
+| x = 452.5 (hundida) | S KINCAID EXPWY | Autopista este, de túnel a túnel; salidas 1 Gantry, 2 Kessler, 3 Kingsley | — |
 | Diagonal | S HALDANE AVE | Barrio norte: de la avenida (z ≈ 318) al bulevar | Libre |
 | Calle sin salida | S MERRIN CT | Barrio norte (este), con rotonda | Libre |
 

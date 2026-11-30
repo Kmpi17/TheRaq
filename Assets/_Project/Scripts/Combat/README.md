@@ -85,7 +85,23 @@ Todo personaje con huesos lleva un portaplacas negro (placas delante y detrás, 
 | Botella | — | — | 20 | Se rompe al pegar y queda la botella rota; apuntando + clic, se tira (`ThrownBottle`) |
 | Botella rota | — | — | 18 | Corta |
 
-Todas son genéricas (sin marcas). `ItemDef.Automatic` dispara mientras se mantiene el botón (`PlayerCombat.TriggerPulled`), `Pellets`/`PelletSpread` reparten el tiro, `TwoHanded` pone la mano izquierda bajo el cañón (`WeaponModels.SupportLocal`). `WeaponModels.Show` cambia el modelo de la pistola por el del arma (cubos), con su boca de cañón (`MuzzleLocal`). Cada perdigón avisa a `NpcAlerts.Bullet` (supresión).
+Todas son genéricas (sin marcas). `ItemDef.Automatic` dispara mientras se mantiene el botón (`PlayerCombat.TriggerPulled`), `Pellets`/`PelletSpread` reparten el tiro, `TwoHanded` pone la mano izquierda bajo el cañón (`WeaponModels.SupportLocal`). `WeaponModels.Show` cambia el modelo de la pistola por el del arma, con su boca de cañón (`MuzzleLocal`). Cada perdigón avisa a `NpcAlerts.Bullet` (supresión).
+
+**Modelos (2026-11-29).** Las armas se hacen en Blender (`blender/armas/armas.py`: siluetas de lado extruidas, chaflanes y texturas pintadas de 128 px; 180–400 triángulos cada una) y se exportan a `Models/Armas/armas.json` + `Tex_Arma_*.png`. El generador (`PrototypeSceneBuilder.Weapons.cs`) deja un `Modelo_<id>` apagado por arma dentro de `Pistola` (también el de la pistola). `Show` enciende el del arma que se lleva; si no están los modelos de Blender, monta los de primitivas de siempre. Desde 2026-11-30 cada arma tiene su agarre de verdad (`GripPose` para la derecha, `SupportPose` para la izquierda): el centro del mango y el giro de la mano, medidos sobre el modelo, y el IK pone ahí la palma (ver `Scripts/Player/Docs/manos.md`). Un modelo nuevo necesita su `GripPose`, la boca de `MuzzleLocal` y, si es de dos manos, `SupportPose` y `SupportLocal`. `GripLocal` queda para las primitivas.
+
+## Cómo se coge cada arma (`WeaponHold.cs`, 2026-11-29)
+Lógica pura, con tests en `WeaponHoldTests`. La usan `PlayerCombat.UpdateVisuals` (`Hold`, pose al apuntar y retroceso del arma), `PlayerAnimator` y `NpcAnimator`.
+
+| Estilo | Armas | Apuntando | Bajada |
+|---|---|---|---|
+| `Handgun` | pistolas, revólver | lejos, brazos casi estirados a la altura de la barbilla | en la mano derecha |
+| `Compact` | subfusil de bolsillo | más recogido | en la mano derecha |
+| `Shouldered` | subfusil (culata) | culata al hombro, tronco adelante y mejilla en el arma (`AimBody`) | cruzada delante con las dos manos |
+| `Stockless` | AK corta, recortada, subfusil barato | más baja, delante del pecho | cruzada delante con las dos manos |
+| `Melee` | bate, navaja, botellas | (la mueve el golpe) | el bate, al hombro (`ShoulderCarry`); lo demás, en la mano |
+
+- **Llevarla a dos manos** (`Carry`): andando o quieto, «preparada baja» (`LowReadyPos`/`LowReadyEuler`, cañón al suelo a la izquierda); corriendo, sobre el pecho con el cañón arriba (`PortPos`/`PortEuler`). Va respecto a la columna (bota con ella) y las dos manos la cogen por IK (`HandTarget`).
+- **Retroceso del arma** (`Recoil`): al disparar, el arma salta atrás y arriba y vuelve sola (la recortada, mucho; la de culata, poco). El de la cámara sigue siendo `ItemDef.Recoil`. En los NPC sale de `NpcBrain.LastShotTime`.
 
 ## Pendiente
 - Sonido propio para cada arma (ahora todas suenan con el mismo disparo procedural).

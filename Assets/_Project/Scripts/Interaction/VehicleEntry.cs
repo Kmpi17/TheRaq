@@ -25,6 +25,21 @@ namespace GTAChiraq
         /// <summary>Forzando la puerta de un coche ajeno.</summary>
         public bool Forcing => forcing != null;
         public float ForceProgress => forcing ? forcing.Progress : 0f;
+        /// <summary>
+        /// Forzando: dónde está el tirador de la puerta (en la chapa, a 1 m del suelo) y hacia fuera de la chapa. Lo usa
+        /// el animador para poner las manos (2026-11-30).
+        /// </summary>
+        public Vector3 ForceHandle { get; private set; }
+        public Vector3 ForceNormal { get; private set; }
+        /// <summary>Tirones por segundo al forcejear, y cuánto tira ahora (0–1, para el animador).</summary>
+        public const float PullsPerSecond = 1.6f;
+        public float Pull => Forcing ? Mathf.Pow(Mathf.Sin((Time.time - forceStart) * Mathf.PI * PullsPerSecond), 2f) : 0f;
+        /// <summary>Colocándose frente a la puerta antes de forcejear (no cuenta para abrirla).</summary>
+        public bool Aligning => Forcing && Time.time < alignUntil;
+        float forceStart, alignUntil;
+        Vector3 alignFrom, alignTo;
+        Quaternion alignRotFrom, alignRotTo;
+        const float AlignSeconds = 0.35f;
 
         void Awake()
         {
@@ -94,9 +109,33 @@ namespace GTAChiraq
                 movement.Locked = true;
                 movement.ResetMotion();
             }
-            var toCar = carLock.transform.position - transform.position;
-            toCar.y = 0f;
-            if (toCar.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toCar);
+            // Se coloca frente a la puerta del conductor, a medio metro de la chapa y de cara a ella, con unos pasos
+            // (antes se giraba en seco hacia el centro del coche, donde estuviera).
+            var car = carLock.GetComponent<VehicleController>();
+            var door = car ? car.ExitPoint.position : carLock.transform.position;
+            var center = carLock.transform.position;
+            var inward = center - door;
+            inward.y = 0f;
+            inward = inward.sqrMagnitude > 0.01f ? inward.normalized : transform.forward;
+            var probe = new Vector3(door.x, transform.position.y + 1f, door.z) - inward * 0.6f;
+            if (Physics.Raycast(probe, inward, out var hit, 3f, 1 << GameLayers.Vehicle, QueryTriggerInteraction.Ignore))
+            {
+                ForceHandle = hit.point;
+                ForceNormal = Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized;
+                if (ForceNormal.sqrMagnitude < 0.5f) ForceNormal = -inward;
+            }
+            else
+            {
+                ForceHandle = new Vector3(door.x, transform.position.y + 1f, door.z) + inward * 0.4f;
+                ForceNormal = -inward;
+            }
+            alignFrom = transform.position;
+            alignTo = ForceHandle + ForceNormal * 0.55f;
+            alignTo.y = transform.position.y;
+            alignRotFrom = transform.rotation;
+            alignRotTo = Quaternion.LookRotation(-ForceNormal);
+            forceStart = Time.time + AlignSeconds;
+            alignUntil = forceStart;
         }
 
         void TickForcing()
@@ -107,6 +146,17 @@ namespace GTAChiraq
             if (dead || GameUi.MenuOpen || !GameInput.Actions.Interact.IsPressed() || !car || car.HasDriver)
             {
                 StopForcing(unlockMovement: !dead);
+                return;
+            }
+            if (Time.time < alignUntil)
+            {
+                // Los pasos hasta la puerta: el cuerpo se desliza y gira; el animador da los pasos (está quieto, gira).
+                float u = Mathf.SmoothStep(0f, 1f, 1f - (alignUntil - Time.time) / AlignSeconds);
+                var cc = GetComponent<CharacterController>();
+                var target = Vector3.Lerp(alignFrom, alignTo, u);
+                if (cc && cc.enabled) cc.Move(new Vector3(target.x - transform.position.x, 0f, target.z - transform.position.z));
+                else transform.position = new Vector3(target.x, transform.position.y, target.z);
+                transform.rotation = Quaternion.Slerp(alignRotFrom, alignRotTo, u);
                 return;
             }
             if (!forcing.Force(Time.deltaTime)) return;

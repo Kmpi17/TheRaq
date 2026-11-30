@@ -1,0 +1,590 @@
+# Vestuario del personaje base: una malla por estilo de prenda del catálogo del juego (ClothingStyle en Clothing.cs).
+# Lo ejecuta personaje_base.py (exec en sus globales: usa surface, lerp_table, cloth_folds, skin, transfer_weights…).
+# Nombres: Ropa_<Estilo> y, si tiene partes, Ropa_<Estilo>_<Parte>. El juego enseña las del estilo puesto y tiñe los
+# materiales cuya textura está en TINTED de exportar_unity.py (los demás van tal cual: suelas, cristales, la camiseta
+# de debajo del chaleco…). Todas visten el mismo esqueleto y se mueven con lo que tienen debajo: el bajo de las de
+# arriba toma los pesos del pantalón, y la parte alta de las mangas, los de la prenda.
+# Ropa de la época (2011-2014, investigación en docs/npcs/ropa_epoca.md): sudaderas y plumíferos, chalecos de plumas,
+# camisetas XL, polos, camisetas de baloncesto sobre camiseta, chaquetas universitarias, vaqueros anchos o pitillo
+# amontonados, chándal ajustado, zapatillas bajas y altas, botas de trabajo color trigo, gorras planas, gorros de
+# lana, de pescador, pañuelos, gafas de sol y cadenas gruesas.
+
+# ---------------------------------------------------------------- prendas de arriba
+def top_point(z, th, spec):
+    """Como tee_point, con holgura (grow), caída (folds) y acolchado (quilt) de cada prenda."""
+    g = spec.get("grow", 0.0)
+    w = lerp_table(z, TEE_TZ, TEE_TW) + g
+    f = lerp_table(z, TEE_TZ, TEE_TF) + g
+    b = lerp_table(z, TEE_TZ, TEE_TB) + g
+    s, c = math.sin(th), math.cos(th)
+    e = 2.0 / 2.7
+    x = w * math.copysign(abs(s) ** e, s)
+    y = -f * math.copysign(abs(c) ** e, c) if c >= 0 else b * abs(c) ** e
+    ft, fb = spec.get("folds", (0.006, 0.060))
+    k = 1.0 + cloth_folds(th, z, 1.30, spec["hem"], ft, fb, spec.get("seed", 3)) * (1 - 0.6 * abs(s) ** 4)
+    q = spec.get("quilt")
+    if q:                                              # franjas del acolchado
+        amp, step = q
+        k += amp * (abs(math.sin(math.pi * (z - spec["hem"]) / step)) - 0.6)
+    band = spec.get("band")
+    if band:                                           # puño elástico en el bajo (sudadera, chaqueta)
+        k -= band * clamp01(1 - (z - spec["hem"]) / 0.05)
+    zz = z
+    if spec.get("wavy_hem") and z <= spec["hem"] + 1e-4:
+        zz += 0.010 * math.sin(3 * th + 1.0) + 0.006 * math.sin(5 * th + 2.0)
+    return (x * k, y * k + 0.004, zz)
+
+def build_top_body(name, spec):
+    ths = front_angles(spec.get("cols", 40), 1.15)
+    hem = spec["hem"]
+    rows_z = [hem] + [z for z in TEE_ROWS if z > hem + 0.02]
+    rows = [[top_point(z, th, spec) for th in ths[:-1]] for z in rows_z]
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [(z - rows_z[0]) / (rows_z[-1] - rows_z[0]) for z in rows_z]
+    return surface(name, rows, us, vs)
+
+# Mangas largas: de la muñeca al hombro (el brazo cuelga en ARM_X), algo más anchas en el codo.
+LONG_SLEEVE = [(0.855, 0.262, 0.050), (0.875, 0.263, 0.056), (0.950, 0.264, 0.062), (1.040, 0.265, 0.068),
+               (1.120, 0.265, 0.074), (1.200, 0.264, 0.080), (1.270, 0.260, 0.086), (1.320, 0.254, 0.088),
+               (1.360, 0.243, 0.082), (1.395, 0.226, 0.068), (1.425, 0.200, 0.048)]
+
+def build_sleeve_spec(name, side, table, grow=0.0, folds=(0.004, 0.040), quilt=None, seed=8):
+    ths = front_angles(14, 1.0)
+    rows = []
+    n = len(table)
+    for i, (z, off, r) in enumerate(table):
+        row = []
+        for th in ths[:-1]:
+            s, c = math.sin(th), math.cos(th)
+            fold = cloth_folds(th, z, 1.36, table[0][0], folds[0], folds[1], seed + side)
+            rr = (r + grow) * (1 + fold)
+            if quilt:
+                rr *= 1 + quilt[0] * (abs(math.sin(math.pi * (z - table[0][0]) / quilt[1])) - 0.6)
+            zz = z
+            if i == 0 and table[0][0] > 1.0:           # boca de manga corta: más larga por fuera
+                zz += 0.008 * math.sin(2 * th + 0.5) - 0.010 * max(s * side, 0)
+            drop = (0, 0, 0.4, 0.8, 0.2)[i - (n - 5)] if i >= n - 5 else 0.0
+            zz -= 0.030 * max(s * side, 0) * drop       # hombro caído
+            row.append((side * off + rr * s, -rr * c, zz))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [i / (n - 1) * 0.95 for i in range(n)]
+    return surface(name, rows, us, vs)
+
+def ring_band(name, rings, cols=20):
+    """Anillos (z, cy, rx, ry) sueltos: cuellos, capuchas, puños."""
+    ths = front_angles(cols, 1.0)
+    rows = [[(rx * math.sin(th), cy - ry * math.cos(th), z) for th in ths[:-1]] for z, cy, rx, ry in rings]
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [i / (len(rings) - 1) for i in range(len(rings))]
+    return surface(name, rows, us, vs)
+
+def build_collar(name):
+    """Cuello de solapas (polo, camisa): sube del escote y se dobla hacia fuera."""
+    return ring_band(name, [(1.500, 0.004, 0.086, 0.080), (1.535, 0.006, 0.080, 0.074),
+                            (1.552, 0.006, 0.084, 0.078), (1.528, 0.004, 0.100, 0.094)])
+
+def build_hood(name):
+    """Capucha bajada: se amontona alrededor del cuello, gruesa detrás."""
+    return ring_band(name, [(1.455, 0.030, 0.140, 0.120), (1.500, 0.040, 0.125, 0.115),
+                            (1.545, 0.052, 0.105, 0.105), (1.560, 0.060, 0.080, 0.082),
+                            (1.520, 0.036, 0.075, 0.072)], cols=22)
+
+def cut_armholes(ob, rx=0.08, rz=0.14, cx=0.25, cz=1.32):
+    """Sisas (chaleco, camiseta de baloncesto): quita un óvalo alrededor de cada axila; el hombro queda."""
+    cut_hidden(ob, lambda co: ((abs(co.x) - cx) / rx) ** 2 + ((co.z - cz) / rz) ** 2 > 1)
+
+def finish_top(arm, body, sleeves, pants, extra=()):
+    """Pesos de una prenda de arriba: tronco, faldón con los del pantalón, hombro a medias con el brazo, mangas."""
+    skin(body, arm, ["Cuerpo", "Columna"], {"Columna": 1.2})
+    transfer_weights(body, pants, lambda co: 0.95 * clamp01((0.93 - co.z) / 0.17))
+    blend_weights(body, lambda co: {("HombroIzq" if co.x > 0 else "HombroDer"):
+                                    0.6 * clamp01((abs(co.x) - 0.13) / 0.08) * clamp01((co.z - 1.22) / 0.12)})
+    for o in extra:
+        skin(o, arm, ["Columna", "Craneo"], {"Craneo": 0.3})
+    if sleeves:
+        skin(sleeves, arm, side_names("Hombro") + side_names("Codo") + side_names("Mano"),
+             {"CodoIzq": 0.6, "CodoDer": 0.6}, power=2.5)
+        transfer_weights(sleeves, body, lambda co: clamp01((co.z - 1.29) / 0.10), k=4)
+
+def make_top(arm, pants, name, mat, spec, sleeves=None, sleeve_mat=None, extra=()):
+    body = build_top_body(name, spec)
+    give(body, mat)
+    sl = None
+    if sleeves:
+        table = SLEEVE if sleeves == "short" else LONG_SLEEVE
+        parts = [build_sleeve_spec("Manga", x, table, spec.get("sleeve_grow", 0.0), spec.get("sleeve_folds", (0.004, 0.040)),
+                                   spec.get("quilt"), spec.get("seed", 8)) for x in (1, -1)]
+        for o in parts:
+            give(o, sleeve_mat or mat)
+        sl = join(name + "_Mangas", parts)
+    for o in extra:
+        if not o.data.materials:
+            give(o, mat)
+    finish_top(arm, body, sl, pants, extra)
+    return [body] + ([sl] if sl else []) + list(extra)
+
+def undershirt(arm, pants, prefix, mat):
+    """Camiseta blanca de debajo (chaleco, camiseta de baloncesto): la XL, sin teñir."""
+    obs = make_top(arm, pants, prefix + "_Camiseta", mat, {"hem": 0.68, "wavy_hem": True}, sleeves="short")
+    v_neck(obs[0])
+    return obs
+
+# ---------------------------------------------------------------- pantalones
+def pants_point(i, th, side, table, spec):
+    z, off, r = table[i]
+    s, c = math.sin(th), math.cos(th)
+    k = 1.0 + cloth_folds(th, z, 0.75, 0.15, spec.get("ft", 0.010), spec.get("fb", 0.045), spec.get("seed", 20) + side) \
+        * clamp01((0.70 - z) / 0.06)
+    st = spec.get("stack", 0.035)
+    if st:                                             # amontonado sobre la zapatilla
+        k += st * math.sin(z * 2 * math.pi / 0.045 + 1.5 * math.sin(2 * th)) * max(0.0, (0.22 - z) / 0.20)
+    k += 0.018 * math.sin(z * 2 * math.pi / 0.06 + th) * g1(z, 0.46, 0.05) * max(-c, 0)          # corva
+    pocket = spec.get("pocket")
+    if pocket:                                         # bolsillo de pierna (caqui)
+        k += pocket * g1(z, 0.56, 0.06) * max(s * side, 0) ** 3
+    rr = r * k
+    inner = max(-s * side, 0.0)
+    rr *= 1.0 - spec.get("inner", 0.24) * inner ** 1.5 * clamp01((0.72 - z) / 0.25)
+    zz = z
+    if i == 0:
+        zz = z + spec.get("hem_front", 0.040) * max(c, 0) ** 2 - 0.005 * max(-c, 0)
+    return (side * (off + 0.006) + rr * s, -rr * c * 0.97, zz)
+
+def pants_table(bottom, knee, thigh):
+    """Pernera por alturas: radio abajo, en la rodilla y en el muslo (arriba, bajo la prenda de arriba, se estrecha)."""
+    zs = [0.020, 0.060, 0.120, 0.200, 0.300, 0.400, 0.470, 0.540, 0.620]
+    rs = np.interp(zs, [0.02, 0.47, 0.62], [bottom, knee, thigh])
+    top = [(0.700, 0.098, 0.104), (0.780, 0.094, 0.098), (0.860, 0.090, 0.094), (0.930, 0.084, 0.090), (0.975, 0.080, 0.086)]
+    return [(z, 0.102, float(r)) for z, r in zip(zs, rs)] + top
+
+def make_pants(arm, name, mat, table, spec):
+    legs = []
+    for x in (1, -1):
+        ths = front_angles(18, 1.0)
+        rows = [[pants_point(i, th, x, table, spec) for th in ths[:-1]] for i in range(len(table))]
+        us = [(th + math.pi) / (2 * math.pi) for th in ths]
+        vs = [(z - table[0][0]) / (table[-1][0] - table[0][0]) for z, _, _ in table]
+        o = surface("Pernera" + ("Izq" if x > 0 else "Der"), rows, us, vs)
+        give(o, mat)
+        skin(o, arm, ["Cuerpo"] + side_names("Cadera") + side_names("Rodilla") + side_names("Tobillo"), {"Cuerpo": 0.6},
+             side=o.name[-3:], power=2.5)
+        legs.append(o)
+    return join(name, legs)
+
+# ---------------------------------------------------------------- calzado
+def build_shoe_spec(side, collar=0.132, toe=0.112, sole=0.043, width=1.0, pad=0.0):
+    """Zapatilla o bota desde la huella: collar = altura de la boca, toe = de la puntera, sole = grosor de la suela."""
+    ths = front_angles(24, 1.2)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    sole_rows = []
+    for z, g in ((0.000, 0.965), (0.006, 1.000), (sole * 0.5, 1.020), (sole * 0.84, 1.025), (sole, 1.005)):
+        sole_rows.append([(*shoe_outline(th, side, g * width), z + 0.006 * max(math.cos(th), 0) ** 3 * (z > sole * 0.7))
+                          for th in ths[:-1]])
+    so = surface("Suela", sole_rows, us, [0.0, 0.15, 0.5, 0.85, 1.0], cap_start=(side * 0.1, SHOE_YC, 0.0), smooth=False)
+    rows = []
+    ts = [0.0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1.0]
+    for t in ts:
+        row = []
+        for th in ths[:-1]:
+            s, c = math.sin(th), math.cos(th)
+            x0, y0 = shoe_outline(th, side, 0.995 * width)
+            z0 = sole - 0.003 + 0.006 * max(c, 0) ** 3
+            rad = 0.046 + pad
+            cx = side * 0.1 + rad * s
+            cy = 0.000 - (0.060 + pad) * max(c, 0) + (0.050 + pad) * min(c, 0)
+            cz = collar + 0.010 * max(-c, 0) - 0.012 * max(c, 0)
+            front = max(c, 0) ** 2
+            px = x0 * 0.92 + cx * 0.08
+            py = y0 * (0.92 - 0.27 * front) + cy * (0.08 + 0.27 * front)
+            low = min(collar, 0.132)
+            pz = (low + (collar - low) * 0.3) * (1 - front) + toe * front
+            a, b, d = (1 - t) ** 2, 2 * t * (1 - t), t ** 2
+            row.append((a * x0 + b * px + d * cx, a * y0 + b * py + d * cy, a * z0 + b * pz + d * cz))
+        rows.append(row)
+    up = surface("Zapatilla", rows, us, ts)
+    return so, up
+
+def make_shoes(arm, name, upper_mat, sole_mat, **kw):
+    parts = []
+    for x in (1, -1):
+        so, up = build_shoe_spec(x, **kw)
+        give(up, upper_mat); give(so, sole_mat)
+        parts += [up, so]
+    shoes = join(name, parts)
+    skin(shoes, arm, side_names("Tobillo"), top=1)
+    if kw.get("collar", 0.132) > 0.15:                 # la caña alta va a medias con la espinilla
+        blend_weights(shoes, lambda co: {("RodillaIzq" if co.x > 0 else "RodillaDer"): 0.5 * clamp01((co.z - 0.10) / 0.10)})
+    return shoes
+
+# ---------------------------------------------------------------- cabeza
+def head_shell(name, z0, off, top_extra=0.0, cols=24, z0_fn=None, slouch=0.0):
+    """Casquete sobre el cráneo desde z0 (o z0_fn(th)) hasta arriba, separado off (y más arriba top_extra)."""
+    ths = front_angles(cols, 1.1)
+    n = 8
+    rows = []
+    for i in range(n + 1):
+        t = i / n
+        row = []
+        for th in ths[:-1]:
+            zb = z0_fn(th) if z0_fn else z0
+            z = zb + (HEAD_Z[-1] - 0.004 - zb) * t
+            x, y, _ = head_point(z, th)
+            r = math.hypot(x, y) or 1e-4
+            o = off + top_extra * t ** 2
+            k = (r + o) / r * (1 - 0.35 * t ** 3)      # cierra hacia la coronilla
+            row.append((x * k, y * k + slouch * t ** 2, z + o * t ** 1.5 + top_extra * t ** 2))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [i / n for i in range(n + 1)]
+    top = rows[-1]
+    cz = max(p[2] for p in top) + 0.004
+    cy = sum(p[1] for p in top) / len(top)
+    return surface(name, rows, us, vs, cap_end=(0.0, cy, cz))
+
+def flat_brim(name, z, y0, half_w, length, tilt, droop=0.0):
+    """Visera plana (gorra): media luna delante de la frente, algo inclinada."""
+    ths = [-1.15 + 2.3 * j / 12 for j in range(13)]
+    rows = []
+    for k in (0.0, 1.0):
+        row = []
+        for th in ths:
+            ex = half_w * math.sin(th) * (1 + 0.1 * k)
+            ey = y0 - (0.02 + length * k) * math.cos(th) ** 0.6
+            row.append((ex, ey, z + tilt * k * math.cos(th) - droop * k * abs(math.sin(th))))
+        rows.append(row)
+    us = [j / 12 for j in range(13)]
+    return surface(name, rows, us, [0.0, 1.0], closed=False, smooth=True)
+
+def ring_brim(name, z, off_in, off_out, drop):
+    """Ala alrededor (gorro de pescador): del borde de la copa hacia fuera y abajo."""
+    ths = front_angles(24, 1.0)
+    rows = []
+    for k, d in ((off_in, 0.0), (off_out, drop)):
+        row = []
+        for th in ths[:-1]:
+            x, y, _ = head_point(z, th)
+            r = math.hypot(x, y)
+            row.append((x * (r + k) / r, y * (r + k) / r, z - d))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    return surface(name, rows, us, [0.0, 1.0])
+
+def head_ring(name, zs, off):
+    """Banda alrededor de la cabeza (vuelta del gorro de lana) a esas alturas, separada off."""
+    ths = front_angles(24, 1.0)
+    rows = []
+    for z in zs:
+        row = []
+        for th in ths[:-1]:
+            x, y, _ = head_point(z, th)
+            r = math.hypot(x, y)
+            row.append((x * (r + off) / r, y * (r + off) / r, z))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    return surface(name, rows, us, [i / (len(zs) - 1) * 0.24 for i in range(len(zs))])
+
+def make_head_item(arm, name, obs):
+    ob = join(name, obs) if len(obs) > 1 else obs[0]
+    ob.name = name
+    skin(ob, arm, ["Craneo"], top=1)
+    return ob
+
+# ---------------------------------------------------------------- cara y cuello
+def build_glasses(frame_mat, lens_mat):
+    parts = []
+    for sd in (-1, 1):
+        cx, cz = sd * 0.037, 1.710
+        y = -0.122
+        ths = [2 * math.pi * j / 12 for j in range(12)]
+        rim = [(cx + 0.028 * math.cos(a), y - 0.004 * math.cos(a) * sd, cz + 0.016 * math.sin(a) - 0.004 * (math.sin(a) < 0) * abs(math.cos(a)))
+               for a in ths]
+        lens = surface("Cristal", [rim, [(cx, y - 0.002, cz)] * 12], [j / 12 for j in range(13)], [0.0, 1.0])
+        give(lens, lens_mat)
+        frame = tube("Montura", rim + [rim[0]], [0.0028] * 13, n=4, cap_end=False)
+        give(frame, frame_mat)
+        temple = tube("Patilla", [(sd * 0.064, y + 0.004, cz + 0.008), (sd * 0.092, -0.06, 1.712), (sd * 0.098, 0.005, 1.700)],
+                      [0.0025] * 3, n=4)
+        give(temple, frame_mat)
+        parts += [lens, frame, temple]
+    bridge = tube("Puente", [(-0.012, -0.124, 1.714), (0.0, -0.127, 1.716), (0.012, -0.124, 1.714)], [0.0025] * 3, n=4)
+    give(bridge, frame_mat)
+    return parts + [bridge]
+
+def chain_path(depth=0.196, low=1.300):
+    """Cadena: rodea el cuello por detrás y cae por delante sobre el pecho."""
+    pts = []
+    for j in range(21):
+        a = -math.pi + 2 * math.pi * j / 20          # −π detrás … 0 delante … π
+        front = max(math.cos(a), 0.0)
+        r = 0.080 + (depth - 0.080) * front ** 1.5
+        z = 1.470 - (1.470 - low) * front ** 2.2
+        pts.append((r * 1.05 * math.sin(a), -r * math.cos(a) + 0.01, z))
+    return pts
+
+def build_chain(name, mat, pendant_mat=None):
+    pts = chain_path()
+    obs = [tube("Cadena", pts, [0.0055] * len(pts), n=5, cap_end=False)]
+    give(obs[0], mat)
+    if pendant_mat:
+        ths = [2 * math.pi * j / 10 for j in range(10)]
+        y, z = -0.204, 1.262
+        ring = [(0.024 * math.cos(a), y, z + 0.024 * math.sin(a)) for a in ths]
+        back = [(p[0] * 0.9, y + 0.006, p[2]) for p in ring]
+        disc = surface("Colgante", [[(0.0, y - 0.003, z)] * 10, ring, back, [(0.0, y + 0.006, z)] * 10],
+                       [j / 10 for j in range(11)], [0.0, 0.3, 0.7, 1.0])
+        give(disc, pendant_mat)
+        obs.append(disc)
+    ob = join(name, obs) if len(obs) > 1 else obs[0]
+    ob.name = name
+    return ob
+
+# ---------------------------------------------------------------- texturas de las prendas
+def shade_base(n=0.02, cells=8, amp=0.03):
+    return 1.0 + noise(n) + blur_noise(cells, amp)
+
+def tex_fleece(name, base):
+    """Felpa (sudadera, chándal): sombra en costados, arrugas suaves y canalé en el bajo (v pequeño)."""
+    u, v = grid()
+    shade = shade_base(0.015, 16, 0.04)
+    shade -= 0.10 * (gauss(u, v, 0.25, 0.5, 0.07, 0.6) + gauss(u, v, 0.75, 0.5, 0.07, 0.6))
+    shade -= 0.06 * np.clip(np.sin(u * 2 * np.pi * 9 + v * 6), 0, 1) * (1 - v) * 0.6
+    rib = (v < 0.07) * (0.5 + 0.5 * np.sin(u * 2 * np.pi * 70))
+    shade -= 0.10 * rib
+    return to_image(name, paint(base, shade))
+
+def tex_puffer(name, base):
+    """Plumífero: franjas acolchadas con costura oscura y brillo arriba de cada franja."""
+    u, v = grid()
+    shade = shade_base(0.01, 8, 0.02)
+    band = (v * 9) % 1.0
+    shade += 0.10 * np.sin(np.pi * band) - 0.05
+    shade -= 0.25 * (band < 0.05)
+    shade -= 0.08 * (gauss(u, v, 0.25, 0.5, 0.07, 0.6) + gauss(u, v, 0.75, 0.5, 0.07, 0.6))
+    shade -= 0.30 * (np.abs(u - 0.5) < 0.004)          # cremallera
+    return to_image(name, paint(base, shade))
+
+def tex_twill(name, base, panels=0):
+    """Sarga (caqui, gorra, pescador, camisa): hebra en diagonal, costuras de panel."""
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.04)
+    shade += 0.03 * np.sin((u * 120 + v * 120) * np.pi)
+    if panels:
+        seam = np.abs(((u * panels) % 1.0) - 0.5) > 0.485
+        shade -= 0.15 * seam
+    shade -= 0.08 * (gauss(u, v, 0.25, 0.5, 0.05, 0.8) + gauss(u, v, 0.75, 0.5, 0.05, 0.8))
+    return to_image(name, paint(base, shade))
+
+def tex_knit(name, base):
+    """Punto (gorro de lana): canalé vertical y vuelta del borde abajo."""
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.03)
+    shade += 0.10 * np.sin(u * 2 * np.pi * 40)
+    shade -= 0.12 * ((v > 0.22) & (v < 0.25))
+    return to_image(name, paint(base, shade))
+
+def tex_satin(name, base):
+    u, v = grid()
+    shade = shade_base(0.01, 8, 0.02) + 0.18 * np.sin(u * 2 * np.pi * 3 + v * 4) ** 2 - 0.08
+    return to_image(name, paint(base, shade))
+
+def tex_shirt(name, base):
+    """Camisa: botonera delante (u = 0.5) con botones, bolsillos de pecho."""
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.04)
+    shade -= 0.06 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))
+    shade -= 0.18 * (np.abs(np.abs(u - 0.5) - 0.012) < 0.002)
+    btn = (np.abs(u - 0.5) < 0.006) & (((v * 8) % 1.0) < 0.05)
+    shade -= 0.35 * btn
+    for s in (-1, 1):
+        pk = (np.abs(u - (0.5 + s * 0.07)) < 0.035) & (np.abs(v - 0.78) < 0.05)
+        shade -= 0.08 * pk
+        shade -= 0.15 * (np.abs(v - 0.83) < 0.003) * (np.abs(u - (0.5 + s * 0.07)) < 0.035)
+    return to_image(name, paint(base, shade))
+
+def tex_polo(name):
+    """Polo de rayas anchas de colores (los colores van en la textura)."""
+    u, v = grid()
+    cols = np.array([(0.85, 0.80, 0.30), (0.20, 0.30, 0.55), (0.80, 0.80, 0.78), (0.55, 0.12, 0.12), (0.18, 0.40, 0.25)])
+    idx = ((v * 9).astype(int)) % len(cols)
+    rgb = cols[idx] * (shade_base(0.015, 16, 0.04))[..., None]
+    rgb *= (1 - 0.08 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7)))[..., None]
+    return to_image(name, rgb)
+
+def tex_jersey(name, base):
+    """Camiseta de baloncesto: malla con ribete en cuello y sisas y un número inventado delante y detrás."""
+    u, v = grid()
+    shade = shade_base(0.01, 8, 0.02) + 0.04 * ((np.sin(u * 2 * np.pi * 90) * np.sin(v * 2 * np.pi * 90)) > 0.5)
+    shade -= 0.40 * (v > 0.95)
+    shade -= 0.40 * ((np.abs(u - 0.25) < 0.012) | (np.abs(u - 0.75) < 0.012)) * (v > 0.75)
+    # número "23"-like evitado: dos barras gruesas y un 0 (número 10 genérico)
+    for cu in (0.5, 0.0, 1.0):
+        one = (np.abs(u - (cu - 0.035)) < 0.010) & (np.abs(v - 0.62) < 0.10)
+        ring = np.abs(np.sqrt(((u - (cu + 0.030)) / 0.030) ** 2 + ((v - 0.62) / 0.10) ** 2) - 0.75) < 0.22
+        shade -= 0.45 * (one | ring)
+    return to_image(name, paint(base, shade))
+
+def tex_varsity(name, base):
+    """Chaqueta universitaria: paño con puño, cuello y bajo de canalé a rayas y una letra inventada en el pecho."""
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.03)
+    rib = v < 0.08
+    shade -= 0.12 * rib * (0.5 + 0.5 * np.sin(u * 2 * np.pi * 70))
+    shade += 0.35 * rib * ((v > 0.03) & (v < 0.045))
+    letter = (np.abs(u - 0.43) < 0.03) & (np.abs(v - 0.80) < 0.06) & ~((np.abs(u - 0.43) < 0.012) & (v < 0.80))
+    shade += 0.45 * letter
+    shade -= 0.30 * (np.abs(u - 0.5) < 0.003)          # botones de presión
+    return to_image(name, paint(base, shade))
+
+def tex_leather(name, base):
+    u, v = grid()
+    shade = shade_base(0.03, 32, 0.05) + 0.06 * np.sin(u * 2 * np.pi * 5 + v * 3) ** 2
+    return to_image(name, paint(base, shade))
+
+def tex_boot(name, base):
+    """Bota de trabajo de nobuk: rozaduras, pespuntes, cordones y cuello acolchado oscuro arriba."""
+    u, v = grid()
+    shade = shade_base(0.03, 16, 0.06)
+    shade -= 0.12 * (np.sin(v * 2 * np.pi * 12) > 0.94)
+    lace = (np.abs(u - 0.5) < 0.03) & (v > 0.45) & (((v * 14) % 1.0) < 0.3)
+    shade -= 0.35 * lace
+    shade -= 0.30 * (v > 0.9)
+    return to_image(name, paint(base, shade))
+
+def tex_hightop(name, base):
+    u, v = grid()
+    shade = 1.0 + noise(0.015)
+    shade -= 0.10 * ((np.sin(u * 2 * np.pi * 14) > 0.92) | (np.sin(v * 2 * np.pi * 10) > 0.95))
+    shade -= 0.14 * np.clip(0.2 - v, 0, 1) / 0.2
+    strap = np.abs(v - 0.80) < 0.04                   # tira del tobillo
+    shade -= 0.10 * strap
+    lace = (np.abs(u - 0.5) < 0.025) & (v > 0.35) & (((v * 16) % 1.0) < 0.35)
+    shade -= 0.25 * lace
+    return to_image(name, paint(base, shade))
+
+def tex_metal(name, base, links=True):
+    u, v = grid()
+    shade = 1.0 + 0.35 * np.sin(u * 2 * np.pi * 6) ** 2 - 0.15
+    if links:
+        shade -= 0.25 * (((v * 60) % 1.0) < 0.2)
+    return to_image(name, paint(base, shade))
+
+# ---------------------------------------------------------------- todo el vestuario
+# Color con el que se pinta cada tejido (exportar_unity.py lo divide para dejarlo en gris y el juego lo tiñe).
+CLOTH_BASE = {
+    "Tex_Sudadera": (0.70, 0.70, 0.70), "Tex_Plumifero": (0.60, 0.60, 0.62), "Tex_Polo": (1.0, 1.0, 1.0),
+    "Tex_Chaleco": (0.60, 0.60, 0.62), "Tex_Camisa": (0.70, 0.70, 0.70), "Tex_Baloncesto": (0.92, 0.92, 0.92),
+    "Tex_Universitaria": (0.70, 0.70, 0.70), "Tex_Chandal": (0.70, 0.70, 0.70), "Tex_Caqui": (0.70, 0.70, 0.70),
+    "Tex_VaqueroPitillo": (0.42, 0.53, 0.67), "Tex_Bota": (0.70, 0.70, 0.70), "Tex_ZapatillaAlta": (0.93, 0.93, 0.92),
+    "Tex_GorroLana": (0.70, 0.70, 0.70), "Tex_Pescador": (0.80, 0.80, 0.78), "Tex_Panuelo": (0.70, 0.70, 0.70),
+    "Tex_Montura": (0.80, 0.80, 0.80), "Tex_Metal": (0.90, 0.90, 0.90),
+}
+
+def build_wardrobe(arm, pants_proxy, mats):
+    """Las prendas que no son las del conjunto de inicio. Todas ocultas (el juego enseña las del estilo puesto)."""
+    m = {}
+    def mat(key, img):
+        m[key] = material("Ropa_" + key, img)
+        return m[key]
+    b = CLOTH_BASE
+    mat("Sudadera", tex_fleece("Tex_Sudadera", b["Tex_Sudadera"]))
+    mat("Plumifero", tex_puffer("Tex_Plumifero", b["Tex_Plumifero"]))
+    mat("Polo", tex_polo("Tex_Polo"))
+    mat("Chaleco", tex_puffer("Tex_Chaleco", b["Tex_Chaleco"]))
+    mat("Camisa", tex_shirt("Tex_Camisa", b["Tex_Camisa"]))
+    mat("Baloncesto", tex_jersey("Tex_Baloncesto", b["Tex_Baloncesto"]))
+    mat("Universitaria", tex_varsity("Tex_Universitaria", b["Tex_Universitaria"]))
+    mat("MangaCuero", tex_leather("Tex_MangaCuero", (0.86, 0.82, 0.72)))
+    mat("Debajo", tex_flat("Tex_CamisetaDebajo", (0.90, 0.90, 0.88), 0.01))
+    mat("Chandal", tex_fleece("Tex_Chandal", b["Tex_Chandal"]))
+    mat("Caqui", tex_twill("Tex_Caqui", b["Tex_Caqui"]))
+    mat("Pitillo", tex_twill("Tex_VaqueroPitillo", b["Tex_VaqueroPitillo"]))
+    mat("Bota", tex_boot("Tex_Bota", b["Tex_Bota"]))
+    mat("SuelaBota", tex_flat("Tex_SuelaBota", (0.20, 0.17, 0.14), 0.04))
+    mat("ZapatillaAlta", tex_hightop("Tex_ZapatillaAlta", b["Tex_ZapatillaAlta"]))
+    mat("GorroLana", tex_knit("Tex_GorroLana", b["Tex_GorroLana"]))
+    mat("Pescador", tex_twill("Tex_Pescador", b["Tex_Pescador"], panels=6))
+    mat("Panuelo", tex_satin("Tex_Panuelo", b["Tex_Panuelo"]))
+    mat("Montura", tex_flat("Tex_Montura", b["Tex_Montura"], 0.01))
+    mat("Cristal", tex_flat("Tex_Cristal", (0.03, 0.03, 0.04), 0.005))
+    mat("Metal", tex_metal("Tex_Metal", b["Tex_Metal"]))
+    mat("MetalColgante", tex_metal("Tex_MetalColgante", b["Tex_Metal"], links=False))
+
+    out = []
+    # Arriba. Sudadera: ancha, puño en el bajo, capucha bajada, manga larga.
+    out += make_top(arm, pants_proxy, "Ropa_Hoodie", m["Sudadera"],
+                    {"hem": 0.72, "grow": 0.010, "band": 0.05, "folds": (0.006, 0.040), "seed": 4, "sleeve_grow": 0.006},
+                    sleeves="long", extra=[build_hood("Ropa_Hoodie_Capucha")])
+    # Plumífero: hinchado, a franjas, cuello alto.
+    out += make_top(arm, pants_proxy, "Ropa_Puffer", m["Plumifero"],
+                    {"hem": 0.74, "grow": 0.032, "quilt": (0.05, 0.11), "folds": (0.002, 0.012), "seed": 5,
+                     "sleeve_grow": 0.016, "band": 0.03},
+                    sleeves="long", extra=[ring_band("Ropa_Puffer_Cuello", [(1.46, 0.004, 0.115, 0.108), (1.53, 0.004, 0.100, 0.094),
+                                                                             (1.58, 0.006, 0.092, 0.088), (1.575, 0.006, 0.080, 0.076)])])
+    # Polo: más corto, cuello de solapas, manga corta.
+    out += make_top(arm, pants_proxy, "Ropa_Polo", m["Polo"], {"hem": 0.72, "grow": -0.004, "folds": (0.005, 0.035), "seed": 6},
+                    sleeves="short", extra=[build_collar("Ropa_Polo_Cuello")])
+    # Chaleco de plumas sobre camiseta blanca.
+    vest = make_top(arm, pants_proxy, "Ropa_Vest", m["Chaleco"],
+                    {"hem": 0.74, "grow": 0.034, "quilt": (0.05, 0.11), "folds": (0.002, 0.012), "seed": 7, "band": 0.03},
+                    extra=[ring_band("Ropa_Vest_Cuello", [(1.46, 0.004, 0.118, 0.110), (1.53, 0.004, 0.102, 0.096),
+                                                          (1.575, 0.006, 0.094, 0.090), (1.570, 0.006, 0.082, 0.078)])])
+    # sin sisas recortadas: el chaleco tapa el arranque de la manga (recortar dejaba escalones)
+    under = undershirt(arm, pants_proxy, "Ropa_Vest", m["Debajo"])
+    cut_hidden(under[0], lambda co: co.z < 0.80)        # lo de debajo del chaleco no se ve: solo el faldón
+    out += vest + under
+    # Camisa (vaquera o de uniforme): cuello, botonera, manga larga.
+    out += make_top(arm, pants_proxy, "Ropa_Shirt", m["Camisa"], {"hem": 0.70, "grow": -0.002, "folds": (0.005, 0.035), "seed": 9},
+                    sleeves="long", extra=[build_collar("Ropa_Shirt_Cuello")])
+    # Camiseta de baloncesto sobre camiseta blanca.
+    jersey = make_top(arm, pants_proxy, "Ropa_Jersey", m["Baloncesto"], {"hem": 0.66, "grow": 0.016, "folds": (0.006, 0.05), "seed": 10})
+    # la de baloncesto, igual: más holgada que la camiseta de debajo para que no asome
+    under = undershirt(arm, pants_proxy, "Ropa_Jersey", m["Debajo"])
+    cut_hidden(under[0], lambda co: co.z > 1.24)        # bajo la de baloncesto solo asoman hombros y cuello
+    out += jersey + under
+    # Chaqueta universitaria: cuerpo de paño (se tiñe) y mangas de cuero claro.
+    out += make_top(arm, pants_proxy, "Ropa_Varsity", m["Universitaria"],
+                    {"hem": 0.76, "grow": 0.018, "band": 0.05, "folds": (0.003, 0.020), "seed": 11, "sleeve_grow": 0.010},
+                    sleeves="long", sleeve_mat=m["MangaCuero"],
+                    extra=[ring_band("Ropa_Varsity_Cuello", [(1.47, 0.004, 0.108, 0.102), (1.52, 0.004, 0.094, 0.088),
+                                                             (1.545, 0.006, 0.088, 0.083)])])
+
+    # Abajo.
+    out.append(make_pants(arm, "Ropa_Sweatpants", m["Chandal"], pants_table(0.060, 0.098, 0.112),
+                          {"stack": 0.0, "fb": 0.030, "hem_front": 0.0, "inner": 0.15, "seed": 21}))
+    out.append(make_pants(arm, "Ropa_Khakis", m["Caqui"], pants_table(0.112, 0.112, 0.118),
+                          {"stack": 0.015, "fb": 0.030, "pocket": 0.12, "seed": 22}))
+    out.append(make_pants(arm, "Ropa_SkinnyJeans", m["Pitillo"], pants_table(0.080, 0.074, 0.090),
+                          {"stack": 0.060, "fb": 0.015, "hem_front": 0.010, "inner": 0.10, "seed": 23}))
+
+    # Pies.
+    out.append(make_shoes(arm, "Ropa_Boots", m["Bota"], m["SuelaBota"], collar=0.205, toe=0.118, sole=0.050, width=1.06, pad=0.006))
+    out.append(make_shoes(arm, "Ropa_HighTops", m["ZapatillaAlta"], mats["sole"], collar=0.185, toe=0.112, sole=0.045, width=1.02, pad=0.010))
+
+    # Cabeza.
+    beanie = [head_shell("Gorro", 1.700, 0.018, 0.014, slouch=0.010), head_ring("Vuelta", [1.696, 1.712, 1.738], 0.025)]
+    for o in beanie:
+        give(o, m["GorroLana"])
+    out.append(make_head_item(arm, "Ropa_Beanie", beanie))
+    bucket = [head_shell("Copa", 1.722, 0.020, 0.010), ring_brim("Ala", 1.724, 0.018, 0.075, 0.030)]
+    for o in bucket:
+        give(o, m["Pescador"])
+    out.append(make_head_item(arm, "Ropa_BucketHat", bucket))
+    durag = [head_shell("Panuelo", 1.700, 0.010, 0.002, z0_fn=lambda th: 1.700 - 0.040 * max(-math.cos(th), 0)),
+             tube("Cola", [(0.03, 0.090, 1.700), (0.035, 0.115, 1.640), (0.04, 0.12, 1.560)], [0.012, 0.010, 0.008], n=4),
+             tube("Cola", [(-0.03, 0.090, 1.700), (-0.035, 0.115, 1.640), (-0.04, 0.12, 1.560)], [0.012, 0.010, 0.008], n=4)]
+    for o in durag:
+        give(o, m["Panuelo"])
+    out.append(make_head_item(arm, "Ropa_Durag", durag))
+
+    # Cara y cuello.
+    out.append(make_head_item(arm, "Ropa_Sunglasses", build_glasses(m["Montura"], m["Cristal"])))
+    chain = build_chain("Ropa_Chain", m["Metal"])
+    skin(chain, arm, ["Columna"], top=1)
+    pendant = build_chain("Ropa_ChainPendant", m["Metal"], m["MetalColgante"])
+    skin(pendant, arm, ["Columna"], top=1)
+    out += [chain, pendant]
+
+    for o in out:
+        o.hide_set(True); o.hide_render = True
+    return out

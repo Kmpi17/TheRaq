@@ -87,6 +87,9 @@ namespace GTAChiraq
         {
             agent = GetComponent<NavMeshAgent>();
             health = GetComponent<Health>();
+            // Cada uno anda a su paso (2026-11-30): todos son clones de la plantilla y andaban igual de deprisa.
+            walkSpeed *= Random.Range(0.85f, 1.15f);
+            runSpeed *= Random.Range(0.93f, 1.07f);
             AwakeFight();
             if (!GetComponent<StealthTakedown>()) gameObject.AddComponent<StealthTakedown>(); // F por la espalda
             if (!GetComponent<CrewRecruit>()) gameObject.AddComponent<CrewRecruit>();         // F a uno de tu bloque: a tu crew

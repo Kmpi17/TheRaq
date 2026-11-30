@@ -154,6 +154,10 @@ namespace GTAChiraq.Editor
                 ProceduralTextures.ClothPattern.Satin,   // Sunglasses
                 ProceduralTextures.ClothPattern.Satin,   // Chain
                 ProceduralTextures.ClothPattern.Satin,   // ChainPendant
+                ProceduralTextures.ClothPattern.Cotton,  // Jersey
+                ProceduralTextures.ClothPattern.Knit,    // Varsity
+                ProceduralTextures.ClothPattern.Denim,   // SkinnyJeans
+                ProceduralTextures.ClothPattern.Sneaker, // HighTops
             };
             clothTextures = new Texture2D[patternOf.Length];
             for (int i = 0; i < patternOf.Length; i++)

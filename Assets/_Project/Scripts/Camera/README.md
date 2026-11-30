@@ -7,6 +7,14 @@ Cámara orbital propia (no usa Cinemachine) que va en `Main Camera`. Se actualiz
 2. **En modo `Vehicle`**: si no se mueve la cámara durante `autoAlignDelay` s, el yaw vuelve solo hacia la parte trasera del coche a `autoAlignSpeed` °/s.
 3. Calcula el pivote (`target.position + up × height`; a pie, menos el `crouchFollow` (60 %) de lo que el CharacterController del jugador está por debajo de `PlayerMovement.StandHeight`, así que baja con él agachado y en cobertura baja, suavizado) y lanza un `SphereCast` hacia atrás. Si choca con una pared, acerca la cámara.
 3b. **Hombro** (2026-11-28): a pie la cámara va siempre algo desplazada a un hombro (`walkShoulder` 0.35 m; al apuntar, `aimShoulder`). X / cruceta abajo cambia de hombro (`LeftShoulder`), suavizado. En cobertura, al llegar a un borde, se pone sola en el hombro de ese lado (`PlayerCover.EdgeDirection`).
+3c. **Sensación** (2026-11-30):
+   - **Campo de visión con la velocidad:** esprintando, hasta `sprintFov` (5°) más; en el coche, hasta `vehicleFov` (9°) más a toda velocidad. Apuntando, no.
+   - **Vaivén al esprintar:** la cámara se mece con los pasos (`sprintSway`, 3,5 cm de lado y algo de inclinación).
+   - **Sacudida:** `ThirdPersonCamera.Shake(cantidad)`, que se suma y se apaga en medio segundo; apuntando, a un tercio.
+     - Disparos: `PlayerCombat.Shoot`, según el daño y los perdigones.
+     - Recibir: 0,45 un balazo, 0,25 lo demás.
+     - Choques con el coche: `VehicleController.Impact`, según la velocidad.
+   - `AimRay` va sin la sacudida ni el vaivén, así que la mira no se mueve.
 4. Gestiona el cursor: se bloquea al empezar, Esc lo suelta y un clic lo vuelve a bloquear.
 
 ## API

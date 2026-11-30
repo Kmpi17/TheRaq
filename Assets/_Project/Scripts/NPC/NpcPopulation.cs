@@ -403,7 +403,7 @@ namespace GTAChiraq
                     : role == NpcRole.Civilian && day && FactionCatalog.IsIndustrial(position) && rng.NextDouble() < 0.7
                     ? FactionCatalog.WorkerOutfit(rng)
                     : FactionCatalog.RandomOutfit(role == NpcRole.Gang ? faction : Faction.None, rng);
-                outfit.Wear(ids, 0.7f + (float)rng.NextDouble() * 0.75f);
+                outfit.Wear(ids, 0.7f + (float)rng.NextDouble() * 0.75f, rng.Next(1, int.MaxValue)); // peinado y cara al azar
             }
             var agent = go.GetComponent<NavMeshAgent>();
             if (agent && !agent.isOnNavMesh && NavMesh.SamplePosition(position, out var hit, 4f, NavMesh.AllAreas)) agent.Warp(hit.position);

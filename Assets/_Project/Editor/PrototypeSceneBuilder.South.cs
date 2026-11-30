@@ -25,13 +25,13 @@ namespace GTAChiraq.Editor
         const float SouthFreightZ = -460f;                            // eje del lecho de la vía de mercancías
         const float FreightBedHalf = 6f;                              // lecho de z −466 a −454
         static readonly float[] FreightTracksZ = { -457.5f, -462.5f }; // vía norte y vía sur
-        const float SouthEdgeX = 300f;                                // borde este provisional: calles cortadas
+        const float SouthEdgeX = 300f;                                // borde este del polígono; al otro lado, S CORLISS AVE (East.cs)
         const float CanalFarZ = -510f;                                // la otra orilla del canal
         const float CanalWater = -1.6f;                               // nivel del agua
         const float SidingZ = -434.5f;                                // apartadero de la fábrica, junto al muelle de carga
 
         // Tramos de las calles este–oeste: de J a la calle x = −110, entre las calles grandes y de la avenida al borde.
-        static readonly (float x0, float x1)[] SouthSpans = { (-252f, -117f), (-103f, 103f), (117f, SouthEdgeX) };
+        static readonly (float x0, float x1)[] SouthSpans = { (-252f, -117f), (-103f, 103f), (117f, EastRoadEndX) }; // Gantry y Dock siguen por la zona este
 
         static readonly Rect SsJ = Rect.MinMaxRect(-262f, -480f, -252f, -87f);                 // J baja hasta el muelle
         static readonly Vector2 WharfCenter = new(5f, -365f);                                   // centro de la curva
@@ -54,14 +54,14 @@ namespace GTAChiraq.Editor
 
         static Rect GantryRect(int span) => Rect.MinMaxRect(SouthSpans[span].x0, GantryZ - 5f, SouthSpans[span].x1, GantryZ + 5f);
         static Rect DockRect(int span) => Rect.MinMaxRect(SouthSpans[span].x0, SouthDockZ - 5f, SouthSpans[span].x1, SouthDockZ + 5f);
-        static Rect FreightBand => Rect.MinMaxRect(-300f, SouthFreightZ - FreightBedHalf, 300f, SouthFreightZ + FreightBedHalf);
+        static Rect FreightBand => Rect.MinMaxRect(-300f, SouthFreightZ - FreightBedHalf, WorldEastX, SouthFreightZ + FreightBedHalf);
 
         // Cortes de las aceras de enfrente de las calles grandes (BuildStreets): solo las calzadas; la vía de mercancías
         // cruza las aceras a nivel.
         static Rect[] SouthBandAvenueCuts => new[]
         {
-            Rect.MinMaxRect(-300f, GantryZ - 5f, 300f, GantryZ + 5f),
-            Rect.MinMaxRect(-300f, SouthDockZ - 5f, 300f, SouthDockZ + 5f),
+            Rect.MinMaxRect(-300f, GantryZ - 5f, EastRoadEndX, GantryZ + 5f),
+            Rect.MinMaxRect(-300f, SouthDockZ - 5f, EastRoadEndX, SouthDockZ + 5f),
         };
 
         /// <summary>Calles con nombre del polígono (para NamedStreets): rectángulo, nombre y ancho de sus aceras.</summary>
@@ -133,7 +133,7 @@ namespace GTAChiraq.Editor
                 Rect.MinMaxRect(5f, -415f - w, 100f, -415f),
             };
             // Gantry y Dock: dos aceras por tramo, sin pisar las de las calles grandes. Al sur de Dock, el paseo del muelle.
-            var spanX = new[] { (-252f + w, -120f), (-100.5f, 100f), (120f, SouthEdgeX) };
+            var spanX = new[] { (-252f + w, -120f), (-100.5f, 100f), (120f, SouthEdgeX - 0.5f) };
             foreach (var (x0, x1) in spanX)
             {
                 list.Add(Rect.MinMaxRect(x0, GantryZ + 5f, x1, GantryZ + 5f + w));
@@ -151,8 +151,8 @@ namespace GTAChiraq.Editor
             Rect.MinMaxRect(-249.5f, -112f, -122f, -90f),          // detrás de los two-flats de la calle sur
             SouthVacant,
             Rect.MinMaxRect(-100.5f, -311.5f, 100f, -296.5f),      // entre la valla de las cocheras y Gantry
-            Rect.MinMaxRect(120f, -311.5f, SouthEdgeX, -108f),     // descampado del sureste (fase 3: el este)
-            Rect.MinMaxRect(196f, -108f, SouthEdgeX, -90f),
+            Rect.MinMaxRect(120f, -311.5f, SouthEdgeX - 0.5f, -108f), // HALVERSON PARK (EastBuildings.cs)
+            Rect.MinMaxRect(196f, -108f, SouthEdgeX - 0.5f, -90f),
         };
 
         // ---------- Vida de calle ----------
@@ -200,10 +200,6 @@ namespace GTAChiraq.Editor
             Semi(group, new Vector3(220f, RoadTop, GantryZ + 3.6f), 270f, true, rng);
             Semi(group, new Vector3(-80f, RoadTop, SouthDockZ + 3.6f), 270f, false, rng);
 
-            // Calles cortadas en el borde este.
-            RoadClosed(group, SouthEdgeX - 1f, GantryZ - 5f, GantryZ + 5f);
-            RoadClosed(group, SouthEdgeX - 1f, SouthDockZ - 5f, SouthDockZ + 5f);
-
             BusDepot(group, rng);
             AutoBodyShop(group, rng);
             SouthVacantLot(group, rng);
@@ -213,7 +209,7 @@ namespace GTAChiraq.Editor
             Warehouse(group, rng);
             PipeYard(group, rng);
             ColdStorage(group, rng);
-            SouthEastLot(group, rng);
+            // El descampado del sureste (SouthEastLot) es ahora HALVERSON PARK, de la zona este.
         }
     }
 }

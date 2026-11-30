@@ -86,10 +86,6 @@ namespace GTAChiraq.Editor
                 SnowMound(group, p, new Vector3(Range(rng, 1.4f, 3.4f), Range(rng, 0.25f, 0.45f), Range(rng, 0.7f, 1.1f)), Range(rng, -8f, 8f));
             }
 
-            // Montón grande al final de la calle, empujado contra las pilonas.
-            for (float z = -halfRoad + 1.5f; z <= halfRoad - 1.5f; z += 2.2f)
-                SnowMound(group, new Vector3(DistrictMaxX - 2.6f + Range(rng, -0.4f, 0.4f), RoadTop, z),
-                    new Vector3(Range(rng, 2f, 3f), Range(rng, 0.6f, 0.9f), Range(rng, 2.2f, 3f)), Range(rng, 0f, 360f));
 
             // Placas de nieve sueltas en el césped.
             for (int i = 0; i < 40; i++)

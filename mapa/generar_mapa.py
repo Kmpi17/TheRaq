@@ -80,7 +80,7 @@ NW_LAWNS = [(-100.5, 226, 3, 248), (13, 226, 100, 248), (-100.5, 258, 100, 288)]
 
 # ---------- Dibujo ----------
 S = 4                                    # píxeles por metro
-X0, X1, Z0, Z1 = -305, 302, -514, 506    # zona del mundo que se dibuja (del canal del sur al terraplén del norte)
+X0, X1, Z0, Z1 = -305, 506, -514, 506    # zona del mundo que se dibuja (del canal del sur al terraplén del norte, y hasta la pared del este)
 
 # ---------- Barrio de casas (PrototypeSceneBuilder.Houses.cs), rectángulos (x0, z0, x1, z1) ----------
 H_ROADS = [(117, 117, 207, 127), (207, 92, 217, 202), (117, 183, 173, 193), (163, 171, 207, 181), (163, 181, 173, 183)]
@@ -807,17 +807,17 @@ label(cx, cz, "CAMPO DE FÚTBOL AMERICANO" + chr(10) + "con pista", F_S, fill=(2
 QUAY, CANAL_FAR = -485, -510
 GANTRY, DOCK, FREIGHT, SIDING_Z = -319, -475, -460, -434.5
 SB_LAWNS = [(-275, -454, -264.5, -90), (-275, QUAY, -264.5, -466), (-249.5, -112, -122, -90), (-166, -280, -122, -112),
-            (-100.5, -311.5, 100, -296.5), (120, -311.5, 300, -108), (196, -108, 300, -90)]
+            (-100.5, -311.5, 100, -296.5), (120, -311.5, 299.5, -108), (196, -108, 299.5, -90)]
 SB_LOTS = [((-247, -300, -170, -118), C["lot"]), ((-247, -452, -122, -329), (112, 100, 86)),
            ((-100.5, -454, -47.5, -326.5), (104, 100, 94)), ((25, -451, 97, -421), (110, 106, 100))]
 SB_SIDEWALKS = [(-103, QUAY, -100.5, -300), (100, QUAY, 103, -300), (-264.5, QUAY, -262, -90), (-252, -470, -249.5, -90),
                 (-47.5, -365, -45, -326.5), (-35, -365, -32.5, -326.5), (5, -405, 100, -402.5), (5, -417.5, 100, -415),
                 (-120, QUAY, -117, -90), (117, QUAY, 120, -90)]
-for x0_, x1_ in ((-249.5, -120), (-100.5, 100), (120, 300)):
+for x0_, x1_ in ((-249.5, -120), (-100.5, 100), (120, 299.5)):
     SB_SIDEWALKS += [(x0_, GANTRY + 5, x1_, GANTRY + 7.5), (x0_, GANTRY - 7.5, x1_, GANTRY - 5), (x0_, DOCK + 5, x1_, DOCK + 7.5),
                      (-262 if x0_ == -249.5 else x0_, QUAY, x1_, DOCK - 5)]
 SB_ROADS = [(-262, -480, -252, -87), (-45, -365, -35, -324), (5, -415, 103, -405)]
-for x0_, x1_ in ((-252, -117), (-103, 103), (117, 300)):
+for x0_, x1_ in ((-252, -117), (-103, 103), (117, 488)):
     SB_ROADS += [(x0_, GANTRY - 5, x1_, GANTRY + 5), (x0_, DOCK - 5, x1_, DOCK + 5)]
 for r in SB_LAWNS:
     box(*r, C["lawn_d"])
@@ -833,13 +833,13 @@ for r_, col in ((52.5, C["sidewalk"]), (50, C["asphalt"]), (40, C["sidewalk"]), 
     d.pieslice([wcx - r_ * S, wcy - r_ * S, wcx + r_ * S, wcy + r_ * S], 90, 180, fill=col)
 d.arc([wcx - 45 * S, wcy - 45 * S, wcx + 45 * S, wcy + 45 * S], 90, 180, fill=C["line"], width=1)
 # Vía de mercancías (lecho, dos vías, pasos a nivel) y apartadero de la fábrica.
-for x0_, x1_ in ((-300, -264.5), (-249.5, -120), (-100, 100), (120, 300)):
+for x0_, x1_ in ((-300, -264.5), (-249.5, -120), (-100, 100), (120, 299.5), (316.5, 475.5), (490.5, X1)):
     box(x0_, FREIGHT - 6, x1_, FREIGHT + 6, (122, 116, 106))
 for tz in (-457.5, -462.5):
-    d.line([px(-300, tz), px(300, tz)], fill=(84, 66, 52), width=4)
+    d.line([px(-300, tz), px(X1, tz)], fill=(84, 66, 52), width=4)
 siding = [(-97, SIDING_Z), (-45, SIDING_Z), (-30, -436.5), (-15, -441), (0, -447), (15, -452.5), (30, -456.4), (45, -457.5)]
 d.line([px(x, z) for x, z in siding], fill=(84, 66, 52), width=4)
-for x in (-257, -110, 110):                                                          # pasos a nivel
+for x in (-257, -110, 110, 308, 483):                                                # pasos a nivel
     for sz, sx in ((1, -1), (-1, 1)):
         dot(x + sx * 7.5, FREIGHT + sz * 7.4, 3, (220, 40, 30), outline=(20, 20, 20))
 for k in range(7):                                                                   # mercancías parado y cisternas
@@ -881,8 +881,10 @@ for x, z in ((-165, -410), (-138, -432)):                                       
     rect(x, z, 4, 5, (220, 150, 30), outline=(40, 30, 10))
 label(-210, -308, "W GANTRY ST", F_S, fill=(255, 255, 255), halo=False)
 label(200, -319, "W GANTRY ST", F_S, fill=(255, 255, 255), halo=False)
+label(360, -319, "W GANTRY ST", F_S, fill=(255, 255, 255), halo=False)
 label(-190, -475, "W DOCK ST", F_S, fill=(255, 255, 255), halo=False)
 label(200, -475, "W DOCK ST", F_S, fill=(255, 255, 255), halo=False)
+label(380, -475, "W DOCK ST", F_S, fill=(255, 255, 255), halo=False)
 label(-257, -200, "S JUDSON" + chr(10) + "AVE", F_S)
 label(-12, -392, "S WHARF RD" + chr(10) + "(curva)", F_S)
 label(60, -410, "S WHARF RD", F_S, fill=(255, 255, 255), halo=False)
@@ -898,7 +900,6 @@ label(52, -365, "almacén" + chr(10) + "(muelles)", F_S)
 label(60, -436, "tubos y perfiles", F_S)
 label(190, -382, "FRIGORÍFICO", F_M)
 label(272, -422, "sal", F_S)
-label(210, -210, "descampado (fase 3: el este)", F_S)
 label(0, -505, "POLÍGONO INDUSTRIAL DEL SUR", F_M)
 label(30, -470, "tren de mercancías: pasa por la vía norte cada pocos minutos", F_S)
 
@@ -1057,7 +1058,7 @@ def poly(pts, fill, outline=None, width=1):
     d.polygon([px(x, z) for x, z in pts], fill=fill, outline=outline, width=width)
 
 
-box(250, -90, X1, 298, C["lawn"])                                                    # al este de las casas: suelo sin nada
+box(250, -90, 299.5, 298, C["lawn_d"])                                               # franja verde al este de las casas
 NB_LAWNS = [(-300, 298, -264.5, NORTH_WALL), (-249.5, 300.5, -120, 381), (-249.5, 409, -120, 483.5),
             (-100.5, 300.5, -47.5, 381), (-32.5, 300.5, ls - 381, 381), (-100.5, 409, -47.5, 483.5),
             (120, 300.5, 204.5, 381), (219.5, 298, 299.5, 381), (219.5, 409, 299.5, 483.5), (120, 409, 204.5, 483.5)]
@@ -1085,7 +1086,7 @@ for x0_, x1_ in ((-120, -116.5), (100, 103), (117, 120)):
     for z0_, z1_ in cuts:
         box(x0_, z0_, x1_, z1_, C["asphalt"])
 # Bulevar: dos calzadas de un sentido (flechas) y mediana con árboles; se abre en los cruces.
-for x0_, x1_ in ((-249.5, -120), (-100.5, -47.5), (-32.5, 100), (120, 204.5), (219.5, 296)):
+for x0_, x1_ in ((-249.5, -120), (-100.5, -47.5), (-32.5, 100), (120, 204.5), (219.5, 299.5), (316.5, 428.5)):
     box(x0_, BLVD_Z - BLVD_MED / 2, x1_, BLVD_Z + BLVD_MED / 2, C["sidewalk"])
     box(x0_ + 0.3, BLVD_Z - BLVD_MED / 2 + 0.3, x1_ - 0.3, BLVD_Z + BLVD_MED / 2 - 0.3, C["lawn_d"])
     for x in range(int(x0_) + 6, int(x1_) - 3, 12):
@@ -1128,7 +1129,7 @@ box(237 - 7.5, 362 - 11.5, 237 + 7.5, 362 + 11.5, C["court"], outline=(230, 230,
 box(219.5, 338.5, 248.5, 341.5, C["path"])
 box(280, 359, 288, 369, (150, 80, 60))
 # Terraplén del tren de mercancías con los dos pasos inferiores de las calles grandes.
-for x0_, x1_ in ((-305, -122), (-98, 98), (122, 305)):
+for x0_, x1_ in ((-305, -122), (-98, 98), (122, X1)):
     box(x0_, NORTH_WALL, x1_, Z1, (122, 116, 106), outline=(60, 55, 50), width=2)
 for x in (-110, 110):
     box(x - 12, NORTH_WALL, x + 12, Z1, (25, 25, 28))
@@ -1162,6 +1163,133 @@ label(250, 476, "iglesia", F_S)
 label(0, 503, "TERRAPLÉN DEL TREN DE MERCANCÍAS (muro de 5.8 m) · pasos inferiores en x = ±110", F_S, fill=(255, 255, 255), halo=False)
 label(-185, 425, "BARRIO NORTE (oeste)", F_M)
 label(160, 395 - 22, "BARRIO NORTE (este)", F_M)
+
+# ---------- Zona este (PrototypeSceneBuilder.East.cs / EastBuildings.cs) y S KINCAID EXPWY (Expressway.cs), x 300…500 ----------
+EAST_WALL, EAST_END = 499.5, 488
+CORLISS, VANCE, RENFREW = (302, 314), (368, 378), (478, 488)
+QUINLAN, OSGOOD, KESSLER_HALF = 200, -145, 6
+EX_X0, EX_X1, EX_W0, EX_W1, EX_MED = 440, 465, 430, 475, 452.5
+EX_SOUTH_PORTAL, EX_NORTH_PORTAL = -452, 483.5
+RAMP_RUN, RAMP_FLAT, RAMP_TAPER = 82.35, 20, 15
+EX_RAMPS = [(381, -1), (9, 1), (-9, -1), (-311.5, 1), (-326.5, -1)]               # (borde de la calle, hacia dónde baja)
+EX_WIDE = [(381 - RAMP_RUN - RAMP_FLAT, 409, True, False), (-9 - RAMP_RUN - RAMP_FLAT, 9 + RAMP_RUN + RAMP_FLAT, True, True),
+           (-326.5 - RAMP_RUN - RAMP_FLAT, -311.5 + RAMP_RUN + RAMP_FLAT, True, True)]
+EX_BRIDGES = [(381, 409), (192.5, 207.5), (-9, 9), (-152.5, -137.5), (-326.5, -311.5)]
+E_SPANS = [(-470, -324), (-314, -150), (-140, -6), (6, 195), (205, 384), (406, 486)]
+E_LAWNS = [(316.5, 409, 428.5, 444), (316.5, 449, 428.5, 483.5), (316.5, 207.5, 338.5, 381), (343.5, 207.5, 365.5, 381),
+           (380.5, 207.5, 402.5, 381), (407.5, 207.5, 428.5, 381), (316.5, 9, 338.5, 192.5), (343.5, 9, 365.5, 192.5),
+           (380.5, 9, 402.5, 192.5), (407.5, 9, 428.5, 192.5), (316.5, -137.5, 428.5, -9),
+           (490.5, -454, EAST_WALL, 483.5), (488, 486, EAST_WALL, 496), (430, -452, 440, 483.5), (465, -452, 475, 483.5)]
+E_ALLEYS = [(316.5, 444, 428.5, 449), (338.5, 207.5, 343.5, 381), (402.5, 207.5, 407.5, 381), (338.5, 9, 343.5, 192.5),
+            (402.5, 9, 407.5, 192.5), (316.5, -46, 428.5, -41), (316.5, -105.5, 428.5, -100.5)]
+for r in E_LAWNS:
+    box(*r, C["lawn_d"])
+box(299.5, -470, 316.5, 483.5, C["sidewalk"])                                         # aceras de Corliss
+box(475, -470, 490.5, 483.5, C["sidewalk"])                                           # y de Renfrew
+box(365.5, 9, 380.5, 381, C["sidewalk"])                                              # y de Vance
+box(428.5, -452, 430, 483.5, C["sidewalk"])
+for z0_, z1_ in ((QUINLAN - 7.5, QUINLAN + 7.5), (OSGOOD - 7.5, OSGOOD + 7.5), (-9, 9), (381, 409), (483.5, 498.5),
+                 (-326.5, -311.5), (-472.5, -467.5)):
+    box(299.5, z0_, 490.5, z1_, C["sidewalk"])
+box(299.5, QUAY, EAST_WALL, DOCK - 5, C["sidewalk"])
+for r in E_ALLEYS:
+    box(*r, C["alley"])
+for z0_, z1_ in E_SPANS:                                                               # calzadas norte–sur
+    for x0_, x1_ in (CORLISS, RENFREW):
+        box(x0_, z0_, x1_, z1_, C["asphalt"])
+for z0_, z1_ in ((6, 195), (205, 384)):
+    box(VANCE[0], z0_, VANCE[1], z1_, C["asphalt"])
+for x0_, x1_ in (CORLISS, RENFREW):
+    box(x0_, BLVD_Z - BLVD_HALF, x1_, BLVD_Z + BLVD_HALF, C["asphalt"])
+    box(x0_, PRESCOTT[0], x1_, PRESCOTT[1], C["asphalt"])
+for zc in (QUINLAN, OSGOOD):                                                           # calzadas este–oeste
+    box(CORLISS[0], zc - 5, EAST_END, zc + 5, C["asphalt"])
+box(250, -KESSLER_HALF, EAST_END, KESSLER_HALF, C["asphalt"])
+box(299.5, BLVD_Z - BLVD_HALF, EAST_END, BLVD_Z + BLVD_HALF, C["asphalt"])
+box(316.5, BLVD_Z - BLVD_MED / 2, 428.5, BLVD_Z + BLVD_MED / 2, C["sidewalk"])
+box(316.8, BLVD_Z - BLVD_MED / 2 + 0.3, 428.2, BLVD_Z + BLVD_MED / 2 - 0.3, C["lawn_d"])
+for x in range(322, 426, 12):
+    dot(x, BLVD_Z, 3, C["tree"])
+box(299.5, PRESCOTT[0], EAST_END, PRESCOTT[1], C["asphalt"])
+for zc in (GANTRY, DOCK):
+    box(299.5, zc - 5, EAST_END, zc + 5, C["asphalt"])
+box(299.5, FREIGHT - 6, 316.5, FREIGHT + 6, (122, 116, 106))                           # la vía cruza Corliss y Renfrew a nivel
+box(475.5, FREIGHT - 6, 490.5, FREIGHT + 6, (122, 116, 106))
+for tz in (-457.5, -462.5):
+    d.line([px(299.5, tz), px(X1, tz)], fill=(84, 66, 52), width=4)
+# Centro comercial EASTGATE, nave logística y parque con lago helado.
+box(316.5, -309, 380, -152.5, C["lot"])
+box(316.5, -452, 428.5, -326.5, C["lot"])
+box(122, -309.5, 297.5, -110, C["lawn_d"])
+d.ellipse([px(212 - 52.5, -208 + 38.5), px(212 + 52.5, -208 - 38.5)], fill=(120, 105, 85))
+d.ellipse([px(212 - 50, -208 + 36), px(212 + 50, -208 - 36)], fill=(205, 222, 232), outline=(150, 170, 185), width=2)
+d.ellipse([px(212 - 57, -208 + 43), px(212 + 57, -208 - 43)], outline=C["path"], width=int(2.4 * S))
+# Autopista: trinchera (estrecha y ancha), rampas, puentes, túneles.
+EX_FLOOR = (88, 88, 94)
+box(EX_X0, EX_SOUTH_PORTAL, EX_X1, EX_NORTH_PORTAL, EX_FLOOR)
+for z0_, z1_, ts, tn in EX_WIDE:
+    box(EX_W0, z0_, EX_W1, z1_, EX_FLOOR)
+    for edge, away, has in ((z0_, -1, ts), (z1_, 1, tn)):
+        if has:
+            poly([(EX_W0, edge), (EX_X0, edge + away * RAMP_TAPER), (EX_X1, edge + away * RAMP_TAPER), (EX_W1, edge)], EX_FLOOR)
+    for x0_, x1_ in ((EX_W0, EX_W0 + 1), (EX_W1 - 1, EX_W1)):
+        box(x0_, z0_, x1_, z1_, (60, 60, 62))
+for zt, dz in EX_RAMPS:                                                                # rampas (más claras arriba)
+    for x0_, x1_ in ((431, 441), (464, 474)):
+        for k in range(6):
+            a, b = zt + dz * RAMP_RUN * k / 6, zt + dz * RAMP_RUN * (k + 1) / 6
+            shade = int(150 - k * 10)
+            box(x0_, min(a, b), x1_, max(a, b), (shade, shade, shade + 4))
+for x0_, x1_ in ((EX_X0, EX_X0 + 1), (EX_X1 - 1, EX_X1)):
+    box(x0_, EX_SOUTH_PORTAL, x1_, EX_NORTH_PORTAL, (60, 60, 62))
+box(EX_MED - 0.4, EX_SOUTH_PORTAL, EX_MED + 0.4, EX_NORTH_PORTAL, (200, 200, 195))
+for z0_, z1_ in EX_BRIDGES:
+    wide = any(w[0] - 0.01 <= z0_ and z1_ <= w[1] + 0.01 for w in EX_WIDE)
+    box(EX_W0 if wide else EX_X0, z0_, EX_W1 if wide else EX_X1, z1_, (150, 148, 140), outline=(40, 40, 40), width=2)
+    box(EX_W0 if wide else EX_X0, z0_ + 1.5, EX_W1 if wide else EX_X1, z1_ - 1.5, C["asphalt"])
+for z0_, z1_ in ((QUAY, EX_SOUTH_PORTAL), (EX_NORTH_PORTAL, Z1)):                       # túneles (techo)
+    tx0_, ty0_ = px(EX_X0, z1_)
+    tx1_, ty1_ = px(EX_X1, z0_)
+    for k in range(0, int(ty1_ - ty0_), 10):
+        for x_ in (tx0_, tx1_):
+            d.line([(x_, ty0_ + k), (x_, ty0_ + k + 5)], fill=(30, 30, 30), width=2)
+for z in range(-440, 480, 40):
+    if not any(a - 2 < z < b + 2 for a, b in EX_BRIDGES):
+        label(EX_MED - 5.5, z, "↓", F_S, fill=(230, 230, 230), halo=False)
+        label(EX_MED + 5.5, z, "↑", F_S, fill=(230, 230, 230), halo=False)
+# Pared antirruido del borde y horizonte.
+box(EAST_WALL, Z0, X1, Z1, (150, 150, 148))
+box(EAST_WALL, QUAY, EAST_WALL + 0.8, Z1, (60, 60, 62))
+box(EAST_WALL - 0.5, FREIGHT - 6, X1, FREIGHT + 6, (122, 116, 106))
+# Huellas de la zona este (filas, locales, centro comercial, nave, caseta del parque).
+if footprints.exists():
+    for e in json.loads(footprints.read_text(encoding="utf-8"))["edificios"]:
+        xs = [x for x, _ in e["esquinas"]]
+        zs = [z for _, z in e["esquinas"]]
+        in_park = min(xs) > 120 and max(zs) < -100 and min(zs) > -312
+        if min(xs) < 299 and not in_park:
+            continue
+        pts = [px(x, z) for x, z in e["esquinas"]]
+        if e["tipo"] == "solar":
+            d.polygon(pts, fill=C["weeds"] + (110,), outline=C["weeds"])
+        elif e["tipo"] != "aparcamiento":
+            d.polygon(pts, fill=kind_color.get(e["tipo"], C["house"]), outline=(40, 20, 15))
+for x, z in ((318.5, -246), (424, 60), (424, 150), (495, 250), (495, -230)):          # poste del centro y vallas
+    rect(x, z, 3, 3, (200, 170, 40), outline=(40, 30, 10))
+box(372.5 - 6, -73.25 - 10, 372.5 + 6, -73.25 + 10, C["court"], outline=(230, 230, 230), width=2)
+label(308, 300, "S CORLISS" + chr(10) + "AVE", F_S, fill=(255, 255, 255), halo=False)
+label(373, 120, "S VANCE" + chr(10) + "AVE", F_S, fill=(255, 255, 255), halo=False)
+label(483, 120, "S RENFREW" + chr(10) + "AVE", F_S, fill=(255, 255, 255), halo=False)
+label(372, QUINLAN, "W QUINLAN ST", F_S, fill=(255, 255, 255), halo=False)
+label(372, OSGOOD, "W OSGOOD ST", F_S, fill=(255, 255, 255), halo=False)
+label(345, 0, "W KESSLER CT", F_S, fill=(255, 255, 255), halo=False)
+label(452.5, 330, "S KINCAID" + chr(10) + "EXPWY", F_M)
+label(348, -232, "EASTGATE" + chr(10) + "CENTER", F_M)
+label(404, -270, "DISCOUNT" + chr(10) + "CENTER", F_S)
+label(370, -400, "nave" + chr(10) + "logística", F_S)
+label(212, -208, "HALVERSON PARK" + chr(10) + "(lago helado)", F_M)
+label(275, 140, "franja verde", F_S)
+label(372, 465, "ZONA ESTE", F_M)
 
 # ---------- Spawns ----------
 for x in (-8.5, -7, -5.5, -4, -2.5, -1):                                             # objetos para recoger (Training.cs)

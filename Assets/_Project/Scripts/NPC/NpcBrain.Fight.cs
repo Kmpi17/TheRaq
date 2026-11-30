@@ -497,9 +497,13 @@ namespace GTAChiraq
             }
         }
 
+        /// <summary>Cuándo disparó por última vez (para el retroceso del arma en <c>NpcAnimator</c>).</summary>
+        public float LastShotTime { get; private set; } = -10f;
+
         void Shoot(Vector3 aimAt, float distance)
         {
             float now = Time.time;
+            LastShotTime = now;
             var def = WeaponDef;
             var origin = muzzle ? muzzle.position : transform.position + Vector3.up * 1.4f + transform.forward * 0.5f;
             bool moving = agent.enabled && agent.velocity.sqrMagnitude > 0.3f;

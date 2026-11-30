@@ -25,6 +25,11 @@ namespace GTAChiraq
         Vector3 pelvisRest, modelRest;
         NpcBrain brain;
 
+        bool twoHandCarry, onShoulder;
+        HandPoser poser;
+        readonly float[] ikW = new float[2];
+        readonly bool[] handIk = new bool[2]; // arma de dos manos bajada: cruzada delante del cuerpo; el bate, al hombro (WeaponHold)
+        float twoHandW;
         float phase, moveBlend, jogBlend, weight, weightTarget = 1f, nextWeightSwap, lookYaw, lookTarget, nextLook, fall, gestureSeed;
 
         // Clips de Mixamo, respingo y combate.
@@ -32,6 +37,22 @@ namespace GTAChiraq
         JointClip clipDie, clipWalkDie, deathClip;
         readonly JointPose clipPose = new();
         float deathStart, lastSpeed, crawlPhase, proneBlend;
+        FootIk footIk;
+        Vector3 hitPelvis;
+        // Reposo y comportamientos (2026-11-30, fase 5): «Breathing Idle» desfasado y a su ritmo, fumar, apoyarse en
+        // la pared y asentir hablando. Y LOD de animación: lejos o fuera de cámara se anima uno de cada N fotogramas.
+        JointClip clipBreath;
+        float breathOffset, breathRate = 1f, nextPuff, puffStart = -10f, wallDist = -1f, nextWallCheck, lodDt;
+        bool smoker;
+        int lodPhase;
+        Transform cigarette;
+        Renderer[] renderers;
+        static Material cigaretteMat, emberMat;
+        const float PuffSeconds = 2.4f;
+        /// <summary>A partir de aquí (de la cámara) se anima cada 2 fotogramas; desde <see cref="LodFar"/>, cada 4; sin verse, cada 8.</summary>
+        public const float LodNear = 40f, LodFar = 70f;
+        /// <summary>Hasta dónde (de la cámara) llevan IK de pies los NPC.</summary>
+        public const float FootIkRange = 25f;
         bool diedDowned, wasDowned, wasKnocked;
         Health health;
         readonly HitReaction hitReaction = new();
@@ -52,6 +73,7 @@ namespace GTAChiraq
             spine = Find("Columna");
             head = Find("Craneo");
             pistol = Find("Pistola");
+            poser = model ? model.GetComponentInChildren<HandPoser>(true) : null;
             string[] sides = { "Izq", "Der" };
             for (int i = 0; i < 2; i++)
             {
@@ -70,6 +92,8 @@ namespace GTAChiraq
             }
             pelvisRest = pelvis.localPosition;
             modelRest = model.localPosition;
+            footIk = new FootIk(transform, pelvis, hip, knee, ankle);
+            if (!GetComponent<Footsteps>()) gameObject.AddComponent<Footsteps>();
             gestureSeed = Random.Range(0f, 100f);
             clips = new ClipLocomotion();
             clipDie = JointClips.First("Dying", "Falling Back Death", "Death From The Back");
@@ -78,6 +102,88 @@ namespace GTAChiraq
             if (health) health.Damaged += OnDamaged;
             nextWeightSwap = Random.Range(1f, 6f);
             phase = Random.Range(0f, Mathf.PI * 2f);
+            clipBreath = JointClips.Get("Breathing Idle");
+            breathOffset = Random.value;
+            breathRate = Random.Range(0.8f, 1.2f);
+            smoker = Random.value < 0.35f;
+            nextPuff = Time.time + Random.Range(2f, 9f);
+            lodPhase = Random.Range(0, 8);
+            renderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        }
+
+        /// <summary>El cigarro en los dedos de la derecha (se crea la primera vez que fuma).</summary>
+        void ShowCigarette(bool show)
+        {
+            if (!show)
+            {
+                if (cigarette) cigarette.gameObject.SetActive(false);
+                return;
+            }
+            if (!cigarette && hand[1])
+            {
+                if (!cigaretteMat)
+                {
+                    var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                    if (!shader) shader = Shader.Find("Unlit/Color");
+                    cigaretteMat = new Material(shader) { color = new Color(0.93f, 0.92f, 0.88f) };
+                    emberMat = new Material(shader) { color = new Color(1f, 0.45f, 0.12f) };
+                    if (cigaretteMat.HasProperty("_BaseColor")) cigaretteMat.SetColor("_BaseColor", cigaretteMat.color);
+                    if (emberMat.HasProperty("_BaseColor")) emberMat.SetColor("_BaseColor", emberMat.color);
+                }
+                var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(c.GetComponent<Collider>());
+                c.name = "Cigarro";
+                c.GetComponent<Renderer>().sharedMaterial = cigaretteMat;
+                c.transform.SetParent(hand[1], false);
+                // Entre el índice y el corazón, saliendo hacia delante de la mano.
+                c.transform.localPosition = GripCenter(1) + new Vector3(0f, -0.03f, 0.03f);
+                c.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                c.transform.localScale = new Vector3(0.009f, 0.03f, 0.009f);
+                var e = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(e.GetComponent<Collider>());
+                e.GetComponent<Renderer>().sharedMaterial = emberMat;
+                e.transform.SetParent(c.transform, false);
+                e.transform.localPosition = new Vector3(0f, 1f, 0f);
+                e.transform.localScale = new Vector3(1.1f, 0.25f, 1.1f);
+                cigarette = c.transform;
+            }
+            if (cigarette) cigarette.gameObject.SetActive(true);
+        }
+
+        /// <summary>0–1: cuánto lleva la mano a la boca (una calada cada 6–14 s, de <see cref="PuffSeconds"/>).</summary>
+        float Puff(float t)
+        {
+            if (t > nextPuff)
+            {
+                puffStart = t;
+                nextPuff = t + PuffSeconds + Random.Range(6f, 14f);
+            }
+            float u = (t - puffStart) / PuffSeconds;
+            if (u < 0f || u > 1f) return 0f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.3f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.35f));
+        }
+
+        /// <summary>Lo que hace en su sitio que admite fumar o apoyarse (de pie, sin arma).</summary>
+        static bool Loitering(NpcActivity a) => a is NpcActivity.Hangout or NpcActivity.Wait or NpcActivity.Sell;
+
+        /// <summary>Distancia a una pared justo detrás (para apoyarse), o −1. Se mira cada 2–3 s.</summary>
+        float WallBehind(float t)
+        {
+            if (t < nextWallCheck) return wallDist;
+            nextWallCheck = t + 2f + Random.value;
+            wallDist = -1f;
+            var from = transform.position + Vector3.up * 1.1f;
+            if (Physics.Raycast(from, -transform.forward, out var hit, 0.85f, FootIk.Mask, QueryTriggerInteraction.Ignore)
+                && Vector3.Dot(hit.normal, transform.forward) > 0.8f && !hit.collider.GetComponentInParent<VehicleController>())
+                wallDist = hit.distance;
+            return wallDist;
+        }
+
+        bool Visible()
+        {
+            foreach (var r in renderers)
+                if (r && r.isVisible) return true;
+            return renderers.Length == 0;
         }
 
         void OnDestroy()
@@ -102,7 +208,18 @@ namespace GTAChiraq
 
         void LateUpdate()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            // LOD de animación: lejos o fuera de cámara no se anima todos los fotogramas (el tiempo se acumula).
+            lodDt += Time.deltaTime;
+            var lodCam = Camera.main;
+            if (lodCam && !brain.Dead)
+            {
+                float d2 = (lodCam.transform.position - transform.position).sqrMagnitude;
+                int every = !Visible() ? 8 : d2 > LodFar * LodFar ? 4 : d2 > LodNear * LodNear ? 2 : 1;
+                if (every > 1 && (Time.frameCount + lodPhase) % every != 0) return;
+            }
+            footIk?.Restore();
+            float dt = Mathf.Max(Mathf.Min(lodDt, 0.25f), 1e-4f);
+            lodDt = 0f;
             float k = 1f - Mathf.Exp(-sharpness * dt);
             float t = Time.time;
             hitReaction.Tick(dt);
@@ -188,7 +305,7 @@ namespace GTAChiraq
             float[] kneeA = { g.KneeL, g.KneeR };
             float[] ankleA = new float[2];
             float[] spread = { 3f * idle, 3f * idle };
-            float drop = g.Bob, swayX = g.SwayX, roll = g.PelvisRoll * 1.3f;
+            float drop = g.Bob, swayX = g.SwayX, roll = g.PelvisRoll * 1.3f, leanBack = 0f;
             float lean = g.Lean * Mathf.Max(0f, ahead) + breathe + 2f;
             float headPitch = -g.Lean * 0.7f * Mathf.Max(0f, ahead) - 2f;
             bool locomotion = false;
@@ -297,6 +414,23 @@ namespace GTAChiraq
                 }
                 else if (atSpot && activity == NpcActivity.Warm) lean += 10f; // inclinado sobre el fuego
                 else if (atSpot && activity == NpcActivity.Mourn) headPitch = 22f; // cabeza gacha
+                if (relaxed && atSpot && !brain.PistolOut && Loitering(activity))
+                {
+                    // Apoyado en la pared de detrás: la espalda contra ella y un pie en la pared (el derecho).
+                    float wall = WallBehind(t);
+                    if (wall > 0f)
+                    {
+                        leanBack = Mathf.Clamp(wall - 0.32f, 0f, 0.35f);
+                        lean -= 7f;
+                        hipA[1] = -28f;
+                        kneeA[1] = 88f;
+                    }
+                    // Fumando: en cada calada la cabeza se echa un poco atrás.
+                    if (smoker) headPitch -= 7f * Puff(t);
+                    // Hablando en corro: asiente al hablar.
+                    if (activity == NpcActivity.Hangout && Mathf.PerlinNoise(t * 0.7f, gestureSeed) >= 0.5f)
+                        headPitch += Mathf.Sin(t * 5.3f + gestureSeed) * 3.5f;
+                }
                 for (int i = 0; i < 2; i++)
                 {
                     float foot = (i == 0 ? g.FootL : g.FootR) * ahead;
@@ -334,11 +468,23 @@ namespace GTAChiraq
                 var dir = new Vector3(local.x, 0f, local.z);
                 if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
                 bool weaponUp = brain.PistolOut && (aiming || brain.Current == NpcBrain.State.Combat);
-                clips.Update(dir.normalized, speed, jogBlend, 0f, weaponUp, wounds != null ? wounds.Limp : 0f, wounds != null ? wounds.LimpSide : 0, dt);
+                clips.Update(dir.normalized, speed, jogBlend, 0f, weaponUp, wounds != null ? wounds.Limp : 0f, wounds != null ? wounds.LimpSide : 0, dt,
+                    relaxed: !weaponUp && !aiming);
                 clipPose.CopyFrom(clips.Pose);
                 legsW = moveBlend;
                 torsoW = aiming ? 0.3f * moveBlend : moveBlend;
                 armsW = aiming || cower || brain.HandsUp || brain.PunchExtend > 0.01f ? 0f : moveBlend;
+            }
+            else if (locomotion && relaxed && clipBreath && !(atSpot && activity == NpcActivity.Warm))
+            {
+                // Quieto: «Breathing Idle» por debajo (respira, carga el peso), cada uno en su punto y a su ritmo; encima
+                // siguen mirar alrededor y lo que hagan las manos en su sitio.
+                clipPose.Sample(clipBreath, Mathf.Repeat(t * breathRate / Mathf.Max(0.1f, clipBreath.length) + breathOffset, 1f));
+                clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
+                float w = idle * (leanBack > 0f ? 0.3f : 0.75f);
+                legsW = w;
+                torsoW = w;
+                armsW = w;
             }
             // Puñetazo: un golpe de los clips de boxeo en el tronco y los brazos, alternando las manos.
             boxing = false;
@@ -352,11 +498,23 @@ namespace GTAChiraq
             }
             float kLegs = Mathf.Lerp(k, 1f, legsW * 0.7f), kTorso = Mathf.Lerp(k, 1f, torsoW * 0.7f);
 
-            var pelvisTarget = Vector3.Lerp(pelvisRest + new Vector3(swayX, drop, 0f), clipPose.Pelvis, legsW);
-            pelvis.localPosition = Vector3.Lerp(pelvis.localPosition, pelvisTarget, kLegs);
+            var pelvisTarget = Vector3.Lerp(pelvisRest + new Vector3(swayX, drop, -leanBack), clipPose.Pelvis + new Vector3(0f, 0f, -leanBack), legsW);
+            // El tambaleo del golpe va aparte del suavizado: se quita el del fotograma anterior y se pone el de ahora.
+            pelvis.localPosition = Vector3.Lerp(pelvis.localPosition - hitPelvis, pelvisTarget, kLegs) + hitReaction.Pelvis;
+            hitPelvis = hitReaction.Pelvis;
             Blend(pelvis, Mix(Bone.Pelvis, Quaternion.Euler(0f, g.PelvisYaw * Mathf.Abs(ahead), roll), legsW), kLegs);
+            // Apuntando, cada arma a su manera (WeaponHold): con la de culata, el tronco adelante y la mejilla en el arma.
+            var hold = WeaponHold.Style(brain.WeaponId);
+            float headRoll = roll * 0.4f;
+            if (aiming)
+            {
+                var (aimLean, aimHead, aimRoll) = WeaponHold.AimBody(hold);
+                lean += aimLean;
+                headPitch += aimHead;
+                headRoll += aimRoll;
+            }
             Blend(spine, hitReaction.Spine * Mix(Bone.Spine, Quaternion.Euler(lean, g.SpineYaw * Mathf.Abs(ahead), -roll * 1.5f), torsoW), kTorso);
-            if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, lookYaw - g.SpineYaw * Mathf.Abs(ahead), roll * 0.4f), torsoW * 0.6f), kTorso);
+            if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, lookYaw - g.SpineYaw * Mathf.Abs(ahead), headRoll), torsoW * 0.6f), kTorso);
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? -1f : 1f;
@@ -365,17 +523,43 @@ namespace GTAChiraq
                 if (ankle[i]) Blend(ankle[i], Mix(Side(Bone.AnkleL, i), Quaternion.Euler(ankleA[i], 0f, 0f), legsW), kLegs);
             }
 
+            // Pies en el suelo (bordillos, escalones): solo de pie y cerca de la cámara (dos rayos por NPC y fotograma).
+            var cam = Camera.main;
+            bool nearCam = cam && (cam.transform.position - transform.position).sqrMagnitude < FootIkRange * FootIkRange;
+            footIk?.Apply(nearCam && !dead && !downed && !knocked && !sitting && action == null && fall < 0.01f && proneBlend < 0.01f ? 1f : 0f, dt);
+
             // ---------- Pistola: levantada a la altura del hombro al apuntar; si no, en la mano, hacia el suelo ----------
             bool pistolOut = pistol && pistol.gameObject.activeInHierarchy && !dead && proneBlend < 0.5f;
+            twoHandCarry = pistolOut && !aiming && !brain.Reloading && WeaponHold.TwoHandCarry(hold);
+            onShoulder = pistolOut && !aiming && !brain.Punching && brain.WeaponId == null && WeaponHold.ShoulderCarry(brain.MeleeId);
             if (pistolOut)
             {
                 float shoulderY = shoulder[1] ? model.InverseTransformPoint(shoulder[1].position).y + 0.03f : 1.45f;
                 var pivot = new Vector3(0.1f, shoulderY, 0f);
-                var pose = aiming ? pivot + Quaternion.Euler(brain.AimPitch, 0f, 0f) * new Vector3(0.06f, 0.04f, 0.66f) : new Vector3(0.3f, shoulderY - 0.47f, 0.16f);
+                // Al disparar, el arma salta atrás y arriba y vuelve.
+                var (kickBack, kickDeg) = WeaponHold.Recoil(hold, brain.WeaponId);
+                float kick = Mathf.Clamp01(1f - (Time.time - brain.LastShotTime) * 7f);
+                kick *= kick;
+                var pose = aiming
+                    ? pivot + Quaternion.Euler(brain.AimPitch, 0f, 0f) * (WeaponHold.AimOffset(hold) + Vector3.back * (kickBack * kick))
+                    : new Vector3(0.3f, shoulderY - 0.47f, 0.16f);
                 if (brain.Reloading) pose += Vector3.down * 0.25f;
                 float follow = 1f - Mathf.Exp(-16f * dt);
                 pistol.localPosition = Vector3.Lerp(pistol.localPosition, pose, follow);
-                pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(aiming ? brain.AimPitch : 55f, 0f, 0f), follow);
+                pistol.localRotation = Quaternion.Slerp(pistol.localRotation, Quaternion.Euler(aiming ? brain.AimPitch - kickDeg * kick : 55f, 0f, 0f), follow);
+            }
+            // Las de dos manos bajadas: cruzadas delante del cuerpo (corriendo, sobre el pecho), con la columna.
+            twoHandW = Mathf.MoveTowards(twoHandW, twoHandCarry || onShoulder ? 1f : 0f, 6f * dt);
+            if (pistolOut && twoHandW > 0f && spine)
+            {
+                WeaponHold.Carry(jogBlend, out var carryPos, out var carryRot);
+                if (onShoulder)
+                {
+                    carryPos = WeaponHold.ShoulderPos;
+                    carryRot = Quaternion.Euler(WeaponHold.ShoulderEuler);
+                }
+                pistol.SetPositionAndRotation(Vector3.Lerp(pistol.position, spine.TransformPoint(carryPos), twoHandW),
+                    Quaternion.Slerp(pistol.rotation, spine.rotation * carryRot, twoHandW));
             }
 
             // ---------- Brazos ----------
@@ -385,6 +569,12 @@ namespace GTAChiraq
                 float swing = (i == 0 ? g.ShoulderL : g.ShoulderR) * Mathf.Max(0.25f, Mathf.Abs(ahead));
                 var sh = Quaternion.Euler(swing + Mathf.Sin(t * 1.6f + i) * 2f * idle, 0f, side * 7f);
                 var el = Quaternion.Euler((i == 0 ? g.ElbowL : g.ElbowR) - 14f * idle, 0f, 0f);
+                if (i == 1 && pistolOut && !aiming && !twoHandCarry && !onShoulder)
+                {
+                    // El brazo del arma bajada: menos balanceo y el codo menos cerrado (el arma, baja al costado).
+                    sh = Quaternion.Euler(swing * 0.55f + Mathf.Sin(t * 1.6f + i) * 2f * idle, 0f, side * 7f);
+                    el = Quaternion.Euler(Mathf.Max(((i == 0 ? g.ElbowL : g.ElbowR) - 14f * idle) * 0.55f, -42f), 0f, 0f);
+                }
                 bool ik = false;
                 if (dead)
                 {
@@ -398,45 +588,110 @@ namespace GTAChiraq
                     sh = Quaternion.Euler(-150f + 28f * c, 0f, side * 14f);
                     el = Quaternion.Euler(-25f - 35f * Mathf.Max(0f, -c), 0f, 0f);
                 }
-                else if (HandTarget(i, aiming, cower, atSpot, sitting, activity, pistolOut, downed, surrender, out var target))
+                else if (HandTarget(i, aiming, cower, atSpot, sitting, activity, pistolOut, downed, surrender, out var target, out var handRot))
                 {
-                    SolveArm(i, target, out sh, out el);
+                    // IK con la mano orientada (ArmRig): con un arma, la palma al mango.
+                    ArmRig.Solve(shoulder[i], elbow[i], hand[i], side, target, handRot, ArmRig.DefaultPole(side), out sh, out el, out var hl);
+                    handLocalIk = handRot.HasValue ? hl : Quaternion.identity;
                     ik = true;
                 }
-                float armW = i == 1 && pistolOut && !aiming ? 0f : armsW;
+                handIk[i] = ik;
+                bool lowered = i == 1 && pistolOut && !aiming && !ik;
+                float armW = lowered ? 0f : armsW;
                 if (armW > 0f && !ik)
                 {
                     sh = Mix(Side(Bone.ShoulderL, i), sh, armW);
                     el = Mix(Side(Bone.ElbowL, i), el, armW);
                 }
                 sh = hitReaction.Shoulder(i) * sh;
+                var handLocal = ik ? handLocalIk : armW <= 0f ? Quaternion.identity : Mix(Side(Bone.HandL, i), Quaternion.identity, armW);
+
+                ikW[i] = Mathf.MoveTowards(ikW[i], ik ? 1f : 0f, 7f * dt);
                 float kArm = Mathf.Min(1f, Mathf.Lerp(k * 1.6f, 1f, armW * 0.7f));
+                if (ik) kArm = Mathf.Lerp(kArm, 1f, ikW[i]); // con IK, clavado al objetivo (la mano no se suelta del arma)
                 Blend(shoulder[i], sh, kArm);
                 if (elbow[i]) Blend(elbow[i], el, kArm);
-                if (hand[i]) Blend(hand[i], ik || armW <= 0f ? Quaternion.identity : Mix(Side(Bone.HandL, i), Quaternion.identity, armW), kArm);
+                // El arma bajada, con el cañón adelante y abajo, se balancee como se balancee el brazo.
+                if (lowered && elbow[i])
+                    handLocal = WeaponHold.LoweredHand(elbow[i].rotation, WeaponHold.LoweredGun(model.rotation, jogBlend),
+                        WeaponModels.GripPose(brain.WeaponId ?? brain.MeleeId).rotation);
+                if (hand[i]) Blend(hand[i], handLocal, kArm);
             }
 
-            // Pistola bajada: en la mano derecha.
-            if (pistolOut && !aiming && hand[1])
+            // Arma bajada: en la mano derecha, empuñada por su agarre (las de dos manos van cruzadas, con las dos manos).
+            if (pistolOut && !aiming && !twoHandCarry && !onShoulder && hand[1] && !handIk[1])
             {
-                pistol.rotation = hand[1].rotation * Quaternion.Euler(28f, 0f, 0f);
-                pistol.position = hand[1].TransformPoint(new Vector3(0f, -0.055f, 0.005f)) - pistol.TransformVector(new Vector3(0f, -0.07f, -0.04f));
+                var gripPose = WeaponModels.GripPose(brain.WeaponId ?? brain.MeleeId);
+                var rot = hand[1].rotation * Quaternion.Inverse(gripPose.rotation);
+                pistol.rotation = rot;
+                pistol.position = hand[1].TransformPoint(GripCenter(1)) - rot * gripPose.position;
             }
+            ShowCigarette(smoker && atSpot && Loitering(activity) && !pistolOut && !dead && !cower && !brain.HandsUp);
+            UpdateFingers(dead, aiming, pistolOut, cower, activity, atSpot, dt);
         }
 
-        bool HandTarget(int i, bool aiming, bool cower, bool atSpot, bool sitting, NpcActivity activity, bool pistolOut, bool downed, bool surrender, out Vector3 target)
+        Quaternion handLocalIk = Quaternion.identity;
+
+        Vector3 GripCenter(int i) => poser ? poser.GripCenter(i) : HandPoser.DefaultGripCenter;
+
+        bool GripGoal(int i, Pose grip, out Vector3 wrist, out Quaternion? rotation)
+        {
+            var rot = pistol.rotation * grip.rotation;
+            rotation = rot;
+            wrist = ArmRig.WristFor(pistol.TransformPoint(grip.position), rot, GripCenter(i));
+            return true;
+        }
+
+        /// <summary>Postura de los dedos (HandPoser): el arma empuñada, la de apoyo, puños, manos arriba, calentándose…</summary>
+        void UpdateFingers(bool dead, bool aiming, bool pistolOut, bool cower, NpcActivity activity, bool atSpot, float dt)
+        {
+            if (!poser) return;
+            string held = brain.WeaponId ?? brain.MeleeId;
+            bool melee = held != null && WeaponHold.Style(held) == HoldStyle.Melee;
+            var loose = new FingerPose(0.3f * jogBlend, 0.42f * jogBlend, 0.3f * jogBlend); // corriendo, el puño suelto
+            for (int i = 0; i < 2; i++)
+            {
+                FingerPose pose = loose;
+                if (dead) pose = new FingerPose(0f, 0f, 0f, 0.3f);
+                else if (boxing || brain.PunchExtend > 0.01f && !pistolOut) pose = FingerPose.Fist;
+                else if (pistolOut && i == 1)
+                {
+                    float kick = Mathf.Clamp01(1f - (Time.time - brain.LastShotTime) * 7f);
+                    pose = melee ? FingerPose.Handle
+                        : aiming ? FingerPose.Lerp(FingerPose.GunTrigger, FingerPose.Fist, 0.12f * kick)
+                        : FingerPose.GunReady;
+                }
+                else if (pistolOut && i == 0 && handIk[i]) pose = melee ? FingerPose.Handle : FingerPose.Support;
+                else if (brain.HandsUp) pose = FingerPose.Flat;
+                else if (i == 1 && cigarette && cigarette.gameObject.activeSelf) pose = new FingerPose(0.3f, 0.55f, 0.35f); // el cigarro entre los dedos
+                else if (cower) pose = new FingerPose(0.2f, 0.25f, 0.1f, 0.3f);
+                else if (atSpot && activity == NpcActivity.Warm) pose = new FingerPose(0f, 0f, 0f, 0.7f);
+                else if (atSpot && activity is NpcActivity.Sell or NpcActivity.Wait) pose = new FingerPose(0.3f, 0.35f, 0.3f);
+                poser.Set(i, pose);
+            }
+            poser.Apply(dt);
+        }
+
+        bool HandTarget(int i, bool aiming, bool cower, bool atSpot, bool sitting, NpcActivity activity, bool pistolOut, bool downed, bool surrender,
+            out Vector3 target, out Quaternion? handRot)
         {
             target = default;
+            handRot = null;
             float side = i == 0 ? -1f : 1f;
             float t = Time.time;
-            if (aiming && pistolOut)
+            if (onShoulder && i == 1) return GripGoal(i, WeaponModels.GripPose(brain.MeleeId), out target, out handRot);
+            if ((aiming || twoHandCarry) && pistolOut)
             {
-                // Con un arma de dos manos (subfusil, escopeta), la izquierda va bajo el cañón.
-                var grip = pistol.TransformPoint(WeaponModels.GripLocal);
-                var support = WeaponModels.SupportLocal(brain.WeaponId);
-                target = i == 1 ? grip : support.HasValue ? pistol.TransformPoint(support.Value) : grip + model.TransformVector(new Vector3(-0.06f, -0.02f, -0.02f));
-                if (downed && i == 0 && !support.HasValue) target = model.TransformPoint(new Vector3(-0.3f, 0.04f, -0.22f)); // apoyado en el suelo
-                return true;
+                // La derecha empuña; la izquierda, bajo el guardamanos, en la empuñadura delantera o envolviendo la derecha.
+                if (i == 1) return GripGoal(i, WeaponModels.GripPose(brain.WeaponId), out target, out handRot);
+                if (downed && !WeaponModels.SupportLocal(brain.WeaponId).HasValue)
+                {
+                    target = model.TransformPoint(new Vector3(-0.3f, 0.04f, -0.22f)); // apoyado en el suelo
+                    return true;
+                }
+                var support = WeaponModels.SupportPose(brain.WeaponId);
+                if (support.HasValue) return GripGoal(i, support.Value, out target, out handRot);
+                return false;
             }
             if (downed)
             {
@@ -472,6 +727,16 @@ namespace GTAChiraq
                 return true;
             }
             if (!atSpot || pistolOut && i == 1) return false;
+            if (i == 1 && smoker && Loitering(activity))
+            {
+                // Fumando: el cigarro abajo, en la mano suelta, y en cada calada a la boca.
+                float puff = Puff(t);
+                if (puff < 0.01f || !head) return false;
+                var low = model.TransformPoint(new Vector3(0.2f, 0.95f, 0.12f));
+                var mouth = head.TransformPoint(new Vector3(0.03f, -0.06f, 0.14f));
+                target = Vector3.Lerp(low, mouth, puff);
+                return true;
+            }
             switch (activity)
             {
                 case NpcActivity.Warm:
@@ -488,7 +753,7 @@ namespace GTAChiraq
                     return true;
                 case NpcActivity.Hangout:
                     // En corro: unos con los brazos cruzados; otros gesticulan con una mano al hablar.
-                    bool crossed = Mathf.Repeat(gestureSeed, 2f) < 1f;
+                    bool crossed = Mathf.Repeat(gestureSeed, 2f) < 1f && !smoker;
                     if (crossed)
                     {
                         target = model.TransformPoint(new Vector3(-side * 0.12f, 1.22f, 0.2f));
@@ -504,19 +769,6 @@ namespace GTAChiraq
                     return false;
             }
             return false;
-        }
-
-        void SolveArm(int i, Vector3 worldTarget, out Quaternion shoulderRot, out Quaternion elbowRot)
-        {
-            var parent = shoulder[i].parent;
-            var root = shoulder[i].localPosition;
-            var target = parent.InverseTransformPoint(worldTarget);
-            float upper = elbow[i] ? elbow[i].localPosition.magnitude : 0.3f;
-            float lower = hand[i] ? hand[i].localPosition.magnitude : 0.3f;
-            float side = i == 0 ? -1f : 1f;
-            AnimationMath.SolveTwoBone(root, target, upper, lower, new Vector3(side * 0.5f, -0.6f, -1f), out var up, out var low);
-            shoulderRot = Quaternion.FromToRotation(Vector3.down, up);
-            elbowRot = Quaternion.FromToRotation(Vector3.down, Quaternion.Inverse(shoulderRot) * low);
         }
 
         static void Blend(Transform t, Quaternion target, float k)

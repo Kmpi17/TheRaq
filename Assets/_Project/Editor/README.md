@@ -24,6 +24,16 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.Apartment.cs`: casa del jugador. Define `T2Center`, `T2Floors` y `T2Openings()` (los huecos que se le pasan a `HighRise` para T2). `BuildApartment` (desde `BuildTowersBlock`, después del estudio) construye:
   - **Vestíbulo** (`BuildLobby`, coordenadas locales de la torre): sala de x −5…5, z −7.2…−0.5, suelo a `LobbyFloor` 0.25 y techo a 2.75 m, por debajo del forjado de 2.89. Pared sur con el hueco del portal (2.6 × 2.6 m), buzones, escalera, dos ascensores y el `Elevator` que sube en `LobbyLiftCall`; telefonillo por fuera.
   - **Piso** (`BuildApartmentRoom`), con origen en `ApartmentCenter` (9, 39.12, −3.35) local de la torre: suelo encima del forjado de 39 m, sala de ±`AptHalfX` × ±`AptHalfZ` (4.2 × 3.85) y 2.7 m de alto. Las fachadas sur (z −4.15) y este (x 4.5) se hacen con `FacadeWall`: en cada celda abierta de la torre, ladrillo liso por fuera, pared pintada por dentro y una ventana de 2 m (alféizar a `AptSill` 0.75, dintel a `AptHead` 2.45) con marco y cristal `GlassMat` (URP transparente) con collider, `NoClimb` y `NoCover`. Ascensor en la pared oeste (el `Elevator` que baja), salón, sillón mirando a la ventana sur, cocina, cama (`Cama_Dormir` con `Bed`: dormir y guardar; te despiertas en `Despertar`), `Wardrobe`, `SafeBox` y tres luces sin sombras.
+- `PrototypeSceneBuilder.Weapons.cs` (2026-11-29): las armas hechas en Blender (`BuildBlenderWeapons`, al crear `Pistola`): lee `Models/Armas/armas.json` y sus `Tex_Arma_*.png` (los escribe `blender/armas/armas.py`) y deja un `Modelo_<id>` apagado por arma (malla y materiales `PS2_Tex_Arma_*`, sin sombra) dentro de `Pistola`. Los NPC lo heredan al clonar el modelo. Sin el JSON, avisa y se usan las primitivas de `WeaponModels`.
+- `PrototypeSceneBuilder.SkinnedBody.cs` (dedos, 2026-11-30: mete en la malla los `blendShapes` del JSON con sus fotogramas intermedios y pone `HandPoser` en `CuerpoPS2` con los `sockets` de `Cuerpo_Manos`): el personaje hecho en Blender (`BuildSkinnedBody`, justo después de `BuildPlayerBody`): lee `Models/PersonajeBase/personaje_base.json` y sus `Tex_*.png` (los escribe `blender/personajes/exportar_unity.py`) y monta en `Modelo/CuerpoPS2` una `SkinnedMeshRenderer` por pieza con las articulaciones de `BuildPlayerBody` como huesos (mismos nombres; `bindposes` de la pose de reposo), materiales `PS2_Tex_*` (la ropa, de dos caras). Va apagado: lo enciende `PlayerOutfit`. En la raíz pone dos componentes:
+  - `SkinnedLooks`:
+    - por malla, qué materiales se tiñen y cuál es la cara;
+    - las caras `Tex_Cara*`;
+    - los peinados `Pelo_*`, con las trenzas primero y la cabeza rapada al final.
+  - un `LODGroup` con tres niveles:
+    - hasta el 12 % de la pantalla (unos 13 m), las mallas enteras;
+    - hasta el 1,5 %, las `_LOD1` y las mallas pequeñas que no tienen versión ligera, con 2 huesos por vértice;
+    - más lejos, nada. Si falta el JSON o un hueso, avisa y no lo pone.
 - `PrototypeSceneBuilder.Body.cs`: cuerpo del personaje (`BuildPlayerBody`) y `LoftMesh`/`Loft`, la malla low-poly por anillos (superelipses de N lados, sombreado suave, tapas opcionales; U alrededor con el frente en 0.5, V de abajo arriba) con la que se hace. `FrontZ` da el frente del torso a una altura, para apoyar bolsillos, botonera, cordones y cadena.
 - `PrototypeSceneBuilder.Cars.cs`: modelos de coche (aparcados, el que se conduce y el abandonado).
 - `PrototypeSceneBuilder.Streaming.cs`: carga por zonas (lo lejano se apaga tras la niebla; va al final de `Build()`).
@@ -80,7 +90,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 
 | Archivo | Tema |
 |---|---|
-| [animaciones.md](Docs/animaciones.md) | Clips de Mixamo: `AnimationImport.cs` y `AnimationBaker.cs` (hornear a `Resources/Animaciones`) |
+| [animaciones.md](Docs/animaciones.md) | Clips de Mixamo: `AnimationImport.cs`, `MixamoTPose.cs` (pose T), `AnimationBaker.cs` (hornear a `Resources/Animaciones`) y `RetargetDiagnostics.cs` |
 | [npc.md](Docs/npc.md) | Gente: `PrototypeSceneBuilder.Npc.cs` (malla de navegación, `NpcSpot`, horario de tiendas) |
 | [policia.md](Docs/policia.md) | Policía: `PrototypeSceneBuilder.Police.cs` (`WantedSystem` y las patrullas plantilla) |
 | [materiales.md](Docs/materiales.md) | Paleta, materiales y helpers comunes |
@@ -102,6 +112,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [autopista.md](Docs/autopista.md) | Autopista hundida: `Highway.cs` |
 | [trafico.md](Docs/trafico.md) | Tráfico de la ciudad, tren de mercancías y ambiente: `Traffic.cs`, `Freight.cs`, `Ambient.cs` |
 | [sur.md](Docs/sur.md) | Polígono industrial del sur: `South.cs`, `SouthBuildings.cs` (incluye `ArcStrip`, para calles y aceras curvas, y `Semi`, camiones) |
+| [este.md](Docs/este.md) | Zona este y autopista con rampas: `East.cs`, `EastBuildings.cs`, `Expressway.cs` |
 | [instituto.md](Docs/instituto.md) | Instituto: `School.cs` |
 | [tiempo.md](Docs/tiempo.md) | Hora y tiempo: `Weather.cs` |
 | [capturas.md](Docs/capturas.md) | Capturas in-game: `IngameScreenshots.cs` |

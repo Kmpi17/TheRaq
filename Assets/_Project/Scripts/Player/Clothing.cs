@@ -14,6 +14,9 @@ namespace GTAChiraq
     {
         Cap, Beanie, Hoodie, Puffer, Tee, Jeans, Sweatpants, Sneakers, Boots,
         BucketHat, Durag, Polo, Vest, Shirt, Khakis, Sunglasses, Chain, ChainPendant,
+        // 2026-11-29 (ropa de la época, docs/npcs/ropa_epoca.md): camiseta de baloncesto sobre camiseta, chaqueta
+        // universitaria, vaqueros pitillo y zapatillas altas.
+        Jersey, Varsity, SkinnyJeans, HighTops,
     }
 
     public sealed class ClothingDef
@@ -105,6 +108,32 @@ namespace GTAChiraq
             Add("cadena_plata", "Cadena de plata", ClothingSlot.Neck, ClothingStyle.Chain, new Color(0.76f, 0.77f, 0.79f));
             Add("cadena_colgante", "Cadena con colgante", ClothingSlot.Neck, ClothingStyle.ChainPendant, new Color(0.85f, 0.68f, 0.25f));
 
+            // Ropa de la época (2026-11-29, docs/npcs/ropa_epoca.md): genérica, sin marcas ni números de jugadores reales.
+            Add("baloncesto_roja", "Camiseta de baloncesto roja", ClothingSlot.Torso, ClothingStyle.Jersey, new Color(0.66f, 0.1f, 0.12f));
+            Add("baloncesto_negra", "Camiseta de baloncesto negra", ClothingSlot.Torso, ClothingStyle.Jersey, new Color(0.08f, 0.08f, 0.09f));
+            Add("baloncesto_azul", "Camiseta de baloncesto azul", ClothingSlot.Torso, ClothingStyle.Jersey, new Color(0.14f, 0.24f, 0.5f));
+            Add("universitaria_negra", "Chaqueta universitaria negra", ClothingSlot.Torso, ClothingStyle.Varsity, new Color(0.08f, 0.08f, 0.09f));
+            Add("universitaria_granate", "Chaqueta universitaria granate", ClothingSlot.Torso, ClothingStyle.Varsity, new Color(0.38f, 0.07f, 0.1f));
+            Add("universitaria_verde", "Chaqueta universitaria verde", ClothingSlot.Torso, ClothingStyle.Varsity, new Color(0.1f, 0.22f, 0.13f));
+            Add("camiseta_negra", "Camiseta negra XL", ClothingSlot.Torso, ClothingStyle.Tee, new Color(0.07f, 0.07f, 0.08f));
+            Add("camiseta_roja", "Camiseta roja XL", ClothingSlot.Torso, ClothingStyle.Tee, new Color(0.62f, 0.1f, 0.1f));
+            Add("chaleco_rojo", "Chaleco rojo y camiseta", ClothingSlot.Torso, ClothingStyle.Vest, new Color(0.6f, 0.1f, 0.1f));
+            Add("sudadera_blanca", "Sudadera blanca", ClothingSlot.Torso, ClothingStyle.Hoodie, new Color(0.86f, 0.86f, 0.84f));
+            Add("pitillo_negro", "Vaqueros pitillo negros", ClothingSlot.Legs, ClothingStyle.SkinnyJeans, new Color(0.07f, 0.07f, 0.08f));
+            Add("pitillo_lavado", "Vaqueros pitillo lavados", ClothingSlot.Legs, ClothingStyle.SkinnyJeans, new Color(0.46f, 0.55f, 0.66f));
+            Add("pitillo_oscuro", "Vaqueros pitillo oscuros", ClothingSlot.Legs, ClothingStyle.SkinnyJeans, new Color(0.13f, 0.17f, 0.3f));
+            Add("chandal_negro", "Pantalón de chándal negro", ClothingSlot.Legs, ClothingStyle.Sweatpants, new Color(0.07f, 0.07f, 0.08f));
+            Add("altas_blancas", "Zapatillas altas blancas", ClothingSlot.Feet, ClothingStyle.HighTops, new Color(0.92f, 0.92f, 0.9f));
+            Add("altas_negras", "Zapatillas altas negras", ClothingSlot.Feet, ClothingStyle.HighTops, new Color(0.06f, 0.06f, 0.07f));
+            Add("altas_rojas", "Zapatillas altas rojas", ClothingSlot.Feet, ClothingStyle.HighTops, new Color(0.6f, 0.08f, 0.1f));
+            Add("botas_trigo", "Botas de trabajo color trigo", ClothingSlot.Feet, ClothingStyle.Boots, new Color(0.78f, 0.6f, 0.34f));
+            Add("gorra_azul", "Gorra azul marino", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.08f, 0.11f, 0.24f));
+            Add("pescador_negro", "Gorro de pescador negro", ClothingSlot.Head, ClothingStyle.BucketHat, new Color(0.07f, 0.07f, 0.08f));
+            Add("panuelo_rojo", "Pañuelo de cabeza rojo", ClothingSlot.Head, ClothingStyle.Durag, new Color(0.6f, 0.08f, 0.1f));
+            Add("panuelo_blanco", "Pañuelo de cabeza blanco", ClothingSlot.Head, ClothingStyle.Durag, new Color(0.88f, 0.88f, 0.86f));
+            Add("gafas_rojas", "Gafas de sol rojas", ClothingSlot.Face, ClothingStyle.Sunglasses, new Color(0.6f, 0.08f, 0.1f));
+            Add("colgante_plata", "Cadena de plata con colgante", ClothingSlot.Neck, ClothingStyle.ChainPendant, new Color(0.76f, 0.77f, 0.79f));
+
             // Uniformes de la policía (docs/npcs/policia.md): no salen en el armario del jugador.
             Add("gorra_policia", "Gorra de policía", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.07f, 0.09f, 0.16f));
             Add("camisa_policia", "Camisa de policía", ClothingSlot.Torso, ClothingStyle.Shirt, new Color(0.11f, 0.14f, 0.24f));
@@ -128,14 +157,17 @@ namespace GTAChiraq
         {
             "gorra_roja", "gorra_negra", "gorro_negro",
             "sudadera_negra", "sudadera_gris", "camiseta_blanca", "plumifero_negro",
-            "vaqueros_oscuros", "vaqueros_negros", "chandal_gris",
+            "vaqueros_oscuros", "vaqueros_negros", "vaqueros_claros", "chandal_gris",
             "zapatillas_blancas", "zapatillas_negras", "botas_trabajo",
         };
 
         static readonly string[] UniformIds = { "gorra_policia", "camisa_policia", "pantalon_policia", "botas_negras", "chaleco_tactico" };
 
-        /// <summary>Lo que lleva puesto al empezar.</summary>
-        public static readonly string[] StarterOutfit = { "gorra_roja", "sudadera_negra", "vaqueros_oscuros", "zapatillas_blancas" };
+        /// <summary>
+        /// Lo que lleva puesto al empezar: el conjunto de img/gang.png (camiseta XL blanca, vaqueros claros, zapatillas
+        /// blancas y la cabeza al aire, con las trenzas), que es el del personaje hecho en Blender (2026-11-29).
+        /// </summary>
+        public static readonly string[] StarterOutfit = { "camiseta_blanca", "vaqueros_claros", "zapatillas_blancas" };
 
         public static string SlotName(ClothingSlot slot) => slot switch
         {
@@ -185,6 +217,19 @@ namespace GTAChiraq
                 o.equipped[def.Slot] = id;
             }
             return o;
+        }
+
+        /// <summary>Se pone el conjunto de inicio (dándole las prendas si no las tiene) y se quita lo de cabeza, cara y cuello.</summary>
+        public void WearStarter()
+        {
+            foreach (var id in ClothingCatalog.StarterWardrobe) owned.Add(id);
+            equipped.Clear();
+            foreach (var id in ClothingCatalog.StarterOutfit)
+            {
+                owned.Add(id);
+                equipped[ClothingCatalog.Get(id).Slot] = id;
+            }
+            Changed?.Invoke();
         }
 
         public bool Give(string id)

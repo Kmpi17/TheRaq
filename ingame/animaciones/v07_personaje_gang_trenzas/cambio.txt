@@ -1,0 +1,2 @@
+Fecha: 2026-11-29
+Cambio: personaje de Blender fiel a img/gang.png con trenzas, con todas las animaciones (antes del último retoque de cara y tono de piel)

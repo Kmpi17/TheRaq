@@ -79,6 +79,8 @@ namespace GTAChiraq.Editor
             BuildElevatedTrain(world);  // PrototypeSceneBuilder.Train.cs (los trenes quedan fuera de "Mundo": se mueven)
             BuildRailYard(world);       // PrototypeSceneBuilder.RailYard.cs: cocheras al sur de la calle z = −80 (usa los materiales del tren)
             BuildSouthBand(world);      // PrototypeSceneBuilder.South.cs: polígono industrial y canal, z −90…−500 (usa los materiales de las cocheras)
+            BuildEastBand(world);       // PrototypeSceneBuilder.East.cs: zona este, x 300…500 (calles, casas, centro comercial, parque con lago)
+            BuildExpressway(world);     // PrototypeSceneBuilder.Expressway.cs: autopista hundida del este con rampas (sus coches van fuera de "Mundo")
             BuildStreetLights(world);
             BuildSnow(world);
             BuildMainRoadDetails(world); // PrototypeSceneBuilder.MainRoads.cs: alcantarillas, sumideros, nieve y manchas
@@ -171,7 +173,7 @@ namespace GTAChiraq.Editor
 
             // El suelo acaba en la autopista hundida (x −300…−275): ahí ponen el suelo los puentes y el techo del túnel (Highway.cs).
             // Lleva un hueco para la escalera del estudio del sótano de T1 (Studio.cs).
-            foreach (var r in RectMinus(Rect.MinMaxRect(HighwayMaxX, SouthQuayZ, 300f, WorldNorthZ), new List<Rect> { StudioStairwell }))
+            foreach (var r in RectMinus(Rect.MinMaxRect(HighwayMaxX, SouthQuayZ, WorldEastX, WorldNorthZ), new List<Rect>(ExpresswayGroundHoles()) { StudioStairwell }))
                 Box("Suelo", world, new Vector3(r.center.x, -0.1f, r.center.y), new Vector3(r.width, 0.2f, r.height), asphalt);
 
             // El césped y la acera de la manzana central los pone BuildTowersBlock (PrototypeSceneBuilder.Towers.cs).
@@ -510,6 +512,7 @@ namespace GTAChiraq.Editor
             var model = new GameObject("Modelo").transform;
             model.SetParent(player.transform, false);
             BuildPlayerBody(model);
+            BuildSkinnedBody(model); // el personaje de Blender, sobre las mismas articulaciones (lo enciende PlayerOutfit)
 
             // Pistola de prueba (genérica) con la boca del cañón. La mano derecha la empuña (IK de PlayerAnimator), así
             // que ya no hay un puño suelto para pegar: los puñetazos los anima el brazo.
@@ -523,6 +526,7 @@ namespace GTAChiraq.Editor
             var muzzle = new GameObject("BocaCanon").transform;
             muzzle.SetParent(pistol, false);
             muzzle.localPosition = new Vector3(0f, 0.05f, 0.17f);
+            BuildBlenderWeapons(pistol); // los modelos de Blender (blender/armas/), uno por arma
             pistol.gameObject.SetActive(false);
             SetReference(combat, "muzzle", muzzle);
             SetReference(combat, "pistolModel", pistol.gameObject);

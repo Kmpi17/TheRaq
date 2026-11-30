@@ -38,5 +38,15 @@ namespace GTAChiraq.Tests
         {
             Assert.That(HighwayLoop.Advance(12f, 3f, 0f), Is.EqualTo(0f));
         }
+
+        [Test]
+        public void YieldStopsCloseAndRunsFreeFarAway()
+        {
+            Assert.AreEqual(0f, HighwayLoop.Yield(3f), 1e-4f);
+            Assert.AreEqual(0f, HighwayLoop.Yield(6f), 1e-4f);
+            Assert.AreEqual(0.5f, HighwayLoop.Yield(17f), 1e-4f);
+            Assert.AreEqual(1f, HighwayLoop.Yield(28f), 1e-4f);
+            Assert.AreEqual(1f, HighwayLoop.Yield(99f), 1e-4f);
+        }
     }
 }

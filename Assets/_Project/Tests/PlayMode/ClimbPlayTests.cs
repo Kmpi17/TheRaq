@@ -52,9 +52,7 @@ namespace GTAChiraq.Tests
             yield return Settle(); // que se asiente en el suelo
             Assert.That(climb.Available, Is.EqualTo(ClimbKind.Vault));
 
-            Press(keyboard.spaceKey);
-            yield return null;
-            Release(keyboard.spaceKey);
+            yield return TapSpace();
             yield return new WaitForSeconds(1f);
 
             Assert.Greater(player.transform.position.z, 1.4f, "Debería haber pasado al otro lado del muro.");
@@ -88,11 +86,23 @@ namespace GTAChiraq.Tests
             return player.AddComponent<PlayerClimb>();
         }
 
+        /// <summary>
+        /// Pulsa y suelta Espacio esperando a que la pulsación llegue de verdad (2026-11-30: el evento puede tardar algún
+        /// fotograma en procesarse y, según el orden de los tests, soltar a ciegas la perdía).
+        /// </summary>
+        IEnumerator TapSpace()
+        {
+            currentTime = System.Math.Max(currentTime, keyboard.lastUpdateTime) + 0.01;
+            Press(keyboard.spaceKey, queueEventOnly: true);
+            for (int i = 0; i < 30 && !keyboard.spaceKey.isPressed; i++) yield return null;
+            yield return null;
+            currentTime += 0.01;
+            Release(keyboard.spaceKey, queueEventOnly: true);
+        }
+
         IEnumerator PressSpaceAndWait()
         {
-            Press(keyboard.spaceKey);
-            yield return null;
-            Release(keyboard.spaceKey);
+            yield return TapSpace();
             yield return new WaitForSeconds(1.2f);
         }
 

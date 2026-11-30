@@ -124,14 +124,17 @@ namespace GTAChiraq.Tests
             var body = npc.GetComponent<CorpseLoot>();
             Assert.IsNotNull(body, "el cuerpo se puede registrar");
             Assert.AreEqual(pickupsBefore, Object.FindObjectsByType<ItemPickup>(FindObjectsSortMode.None).Length, "no tira nada al suelo");
-            Assert.AreEqual(1, body.Contents.Items.Count(ItemCatalog.Pistol), "lleva su pistola");
+            // El arma de un NPC armado sale al azar (NpcMath.RollWeapon): se mira la que llevaba.
+            var gun = npc.WeaponId;
+            Assert.IsNotNull(gun, "iba armado");
+            Assert.AreEqual(1, body.Contents.Items.Count(gun), "lleva su arma");
 
-            int money = inventory.Money, pistols = inventory.Items.Count(ItemCatalog.Pistol), bodyMoney = body.Contents.Money;
+            int money = inventory.Money, pistols = inventory.Items.Count(gun), bodyMoney = body.Contents.Money;
             int ammo = inventory.Items.Count(ItemCatalog.Ammo9mm), bodyAmmo = body.Contents.Items.Count(ItemCatalog.Ammo9mm);
             Assert.AreSame(body, Interactable.FindNearest(player.transform.position, Interactable.All), "F lo registra");
             body.TakeAll(inventory);
             Assert.AreEqual(money + bodyMoney, inventory.Money, "el dinero pasa al jugador");
-            Assert.AreEqual(pistols + 1, inventory.Items.Count(ItemCatalog.Pistol), "y la pistola");
+            Assert.AreEqual(pistols + 1, inventory.Items.Count(gun), "y el arma");
             Assert.AreEqual(ammo + bodyAmmo, inventory.Items.Count(ItemCatalog.Ammo9mm), "y las balas");
             Assert.IsTrue(body.Empty, "el cuerpo se queda vacío");
 

@@ -641,8 +641,8 @@ namespace GTAChiraq.Editor
             for (int i = 0; i < 6; i++)
                 Box("EquipoFrioTejado", group, G(150f + i * 16f, r.center.y + Range(rng, -15f, 15f), 13.8f), new Vector3(3f, 1.4f, 6f), Mat("EquipoFrio", new Color(0.82f, 0.82f, 0.8f)), collider: false);
             ChainFence(group, G(122.5f, -326.8f), G(160f, -326.8f));
-            ChainFence(group, G(172f, -326.8f), G(SouthEdgeX - 0.5f, -326.8f));
-            ChainFence(group, G(122.5f, -452.8f), G(SouthEdgeX - 0.5f, -452.8f));
+            ChainFence(group, G(172f, -326.8f), G(SouthEdgeX - 0.8f, -326.8f));
+            ChainFence(group, G(122.5f, -452.8f), G(SouthEdgeX - 0.8f, -452.8f));
             var pole = Mat("PosteGalvanizado", new Color(0.5f, 0.52f, 0.53f));
             var lamp = EmissiveMat("Proyector", new Color(1f, 0.95f, 0.85f), 1.5f);
             FloodTower(group, G(244f, -440f), G(200f, -430f), pole, lamp);
@@ -677,26 +677,6 @@ namespace GTAChiraq.Editor
             Box("Pala", group, loader + Vector3.up * 1.4f, new Vector3(2.6f, 1.6f, 5f), yellow);
             Box("CabinaPala", group, loader + new Vector3(0f, 3f, -0.8f), new Vector3(2f, 1.6f, 2f), yellow);
             Box("Cazo", group, loader + new Vector3(0f, 0.6f, 3.2f), new Vector3(3f, 1.2f, 1.2f), Mat("BajosCamion", new Color(0.07f, 0.07f, 0.07f)), collider: false);
-        }
-
-        /// <summary>Descampado del sureste (queda para la fase del este): maleza, árboles pelados y un cartel de venta.</summary>
-        static void SouthEastLot(Transform parent, System.Random rng)
-        {
-            var group = new GameObject("DescampadoSureste").transform;
-            group.SetParent(parent, false);
-            var bark = LoadMat("Corteza");
-            for (int i = 0; i < 160; i++)
-                Clump(group, rng, G(Range(rng, 121f, SouthEdgeX - 1f), Range(rng, -310f, -109f), LawnTop), 0.4f, 1.6f);
-            for (int i = 0; i < 12; i++)
-                BareTree(group, G(Range(rng, 125f, SouthEdgeX - 4f), Range(rng, -305f, -115f), LawnTop), bark, rng, Range(rng, 0.8f, 1.3f));
-            ChainFence(group, G(121f, -311.2f, LawnTop), G(200f, -311.2f, LawnTop), 1.8f);
-            ChainFence(group, G(212f, -311.2f, LawnTop), G(SouthEdgeX - 1f, -311.2f, LawnTop), 1.8f);
-            WallSign(group, "Letrero_SeVende", G(206f, -311f, 2.4f), Vector3.back, new[] { "FOR SALE", "INDUSTRIAL LAND", "12 ACRES" },
-                new Color(0.95f, 0.95f, 0.92f), new Color(0.1f, 0.25f, 0.5f), 481, 3.2f);
-            foreach (float dx in new[] { -1.4f, 1.4f })
-                Box("PosteCartel", group, G(206f + dx, -310.9f, 1.4f), new Vector3(0.12f, 2.8f, 0.12f), Mat("MaderaPoste", new Color(0.3f, 0.22f, 0.15f)), collider: false);
-            for (int i = 0; i < 8; i++) GarbageBag(group, G(Range(rng, 125f, 290f), Range(rng, -305f, -115f), LawnTop), rng);
-            for (int i = 0; i < 3; i++) Wreck(group, G(Range(rng, 140f, 280f), Range(rng, -290f, -130f), LawnTop), Range(rng, 0f, 360f), rng);
         }
 
         // ---------- S WHARF RD: la curva ----------
@@ -739,6 +719,8 @@ namespace GTAChiraq.Editor
             (-264.5f, -249.5f, -262f, -252f, RoadTop),
             (-120f, -100f, -117f, -103f, MainRoadTop),
             (100f, 120f, 103f, 117f, MainRoadTop),
+            (299.5f, 316.5f, 302f, 314f, RoadTop),     // S CORLISS AVE (zona este)
+            (475.5f, 490.5f, 478f, 488f, RoadTop),     // S RENFREW AVE
         };
 
         static void BuildFreightLine(Transform parent, System.Random rng)
@@ -749,7 +731,7 @@ namespace GTAChiraq.Editor
             var gaps = new List<(float, float)>();
             float x = -300f;
             foreach (var c in FreightCrossings) { gaps.Add((x, c.x0)); x = c.x1; }
-            gaps.Add((x, 300f));
+            gaps.Add((x, WorldEastX + 12f)); // sigue bajo la pared antirruido hasta el horizonte
             var ballastTile = Vector2.one * ProceduralTextures.BallastTile;
             foreach (var (a, b) in gaps)
             {
@@ -826,23 +808,24 @@ namespace GTAChiraq.Editor
             float midZ = (SouthQuayZ + CanalFarZ) / 2f, width = SouthQuayZ - CanalFarZ;
             var water = Mat("AguaCanal", new Color(0.13f, 0.16f, 0.15f));
             water.SetFloat("_Smoothness", 0.88f);
-            Box("Agua", group, G(0f, midZ, CanalWater - 0.05f), new Vector3(600f, 0.1f, width), water, collider: false);
-            Box("Fondo", group, G(0f, midZ, -4.6f), new Vector3(600f, 0.2f, width), Mat("FondoCanal", new Color(0.05f, 0.06f, 0.05f)), collider: false);
+            float canalX0 = -300f, canalX1 = WorldEastX + 20f, canalCx = (canalX0 + canalX1) / 2f, canalLen = canalX1 - canalX0;
+            Box("Agua", group, G(canalCx, midZ, CanalWater - 0.05f), new Vector3(canalLen, 0.1f, width), water, collider: false);
+            Box("Fondo", group, G(canalCx, midZ, -4.6f), new Vector3(canalLen, 0.2f, width), Mat("FondoCanal", new Color(0.05f, 0.06f, 0.05f)), collider: false);
             var wallMat = LoadMat("MuroContencion") ?? concreteMat;
             var wallTile = new Vector2(ProceduralTextures.WallTileWidth, ProceduralTextures.WallTileHeight);
-            TexturedBox("MuroMuelle", group, G(0f, SouthQuayZ - 0.25f, -2.25f), new Vector3(600f, 4.5f, 0.5f), wallMat, wallTile);
-            TexturedBox("MuroOrilla", group, G(0f, CanalFarZ - 0.25f, -2.25f), new Vector3(600f, 4.5f, 0.5f), wallMat, wallTile, collider: false);
+            TexturedBox("MuroMuelle", group, G(canalCx, SouthQuayZ - 0.25f, -2.25f), new Vector3(canalLen, 4.5f, 0.5f), wallMat, wallTile);
+            TexturedBox("MuroOrilla", group, G(canalCx, CanalFarZ - 0.25f, -2.25f), new Vector3(canalLen, 4.5f, 0.5f), wallMat, wallTile, collider: false);
 
             // Barandilla, bolardos y defensas a lo largo del muelle; detrás, una pared invisible para no caer al agua
             // (salvo en el puente fijo de S MARLOW AVE, que tiene sus barandillas).
             var fenceTile = new Vector2(ProceduralTextures.IronFenceWidth, 1.1f);
-            foreach (var (a, b) in new[] { (-300f, -120f), (-100f, 100f), (120f, 300f) })
+            foreach (var (a, b) in new[] { (-300f, -120f), (-100f, 100f), (120f, WorldEastX) })
                 FenceSegment(group, G(a, SouthQuayZ + 0.25f, SidewalkTop), G(b, SouthQuayZ + 0.25f, SidewalkTop), 1.1f, ironFence, fenceTile, ironMat, 2.5f, 0.05f, topRail: true);
-            foreach (var (a, b) in new[] { (-300f, 100f), (120f, 300f) })
+            foreach (var (a, b) in new[] { (-300f, 100f), (120f, WorldEastX) })
                 ColliderBox(group, "LimiteCanal", G((a + b) / 2f, SouthQuayZ - 0.1f, 1.5f), new Vector3(b - a, 5f, 0.2f));
             var black = Mat("BajosCamion", new Color(0.07f, 0.07f, 0.07f));
             var tire = Mat("Neumatico", new Color(0.06f, 0.06f, 0.06f));
-            for (float bx = -290f; bx < 300f; bx += 15f)
+            for (float bx = -290f; bx < WorldEastX - 5f; bx += 15f)
             {
                 if (Mathf.Abs(Mathf.Abs(bx) - MainRoadX) < 12f) continue;
                 Primitive(PrimitiveType.Cylinder, "Bolardo", group, G(bx, SouthQuayZ + 0.8f, SidewalkTop + 0.3f), new Vector3(0.45f, 0.3f, 0.45f), black, keepCollider: true);

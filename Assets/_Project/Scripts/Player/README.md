@@ -30,3 +30,5 @@ Este README es el índice; el detalle de cada sistema está en [`Docs/`](Docs/).
 | [escalar-y-cobertura.md](Docs/escalar-y-cobertura.md) | `PlayerClimb` y `PlayerCover` |
 | [ropa.md](Docs/ropa.md) | `Clothing` y `PlayerOutfit`: prendas, texturas y cómo se visten los NPC |
 | [animacion.md](Docs/animacion.md) | `PlayerAnimator` y `AnimationMath`: animación procedural en código |
+| [manos.md](Docs/manos.md) | `HandPoser` (dedos con blend shapes) y `ArmRig` (IK con la mano orientada; agarres de las armas) |
+| [pies-y-pasos.md](Docs/pies-y-pasos.md) | `FootIk` (pies en el suelo: bordillos, escalones, cuestas) y `Footsteps` (sonido de los pasos según lo que se pisa) |

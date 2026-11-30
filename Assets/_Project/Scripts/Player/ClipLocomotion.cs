@@ -13,8 +13,11 @@ namespace GTAChiraq
     /// </summary>
     public sealed class ClipLocomotion
     {
-        readonly JointClip walk, run, sprint, back, strafe, pistolRun, limpWalk;
-        readonly JointPose fwd = new(), side = new(), tmp = new();
+        readonly JointClip walk, stroll, run, jogLight, sprint, back, strafe, pistolRun, limpWalk;
+        /// <summary>Cadencia con la que se corre (ciclos por segundo; 1.58 son unos 190 pasos/min, un trote de calle con zancada corta).</summary>
+        const float RunCadence = 1.58f;
+        int lap; // vueltas de la fase: los clips con varios ciclos los recorren todos
+        readonly JointPose fwd = new(), side = new(), tmp = new(), light = new();
 
         /// <summary>La pose de este fotograma (la lee el animador y la mezcla con la suya).</summary>
         public readonly JointPose Pose = new();
@@ -26,7 +29,9 @@ namespace GTAChiraq
         {
             walk = JointClips.Get("Walking");
             run = JointClips.Get("Running");
-            sprint = JointClips.First("Fast Run", "Sprint", "Sprinting");
+            sprint = JointClips.First("Sprint Forward", "Fast Run", "Sprint", "Sprinting");
+            stroll = JointClips.First("Swagger Walk", "Walking Relaxed");
+            jogLight = JointClips.First("Jogging (1)", "Jogging", "Jog Forward");
             back = JointClips.Get("Pistol Walk Backward");
             strafe = JointClips.Get("Pistol Strafe");
             pistolRun = JointClips.Get("Pistol Run");
@@ -39,7 +44,8 @@ namespace GTAChiraq
         /// <see cref="AnimationMath"/>; <paramref name="weaponUp"/>: corre con el arma levantada; <paramref name="limp"/>
         /// (0–1) y <paramref name="limpSide"/> (−1 izquierda, +1 derecha): la pierna herida.
         /// </summary>
-        public void Update(Vector3 moveDir, float speed, float jog, float sprintBlend, bool weaponUp, float limp, int limpSide, float dt)
+        public void Update(Vector3 moveDir, float speed, float jog, float sprintBlend, bool weaponUp, float limp, int limpSide, float dt,
+            bool relaxed = false)
         {
             if (!Available) return;
             float z = moveDir.z, x = moveDir.x;
@@ -48,9 +54,22 @@ namespace GTAChiraq
 
             // Hacia delante: andar → trotar (o correr con el arma) → esprintar.
             var runClip = weaponUp && pistolRun ? pistolRun : run;
+            // "Running" es una carrera de ~5.7 m/s: a 4.4 m/s va a cámara lenta y parece una estocada (zancadas enormes y
+            // lentas). Se le mezcla el trote ligero hasta que la cadencia queda en RunCadence (2026-11-30).
+            float lightW = 0f;
+            if (runClip == run && jogLight && run.Stride > jogLight.Stride + 0.1f)
+            {
+                float target = speed / RunCadence;
+                lightW = Mathf.Clamp(Mathf.InverseLerp(run.Stride, jogLight.Stride, target), 0f, 0.6f) * jog * (1f - sprintBlend);
+            }
+            float runStride = runClip ? Mathf.Lerp(runClip.Stride, jogLight ? jogLight.Stride : runClip.Stride, lightW) : 0f;
             var walkClip = limp > 0.35f && limpWalk ? limpWalk : walk;
-            float fwdStride = walkClip.Stride;
-            if (runClip) fwdStride = Mathf.Lerp(fwdStride, runClip.Stride, jog);
+            // Andando despacio y sin arma levantada, el paso con peso ("Swagger Walk") mezclado con el normal: a 1.4 m/s
+            // da unos 120 pasos/min, relajado (2026-11-30, «un paso más relajado y con peso»). Más deprisa, el normal.
+            float strollW = relaxed && stroll && walkClip == walk && !backward
+                ? 0.65f * (1f - Mathf.Clamp01((speed - 1.3f) / 0.8f)) * (1f - jog) * (1f - sideW) : 0f;
+            float fwdStride = Mathf.Lerp(walkClip.Stride, stroll ? stroll.Stride : walkClip.Stride, strollW);
+            if (runClip) fwdStride = Mathf.Lerp(fwdStride, runStride, jog);
             if (sprint && runClip == run) fwdStride = Mathf.Lerp(fwdStride, sprint.Stride, sprintBlend);
             float mainStride = backward ? back.Stride : fwdStride;
             float stride = Mathf.Max(0.3f, Mathf.Lerp(mainStride, strafe ? strafe.Stride : mainStride, sideW));
@@ -66,20 +85,32 @@ namespace GTAChiraq
                 float norm = 0.5f / (1f + fast * limp) + 0.5f / (1f - slow * limp);
                 rate *= m * norm;
             }
-            Phase01 = Mathf.Repeat(Phase01 + rate * dt, 1f);
+            float next = Phase01 + rate * dt;
+            if (next >= 1f) lap = (lap + 1) % 840; // 840: múltiplo de 1–8 ciclos
+            Phase01 = Mathf.Repeat(next, 1f);
 
-            if (backward) fwd.Sample(back, Phase01 + back.phaseOffset);
+            if (backward) fwd.Sample(back, back.LoopTime(Phase01, lap));
             else
             {
-                fwd.Sample(walkClip, Phase01 + walkClip.phaseOffset);
+                fwd.Sample(walkClip, walkClip.LoopTime(Phase01, lap));
+                if (strollW > 0.001f)
+                {
+                    tmp.Sample(stroll, stroll.LoopTime(Phase01, lap));
+                    fwd.BlendTowards(tmp, strollW);
+                }
                 if (runClip && jog > 0.001f)
                 {
-                    tmp.Sample(runClip, Phase01 + runClip.phaseOffset);
+                    tmp.Sample(runClip, runClip.LoopTime(Phase01, lap));
+                    if (lightW > 0.001f)
+                    {
+                        light.Sample(jogLight, jogLight.LoopTime(Phase01, lap));
+                        tmp.BlendTowards(light, lightW);
+                    }
                     fwd.BlendTowards(tmp, jog);
                 }
                 if (sprint && runClip == run && sprintBlend > 0.001f)
                 {
-                    tmp.Sample(sprint, Phase01 + sprint.phaseOffset);
+                    tmp.Sample(sprint, sprint.LoopTime(Phase01, lap));
                     fwd.BlendTowards(tmp, sprintBlend);
                 }
             }
@@ -88,7 +119,7 @@ namespace GTAChiraq
             {
                 // El clip va a la izquierda (−x): a la derecha, espejado (y la fase, del otro pie: medio ciclo).
                 bool mirror = x > 0f;
-                side.Sample(strafe, Phase01 + strafe.phaseOffset + (mirror ? 0.5f : 0f), mirror);
+                side.Sample(strafe, strafe.LoopTime(Phase01 + (mirror ? 0.5f : 0f), lap), mirror);
                 Pose.BlendTowards(side, sideW);
             }
 

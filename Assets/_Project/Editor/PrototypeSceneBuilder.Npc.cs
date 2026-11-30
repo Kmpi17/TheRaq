@@ -266,6 +266,17 @@ namespace GTAChiraq.Editor
                 m.area = NpcMath.CrosswalkArea; // índice mayor: gana a la calzada donde se pisan
                 volumes.Add(v);
             }
+            // La autopista este (Expressway.cs) no es para peatones: fuera la trinchera y la parte baja de las rampas.
+            foreach (var hole in ExpresswayGroundHoles())
+            {
+                var v = new GameObject("AutopistaNav");
+                v.transform.SetParent(surface.transform, false);
+                v.transform.position = new Vector3(hole.center.x, ExpwyFloorY + 2.5f, hole.center.y);
+                var m = v.AddComponent<NavMeshModifierVolume>();
+                m.size = new Vector3(hole.width, 6.5f, hole.height + 120f);
+                m.area = 1; // Not Walkable
+                volumes.Add(v);
+            }
             surface.BuildNavMesh();
             foreach (var v in volumes) Object.DestroyImmediate(v);
             if (AssetDatabase.LoadAssetAtPath<Object>(NavMeshPath)) AssetDatabase.DeleteAsset(NavMeshPath);

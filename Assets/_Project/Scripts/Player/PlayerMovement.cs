@@ -16,6 +16,8 @@ namespace GTAChiraq
         [SerializeField] float walkSpeed = 2.2f;
         [SerializeField] float runSpeed = 4.4f;
         [SerializeField] float sprintSpeed = 7.2f;
+        [Tooltip("Velocidad andando con Alt (paso relajado, con peso).")]
+        [SerializeField] float strollSpeed = 1.4f;
         [SerializeField] float acceleration = 16f;
         [SerializeField] float deceleration = 24f;
         [Tooltip("Aceleración por encima de la carrera normal (el esprint tarda en coger velocidad).")]
@@ -48,6 +50,8 @@ namespace GTAChiraq
         public bool Aiming { get; set; }
         public float AimYaw { get; set; }
         public bool IsSprinting { get; private set; }
+        /// <summary>Andando despacio (Alt mantenido).</summary>
+        public bool IsWalking { get; private set; }
         /// <summary>Agachado por su cuenta (C). La cobertura baja agacha aparte (<see cref="PlayerCover.Crouched"/>).</summary>
         public bool Crouching { get; private set; }
         /// <summary>Alto del CharacterController de pie (para quien mire si cabe, como escalar).</summary>
@@ -164,7 +168,8 @@ namespace GTAChiraq
             IsSprinting = wantsSprint && (stamina == null || stamina.CanSprint);
             if (IsSprinting) stamina?.Drain(sprintStaminaPerSecond * dt);
 
-            float speed = Aiming ? walkSpeed : IsSprinting ? sprintSpeed : runSpeed;
+            IsWalking = !IsSprinting && !Aiming && !GameUi.MenuOpen && GameInput.WalkHeld;
+            float speed = Aiming ? walkSpeed : IsSprinting ? sprintSpeed : IsWalking ? strollSpeed : runSpeed;
             if (stamina != null && stamina.Exhausted && !Aiming) speed = runSpeed * 0.75f; // agotado: jadeando
             if (Crouching) speed = Mathf.Min(speed, crouchSpeed);
             if (wounds != null) speed *= wounds.SpeedFactor;

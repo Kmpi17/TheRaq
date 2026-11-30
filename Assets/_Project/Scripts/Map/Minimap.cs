@@ -12,7 +12,7 @@ namespace GTAChiraq
     public sealed class Minimap : MonoBehaviour
     {
         [SerializeField] Texture2D map;
-        [SerializeField] Vector2 mapMin = new(-310f, -495f), mapSize = new(620f, 1005f);
+        [SerializeField] Vector2 mapMin = new(-310f, -495f), mapSize = new(820f, 1005f);
         [SerializeField] float fullMapSlowMotion = 0.2f;
 
         MapFrame frame;

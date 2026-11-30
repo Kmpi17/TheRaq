@@ -13,8 +13,9 @@ namespace GTAChiraq.Tests
         public void StarterOutfit_OwnsABasicWardrobeAndWearsTheStarterClothes()
         {
             var o = Outfit.Starter();
-            Assert.That(o.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_roja"));
-            Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"));
+            Assert.IsNull(o.Equipped(ClothingSlot.Head), "Se empieza con la cabeza al aire (las trenzas).");
+            Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("camiseta_blanca"));
+            Assert.That(o.Equipped(ClothingSlot.Legs), Is.EqualTo("vaqueros_claros"));
             foreach (var slot in new[] { ClothingSlot.Head, ClothingSlot.Torso, ClothingSlot.Legs, ClothingSlot.Feet })
                 Assert.That(ClothingCatalog.InSlot(slot).Count(d => o.Owns(d.Id)), Is.GreaterThanOrEqualTo(3), slot.ToString());
             Assert.IsFalse(o.Owns("cadena_oro"), "Las cadenas y las gafas se compran.");
@@ -32,7 +33,7 @@ namespace GTAChiraq.Tests
             Assert.IsTrue(o.Equip("plumifero_negro"));
             Assert.IsFalse(o.Equip("plumifero_naranja"), "No la tiene: hay que comprarla.");
             Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("plumifero_negro"));
-            Assert.That(o.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_roja"));
+            Assert.That(o.Equipped(ClothingSlot.Legs), Is.EqualTo("vaqueros_claros"));
             Assert.IsFalse(o.Equip("no_existe"));
             Assert.That(changes, Is.EqualTo(1));
         }
@@ -50,6 +51,7 @@ namespace GTAChiraq.Tests
             Assert.IsTrue(o.Unequip(ClothingSlot.Face));
             Assert.IsTrue(o.Unequip(ClothingSlot.Neck));
             Assert.IsNull(o.Equipped(ClothingSlot.Face));
+            Assert.IsTrue(o.Equip("gorra_roja"));
             Assert.IsTrue(o.Unequip(ClothingSlot.Head));
             Assert.IsNull(o.Equipped(ClothingSlot.Head));
             Assert.IsFalse(o.Unequip(ClothingSlot.Torso));
@@ -75,11 +77,24 @@ namespace GTAChiraq.Tests
 
             var broken = Outfit.Deserialize("tiene=gorra_negra;lleva=Head:gorra_negra,Torso:gorra_negra");
             Assert.That(broken.Equipped(ClothingSlot.Head), Is.EqualTo("gorra_negra"));
-            Assert.That(broken.Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"), "Una gorra no va en el torso: vuelve la de inicio.");
-            Assert.That(Outfit.Deserialize("basura").Equipped(ClothingSlot.Torso), Is.EqualTo("sudadera_negra"));
+            Assert.That(broken.Equipped(ClothingSlot.Torso), Is.EqualTo("camiseta_blanca"), "Una gorra no va en el torso: vuelve la de inicio.");
+            Assert.That(Outfit.Deserialize("basura").Equipped(ClothingSlot.Torso), Is.EqualTo("camiseta_blanca"));
             Assert.IsTrue(Outfit.Deserialize("tiene=gorra_roja;lleva=Head:gorra_roja").Owns("plumifero_negro"),
                 "Una partida vieja también tiene las prendas nuevas del armario básico.");
             Assert.IsTrue(back.Owns("cadena_colgante"), "Lo comprado se guarda.");
+        }
+
+        [Test]
+        public void WearStarter_PutsOnTheGangOutfitAndKeepsWhatItOwned()
+        {
+            var o = Outfit.Deserialize("tiene=gorra_roja,sudadera_negra,cadena_oro;lleva=Head:gorra_roja,Torso:sudadera_negra,Neck:cadena_oro");
+            o.WearStarter();
+            Assert.IsNull(o.Equipped(ClothingSlot.Head));
+            Assert.IsNull(o.Equipped(ClothingSlot.Neck));
+            Assert.That(o.Equipped(ClothingSlot.Torso), Is.EqualTo("camiseta_blanca"));
+            Assert.That(o.Equipped(ClothingSlot.Feet), Is.EqualTo("zapatillas_blancas"));
+            Assert.IsTrue(o.Owns("cadena_oro"), "Lo comprado no se pierde.");
+            Assert.IsTrue(o.Owns("sudadera_negra"));
         }
 
         // ---------- Caja fuerte ----------

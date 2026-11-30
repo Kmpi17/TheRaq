@@ -58,6 +58,8 @@ namespace GTAChiraq.Editor
             var jog = Rect.MinMaxRect(163f, 176f, 173f, 188f);
             streets.Add(new TrafficStreet { Rect = jog, Speed = LocalSpeed });
             streets.Add(new TrafficStreet { Rect = HousesWestRect(jog), Speed = LocalSpeed });
+            // Zona este: S CORLISS AVE y S RENFREW AVE cruzan el bulevar (East.cs).
+            foreach (var r in EastTrafficConnectors()) streets.Add(new TrafficStreet { Rect = r, Speed = LocalSpeed });
 
             // ---------- Nodos ----------
             var nodes = new List<Vector3>();
@@ -84,6 +86,8 @@ namespace GTAChiraq.Editor
                 int n = NodeAt(a.Point(b.Center), Mathf.Max(a.Half, b.Half) + 0.3f);
                 a.Stations.Add((b.Center, n, true));
             }
+            // Donde llegan las rampas de la autopista este (Expressway.cs).
+            var expresswayTerminals = AddExpresswayStations(streets, NodeAt);
             foreach (var s in streets)
             {
                 foreach (float t in new[] { s.Start, s.End })
@@ -150,6 +154,9 @@ namespace GTAChiraq.Editor
                     if (s.OneWay >= 0) AddLink(s, a, b);
                     if (s.OneWay <= 0) AddLink(s, b, a);
                 }
+
+            // La autopista este: carril derecho de cada sentido y las rampas.
+            AddExpresswayLinks(links, NodeAt, exits, expresswayTerminals);
 
             // La curva de S WHARF RD: une el final del tramo norte–sur con el principio del este–oeste por el arco.
             int wharfA = ClosestNode(nodes, new Vector3(SsWharfWest.center.x, 0f, SsWharfWest.yMin));

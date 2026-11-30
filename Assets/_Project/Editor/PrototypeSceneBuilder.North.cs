@@ -28,10 +28,10 @@ namespace GTAChiraq.Editor
         const float PrescottZ0 = 486f, PrescottZ1 = 496f;                  // W PRESCOTT ST, la calle del borde
         const float NorthWallZ = 499.5f;                                   // cara del muro del terraplén (borde del mundo)
         const float EmbankmentTop = 5.8f;                                  // por debajo del gálibo del elevado (6.6)
-        const float NorthEdgeX = 300f;                                     // borde este provisional: el bulevar y Prescott acaban en barreras
+        const float NorthEdgeX = 300f;                                     // borde este del barrio norte; al otro lado, S CORLISS AVE (East.cs)
 
         // Tramos de las calles este–oeste: de J a la calle x = −110, entre las calles grandes y de la avenida al borde.
-        static readonly (float x0, float x1)[] NorthSpans = { (-252f, -117f), (-103f, 103f), (117f, NorthEdgeX) };
+        static readonly (float x0, float x1)[] NorthSpans = { (-252f, -117f), (-103f, 103f), (117f, EastRoadEndX) }; // sigue por la zona este (East.cs)
 
         // Diagonal: eje x + z = DiagC. DiagLine(a) es la paralela a "a" metros hacia el NE (negativo: hacia el SO).
         const float DiagC = 421f, DiagHalf = 5f;
@@ -391,13 +391,6 @@ namespace GTAChiraq.Editor
             ParkedCar(group, new Vector3(240f, RoadTop, PrescottZ1 - 1.2f), 180f, rng);
             ParkedCar(group, new Vector3(170f, RoadTop, 385.2f), 0f, rng);
             ParkedCar(group, new Vector3(250f, RoadTop, 404.8f), 180f, rng);
-
-            // Borde este provisional: valla de malla y barreras al final del bulevar y de Prescott (seguirán en la ampliación este).
-            var tile = Vector2.one * ProceduralTextures.ChainLinkTile;
-            FenceSegment(group, new Vector3(NorthEdgeX - 0.2f, 0f, 298f), new Vector3(NorthEdgeX - 0.2f, 0f, NorthWallZ - 0.2f), 2.2f, chainLink, tile, ironMat, 3f, 0.05f, topRail: true);
-            RoadClosed(group, NorthEdgeX - 2.5f, BoulevardZ - BoulevardHalf, BoulevardZ - BoulevardMedian / 2f);
-            RoadClosed(group, NorthEdgeX - 2.5f, BoulevardZ + BoulevardMedian / 2f, BoulevardZ + BoulevardHalf);
-            RoadClosed(group, NorthEdgeX - 2.5f, PrescottZ0, PrescottZ1);
         }
     }
 }

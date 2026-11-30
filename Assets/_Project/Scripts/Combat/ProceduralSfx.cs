@@ -72,6 +72,63 @@ namespace GTAChiraq
             return clip;
         }
 
+        /// <summary>Variantes de cada paso (para que no suenen todos iguales).</summary>
+        public const int StepVariants = 3;
+        static readonly System.Collections.Generic.Dictionary<int, AudioClip> steps = new();
+        static readonly AudioClip[] swishes = new AudioClip[StepVariants];
+
+        /// <summary>
+        /// Un paso sobre <paramref name="surface"/> (2026-11-30, <see cref="Footsteps"/>): golpe sordo y roce seco en la
+        /// acera, roce blando en el césped, golpe con algo de sonido metálico en la chapa, hueco en la madera, crujido en
+        /// la grava y la nieve, salpicadura mojada. Generado una vez por superficie y variante.
+        /// </summary>
+        public static AudioClip Step(StepSurface surface, int variant)
+        {
+            variant = Mathf.Abs(variant) % StepVariants;
+            int key = (int)surface * StepVariants + variant;
+            if (steps.TryGetValue(key, out var clip) && clip) return clip;
+            int seed = 100 + key;
+            float lp = 0f, hp = 0f, prev = 0f;
+            // Filtros de un polo (el muestreo va en orden, así que pueden llevar estado).
+            float Low(float x, float a) => lp += (x - lp) * a;
+            float High(float x) { hp = 0.85f * (hp + x - prev); prev = x; return hp; }
+            float v = 1f + variant * 0.07f;
+            clip = surface switch
+            {
+                StepSurface.Grass => Make("Paso_Cesped", 0.2f, seed, (t, n) =>
+                    Low(n, 0.12f) * Mathf.Clamp01(t * 120f) * Mathf.Exp(-t * 16f) * 1.6f),
+                StepSurface.Metal => Make("Paso_Chapa", 0.3f, seed, (t, n) =>
+                    (n * Mathf.Exp(-t * 90f) * 0.4f + (Mathf.Sin(2f * Mathf.PI * 410f * v * t) * 0.25f + Mathf.Sin(2f * Mathf.PI * 1170f * v * t) * 0.12f) * Mathf.Exp(-t * 22f)
+                     + Mathf.Sin(2f * Mathf.PI * 85f * t) * Mathf.Exp(-t * 35f) * 0.5f)),
+                StepSurface.Wood => Make("Paso_Madera", 0.2f, seed, (t, n) =>
+                    Mathf.Sin(2f * Mathf.PI * 150f * v * t) * Mathf.Exp(-t * 30f) * 0.6f + Mathf.Sin(2f * Mathf.PI * 330f * v * t) * Mathf.Exp(-t * 45f) * 0.25f
+                    + n * Mathf.Exp(-t * 110f) * 0.3f),
+                StepSurface.Gravel => Make("Paso_Grava", 0.24f, seed, (t, n) =>
+                    (Mathf.Abs(n) > 0.55f ? n : n * 0.2f) * Mathf.Exp(-t * 14f) * 0.75f + Mathf.Sin(2f * Mathf.PI * 80f * t) * Mathf.Exp(-t * 40f) * 0.3f),
+                StepSurface.Snow => Make("Paso_Nieve", 0.26f, seed, (t, n) =>
+                    Low(Mathf.Abs(n) > 0.7f ? n : n * 0.3f, 0.35f) * Mathf.Clamp01(t * 60f) * Mathf.Exp(-t * 11f) * 1.3f),
+                StepSurface.Soft => Make("Paso_Alfombra", 0.14f, seed, (t, n) =>
+                    Low(n, 0.06f) * Mathf.Exp(-t * 30f) * 1.4f + Mathf.Sin(2f * Mathf.PI * 70f * t) * Mathf.Exp(-t * 45f) * 0.25f),
+                StepSurface.Wet => Make("Paso_Mojado", 0.24f, seed, (t, n) =>
+                    High(n) * Mathf.Clamp01(t * 90f) * Mathf.Exp(-t * 17f) * 0.7f + Mathf.Sin(2f * Mathf.PI * 90f * t) * Mathf.Exp(-t * 45f) * 0.4f),
+                _ => Make("Paso_Acera", 0.16f, seed, (t, n) =>
+                    Mathf.Sin(2f * Mathf.PI * 95f * v * t) * Mathf.Exp(-t * 42f) * 0.6f + High(n) * Mathf.Exp(-t * 75f) * 0.45f
+                    + n * Mathf.Exp(-Mathf.Abs(t - 0.05f) * 160f) * 0.15f), // talón y luego la punta
+            };
+            steps[key] = clip;
+            return clip;
+        }
+
+        /// <summary>El roce de la ropa al correr (sudadera, chaquetón): ruido suave con una campana de 0.18 s.</summary>
+        public static AudioClip ClothSwish(int variant)
+        {
+            variant = Mathf.Abs(variant) % StepVariants;
+            if (swishes[variant]) return swishes[variant];
+            float lp = 0f;
+            return swishes[variant] = Make("Ropa", 0.18f, 200 + variant, (t, n) =>
+                (lp += (n - lp) * 0.08f) * Mathf.Sin(Mathf.PI * t / 0.18f) * 1.6f);
+        }
+
         static readonly System.Collections.Generic.Dictionary<string, AudioClip> gunshots = new();
         static AudioClip glass;
         /// <summary>El de cristal, generado una vez.</summary>

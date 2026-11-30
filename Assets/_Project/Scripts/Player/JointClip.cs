@@ -38,12 +38,30 @@ namespace GTAChiraq
         public bool loop;
         [Tooltip("Lo que avanza el cuerpo en un ciclo, en el espacio del modelo (x derecha, z delante). Cero si no se mueve.")]
         public Vector3 cycleMotion;
-        [Tooltip("Fase (0–1) en la que el pie izquierdo está más adelantado en la dirección de la marcha (apoyo del talón).")]
+        [Tooltip("Fase (0–1, de un ciclo) en la que el pie izquierdo está más adelantado en la dirección de la marcha (apoyo del talón).")]
         public float phaseOffset;
+        [Tooltip("Ciclos de paso que trae el clip (Mixamo \"Jogging\" trae 3). cycleMotion y phaseOffset son de un ciclo.")]
+        public int cycles = 1;
+
+        /// <summary>
+        /// Instante normalizado del clip para la fase <paramref name="phase01"/> de la vuelta <paramref name="lap"/> (los
+        /// clips con varios ciclos los recorren todos, uno por vuelta, sin saltos al pasar de uno a otro).
+        /// </summary>
+        public float LoopTime(float phase01, int lap = 0) => Mathf.Repeat((lap + phase01 + phaseOffset) / Mathf.Max(1, cycles), 1f);
         [Tooltip("Rotaciones locales: frames × BoneCount.")]
         public Quaternion[] rotations = new Quaternion[0];
         [Tooltip("Posición local de la pelvis (Cuerpo) en cada fotograma.")]
         public Vector3[] pelvis = new Vector3[0];
+
+        /// <summary>Posición de la pelvis en el instante normalizado <paramref name="t01"/> (sin bucle: se queda en los extremos).</summary>
+        public Vector3 PelvisAt(float t01)
+        {
+            if (!Valid) return Vector3.zero;
+            float f = Mathf.Clamp01(t01) * (frames - 1);
+            int a = Mathf.FloorToInt(f);
+            int b = Mathf.Min(a + 1, frames - 1);
+            return Vector3.Lerp(pelvis[a], pelvis[b], f - a);
+        }
 
         /// <summary>Metros por ciclo (zancada doble). Cero si es un clip sin desplazamiento.</summary>
         public float Stride => new Vector2(cycleMotion.x, cycleMotion.z).magnitude;

@@ -62,6 +62,35 @@ namespace GTAChiraq
         int lastEdgeSide;
         float crouchDrop;
 
+        // Sensación (2026-11-30): más campo de visión con la velocidad, vaivén al esprintar y sacudidas (disparos,
+        // golpes, choques). La mira (AimRay) va sin la sacudida.
+        [Header("Sensación")]
+        [Tooltip("Grados de más esprintando a pie / a toda velocidad en el coche.")]
+        [SerializeField] float sprintFov = 5f, vehicleFov = 9f;
+        [SerializeField] float sprintSway = 0.035f;
+        Rigidbody targetRigidbody;
+        float speedFov, swayWeight, swayPhase, shake;
+        Quaternion steadyRotation = Quaternion.identity;
+        static ThirdPersonCamera main;
+
+        /// <summary>
+        /// Sacude la cámara (0.1 un disparo de pistola, 0.4 un balazo recibido, 1 un choque fuerte). Se suma y se va
+        /// en medio segundo.
+        /// </summary>
+        public static void Shake(float amount)
+        {
+            if (main) main.shake = Mathf.Min(1.5f, main.shake + Mathf.Max(0f, amount));
+        }
+
+        /// <summary>Cuánto tiembla ahora (para los tests).</summary>
+        public float ShakeAmount => shake;
+
+        void OnEnable() => main = this;
+        void OnDisable()
+        {
+            if (main == this) main = null;
+        }
+
         public float Yaw => yaw;
         public float AimBlend => aimBlend;
         /// <summary>La vista al hombro va al izquierdo (la cambia <see cref="GameInput.SwapShoulder"/>).</summary>
@@ -71,9 +100,36 @@ namespace GTAChiraq
             set => leftShoulder = value;
         }
         /// <summary>Rayo por el centro de la pantalla (donde está la mira).</summary>
-        public Ray AimRay => new(transform.position, transform.forward);
+        public Ray AimRay => new(transform.position, steadyRotation * Vector3.forward);
 
         public void SetAiming(bool on) => aiming = on && mode == Mode.OnFoot;
+
+        /// <summary>Campo de visión con la velocidad, vaivén de los pasos al esprintar y sacudida.</summary>
+        void Feel(Quaternion rotation, out Vector3 offset, out Quaternion extra)
+        {
+            float dt = Time.deltaTime;
+            bool onFoot = mode == Mode.OnFoot;
+            float speed = onFoot
+                ? (targetMovement ? targetMovement.PlanarVelocity.magnitude : 0f)
+                : (targetRigidbody ? targetRigidbody.linearVelocity.magnitude : 0f);
+            float wantFov = onFoot ? Mathf.Clamp01((speed - 4.6f) / 2.6f) * sprintFov : Mathf.Clamp01((speed - 8f) / 30f) * vehicleFov;
+            speedFov = Mathf.MoveTowards(speedFov, wantFov, 6f * dt);
+
+            // Esprintando: la cámara se mece con los pasos (de lado en cada zancada, y un poco arriba y abajo).
+            bool sprinting = onFoot && targetMovement && targetMovement.IsSprinting && aimBlend < 0.01f;
+            swayWeight = Mathf.MoveTowards(swayWeight, sprinting ? 1f : 0f, 3f * dt);
+            swayPhase += dt * Mathf.Max(speed, 1f) / 3.1f * Mathf.PI * 2f; // un ciclo por zancada doble (~3 m)
+            float s = Mathf.Sin(swayPhase), c = Mathf.Abs(Mathf.Cos(swayPhase));
+            offset = rotation * new Vector3(s * sprintSway, (c - 0.5f) * sprintSway * 0.8f, 0f) * swayWeight;
+            float roll = s * 0.7f * swayWeight;
+
+            // Sacudida: ruido rápido que se apaga; apuntando, menos (no se pierde la mira).
+            shake = Mathf.MoveTowards(shake, 0f, 2.2f * dt) * Mathf.Exp(-3f * dt);
+            float amp = shake * Mathf.Lerp(1f, 0.35f, aimBlend);
+            float t = Time.time * 28f;
+            extra = Quaternion.Euler((Mathf.PerlinNoise(t, 1.3f) - 0.5f) * 5f * amp, (Mathf.PerlinNoise(2.7f, t) - 0.5f) * 5f * amp,
+                                     roll + (Mathf.PerlinNoise(t, 7.1f) - 0.5f) * 3f * amp);
+        }
 
         /// <summary>Sube la vista (grados) y la desvía un poco de lado: el retroceso de un disparo.</summary>
         public void AddRecoil(float up, float side)
@@ -130,6 +186,7 @@ namespace GTAChiraq
                 targetBody = target.GetComponent<CharacterController>();
                 targetMovement = target.GetComponent<PlayerMovement>();
                 targetCover = target.GetComponent<PlayerCover>();
+                targetRigidbody = target.GetComponent<Rigidbody>();
             }
             float wantDrop = mode == Mode.OnFoot && targetBody && targetBody.enabled && targetMovement
                 ? Mathf.Max(0f, targetMovement.StandHeight - targetBody.height) * crouchFollow : 0f;
@@ -137,6 +194,7 @@ namespace GTAChiraq
 
             Vector3 pivot = target.position + Vector3.up * (profile.height - crouchDrop);
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+            Feel(rotation, out var feelOffset, out var feelRotation);
             Vector3 back = rotation * Vector3.back;
 
             // En el borde de una cobertura, la cámara se pasa sola al hombro de ese lado (para ver lo que hay detrás de
@@ -163,14 +221,16 @@ namespace GTAChiraq
             if (cameraComponent)
             {
                 if (baseFieldOfView < 0f) baseFieldOfView = cameraComponent.fieldOfView;
-                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView, aimFieldOfView, Mathf.SmoothStep(0f, 1f, aimBlend));
+                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView, aimFieldOfView, Mathf.SmoothStep(0f, 1f, aimBlend))
+                                              + speedFov * (1f - aimBlend);
             }
 
             float distance = profile.distance;
             if (Physics.SphereCast(pivot, collisionRadius, back, out var hit, profile.distance, collisionMask, QueryTriggerInteraction.Ignore))
                 distance = hit.distance;
 
-            transform.SetPositionAndRotation(pivot + back * distance, rotation);
+            steadyRotation = rotation;
+            transform.SetPositionAndRotation(pivot + back * distance + feelOffset, rotation * feelRotation);
         }
 
         static Profile Blend(Profile a, Profile b, float t) => new()

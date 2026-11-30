@@ -41,6 +41,13 @@ namespace GTAChiraq
         /// <summary>Grados de más en la rodilla <paramref name="i"/> (0 izquierda, 1 derecha).</summary>
         public float KneeBend(int i) => amount > 0f && zone == BodyZone.Leg && (side < 0) == (i == 0) ? 38f * Ease : 0f;
 
+        /// <summary>
+        /// Tambaleo (2026-11-30): la pelvis (en el espacio del modelo) se va hacia donde iba la bala y baja un poco; con un
+        /// tiro en la pierna baja más (la pierna cede). Se suma a la posición de la pelvis.
+        /// </summary>
+        public Vector3 Pelvis => amount <= 0f ? Vector3.zero
+            : (dirLocal * (zone == BodyZone.Leg ? 0.03f : 0.07f) + Vector3.down * (zone == BodyZone.Leg ? 0.07f : 0.025f)) * Ease;
+
         public Quaternion Shoulder(int i)
             => amount > 0f && zone == BodyZone.Arm && (side < 0) == (i == 0) ? Quaternion.Euler(26f * Ease, 0f, (i == 0 ? -1f : 1f) * 12f * Ease) : Quaternion.identity;
     }

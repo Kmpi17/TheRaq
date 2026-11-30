@@ -1,0 +1,2 @@
+Fecha: 2026-11-29
+Cambio: personaje de Blender en la escena (reposo; las poses están en animaciones/v06), otros colores y tono de piel, y vuelta a las piezas con sudadera

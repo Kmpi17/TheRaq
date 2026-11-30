@@ -22,7 +22,7 @@ namespace GTAChiraq.Editor
         {
             string n = fileName.ToLowerInvariant();
             if (n.Contains("dying") || n.Contains("death") || n.Contains("jump") || n.Contains("to ") || n.Contains("hit") || n.Contains("reaction")
-                || n.Contains("punch") || n.Contains("reload") || n.Contains("landing") || n.Contains("getting up") || n.Contains("stand up"))
+                || n.Contains("turn") || n.Contains("vault") || n.Contains("punch") || n.Contains("reload") || n.Contains("landing") || n.Contains("getting up") || n.Contains("stand up"))
                 return false;
             return n.Contains("walk") || n.Contains("run") || n.Contains("strafe") || n.Contains("idle") || n.Contains("crawl") || n.Contains("sprint")
                    || n.Contains("limp") || n.Contains("jog");

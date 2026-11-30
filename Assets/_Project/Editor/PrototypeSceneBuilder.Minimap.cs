@@ -13,7 +13,7 @@ namespace GTAChiraq.Editor
     public static partial class PrototypeSceneBuilder
     {
         // Lo que cubre el mapa: todo el mundo jugable con un margen (de x −300 a 300 y de z −485 a 500).
-        static readonly Vector2 MapMin = new(-310f, -495f), MapSize = new(620f, 1005f);
+        static readonly Vector2 MapMin = new(-310f, -495f), MapSize = new(820f, 1005f); // hasta x = 510 (zona este)
         const int MapPixelsTall = 2048;
         const string MapTexturePath = Root + "/Textures/Minimapa.png";
 

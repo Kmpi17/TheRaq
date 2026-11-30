@@ -57,3 +57,6 @@ desktop.ini
 /Assets/_Project/Scenes/Prototype.unity
 /Assets/_Project/Scenes/Prototype_NavMesh.asset
 /Assets/_Project/Scenes/Prototype_NavMesh.asset.meta
+
+# Copias de seguridad de Blender
+*.blend1

@@ -25,7 +25,7 @@ namespace GTAChiraq.Editor
             var train = BuildFreightConsist(rng, out float length);
             var crossingX = new float[FreightCrossings.Length];
             for (int i = 0; i < FreightCrossings.Length; i++) crossingX[i] = (FreightCrossings[i].r0 + FreightCrossings[i].r1) / 2f;
-            train.Configure(-MainRoadHalfLength - 10f, SouthEdgeX + 10f, FreightTracksZ[0], FreightRailY, length, FreightSpeed, crossingX);
+            train.Configure(-MainRoadHalfLength - 10f, WorldEastX + 10f, FreightTracksZ[0], FreightRailY, length, FreightSpeed, crossingX);
 
             var root = new GameObject("PasosNivel_Barreras").transform;
             var white = Mat("BlancoBarrera", new Color(0.9f, 0.9f, 0.88f));

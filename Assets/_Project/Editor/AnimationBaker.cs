@@ -31,6 +31,9 @@ namespace GTAChiraq.Editor
             ("RightUpperArm", "HombroDer"), ("RightLowerArm", "CodoDer"), ("RightHand", "ManoDer"),
             ("LeftUpperLeg", "CaderaIzq"), ("LeftLowerLeg", "RodillaIzq"), ("LeftFoot", "TobilloIzq"),
             ("RightUpperLeg", "CaderaDer"), ("RightLowerLeg", "RodillaDer"), ("RightFoot", "TobilloDer"),
+            // Puntas de los pies: solo existen en el esqueleto de horneado (no se guardan), para que Unity sepa hacia dónde
+            // mira el pie al hacer el avatar.
+            ("LeftToes", "PuntaIzq"), ("RightToes", "PuntaDer"),
         };
 
         [MenuItem("GTAChiraq/Hornear animaciones")]
@@ -51,6 +54,7 @@ namespace GTAChiraq.Editor
         public static int BakeAll()
         {
             if (!AssetDatabase.IsValidFolder(AnimationImport.Folder)) return 0;
+            MixamoTPose.FixAll(); // los FBX de Mixamo sin pose T estropean el retargeting
             EnsureFolder(OutFolder);
             var root = BuildSkeleton(out var bones);
             int count = 0;
@@ -103,6 +107,16 @@ namespace GTAChiraq.Editor
 
         // ---------- Esqueleto y avatar ----------
 
+        /// <summary>El esqueleto de horneado con su Animator y avatar (para <see cref="RetargetDiagnostics"/>). Hay que destruirlo.</summary>
+        public static Animator BuildDiagnosticRig()
+        {
+            var root = BuildSkeleton(out _);
+            var animator = root.AddComponent<Animator>();
+            animator.avatar = BuildAvatar(root);
+            animator.applyRootMotion = false;
+            return animator;
+        }
+
         /// <summary>Esqueleto suelto con las articulaciones de BuildPlayerBody (mismos nombres y medidas), en reposo.</summary>
         static GameObject BuildSkeleton(out Transform[] bones)
         {
@@ -121,7 +135,8 @@ namespace GTAChiraq.Editor
                 string s = side < 0f ? "Izq" : "Der";
                 var hip = J("Cadera" + s, pelvis, new Vector3(side * 0.1f, -0.02f, 0f));
                 var knee = J("Rodilla" + s, hip, new Vector3(0f, -0.44f, 0f));
-                J("Tobillo" + s, knee, new Vector3(0f, -0.4f, 0f));
+                var ankle = J("Tobillo" + s, knee, new Vector3(0f, -0.4f, 0f));
+                J("Punta" + s, ankle, new Vector3(0f, -0.05f, 0.14f));
             }
             var spine = J("Columna", pelvis, new Vector3(0f, 0.05f, 0f));
             J("Craneo", spine, new Vector3(0f, 0.61f, 0f));
@@ -189,6 +204,7 @@ namespace GTAChiraq.Editor
             {
                 var leftAnkleZ = new float[stored];
                 var ankleLocal = new Vector3[stored];
+                var feet = new Vector3[stored * 2]; // tobillos izquierdo y derecho en el espacio de la raíz (con la pelvis)
                 for (int f = 0; f < stored; f++)
                 {
                     double time = loop ? clip.length * f / frames : clip.length * f / (stored - 1);
@@ -198,6 +214,8 @@ namespace GTAChiraq.Editor
                     for (int b = 0; b < JointClip.BoneCount; b++) result.rotations[f * JointClip.BoneCount + b] = bones[b].localRotation;
                     result.pelvis[f] = bones[(int)Bone.Pelvis].localPosition;
                     ankleLocal[f] = root.InverseTransformPoint(bones[(int)Bone.AnkleL].position) - result.pelvis[f];
+                    feet[f * 2] = root.InverseTransformPoint(bones[(int)Bone.AnkleL].position);
+                    feet[f * 2 + 1] = root.InverseTransformPoint(bones[(int)Bone.AnkleR].position);
                 }
 
                 if (loop)
@@ -206,15 +224,25 @@ namespace GTAChiraq.Editor
                     // del cuerpo de piezas.
                     var motion = clip.averageSpeed * clip.length * HumanScale(animator);
                     motion.y = 0f;
-                    // Si el clip no trae avance (Mixamo "In Place"), se estima con los pies: en el apoyo, el pie se queda
-                    // quieto en el suelo y el cuerpo pasa por encima; la zancada doble es dos veces lo que recorre el pie.
-                    if (motion.magnitude < 0.2f) motion = EstimateStride(ankleLocal);
+                    // Cuántos ciclos de paso trae el clip (Mixamo "Jogging" trae 3, "Swagger Walk" 2): todo se guarda por ciclo.
+                    int cycles = CountCycles(ankleLocal);
+                    result.cycles = cycles;
+                    // El avance por ciclo: la velocidad del FBX; si no trae (Mixamo "In Place"), lo que va hacia atrás el pie
+                    // que pisa el suelo (comprobado: coinciden en los clips que traen las dos cosas); si no, el recorrido del pie.
+                    if (motion.magnitude >= 0.2f) motion /= cycles;
+                    else
+                    {
+                        motion = StanceStride(feet, stored, cycles);
+                        if (motion.magnitude < 0.2f) motion = EstimateStride(ankleLocal) / cycles;
+                    }
                     result.cycleMotion = motion;
                     var dir = motion.sqrMagnitude > 1e-4f ? motion.normalized : Vector3.forward;
                     for (int f = 0; f < stored; f++) leftAnkleZ[f] = Vector3.Dot(ankleLocal[f], dir);
+                    // La fase (en un ciclo) en que el pie izquierdo va más adelantado: se busca en el primer ciclo.
+                    int perCycle = Mathf.Max(1, Mathf.RoundToInt((float)stored / cycles));
                     int best = 0;
-                    for (int f = 1; f < stored; f++) if (leftAnkleZ[f] > leftAnkleZ[best]) best = f;
-                    result.phaseOffset = motion.sqrMagnitude > 1e-4f ? (float)best / stored : 0f;
+                    for (int f = 1; f < perCycle; f++) if (leftAnkleZ[f] > leftAnkleZ[best]) best = f;
+                    result.phaseOffset = motion.sqrMagnitude > 1e-4f ? (float)best / perCycle : 0f;
                     // La pelvis, sin deriva en el plano: solo se queda el balanceo alrededor de su sitio.
                     var mean = Vector3.zero;
                     foreach (var p in result.pelvis) mean += p;
@@ -233,6 +261,61 @@ namespace GTAChiraq.Editor
         {
             float s = animator.humanScale;
             return s > 0.01f ? s : 1f;
+        }
+
+        /// <summary>
+        /// Ciclos de paso que hay en el clip: el mayor número de vueltas con el que el pie izquierdo se repite (correlación
+        /// alta desplazándolo un ciclo). Lo normal es 1.
+        /// </summary>
+        public static int CountCycles(Vector3[] ankle)
+        {
+            int n = ankle.Length;
+            var z = new float[n];
+            float mean = 0f;
+            for (int i = 0; i < n; i++) mean += z[i] = ankle[i].z;
+            mean /= n;
+            for (int i = 0; i < n; i++) z[i] -= mean;
+            int best = 1;
+            for (int c = 2; c <= 6 && n / c >= 10; c++)
+            {
+                int lag = Mathf.RoundToInt((float)n / c);
+                float num = 0f, den = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    num += z[i] * z[(i + lag) % n];
+                    den += z[i] * z[i];
+                }
+                if (den > 1e-6f && num / den > 0.85f) best = c;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Avance por ciclo de un clip "In Place": el pie que pisa va hacia atrás a la velocidad del cuerpo. Mediana de su
+        /// velocidad en los fotogramas en que está en el suelo (a menos de 4 cm de lo más bajo), por los fotogramas de un ciclo.
+        /// </summary>
+        public static Vector3 StanceStride(Vector3[] feet, int frames, int cycles)
+        {
+            var vx = new System.Collections.Generic.List<float>();
+            var vz = new System.Collections.Generic.List<float>();
+            float floor = float.MaxValue;
+            for (int i = 0; i < frames * 2; i++) floor = Mathf.Min(floor, feet[i].y);
+            for (int f = 0; f < frames; f++)
+            {
+                int g = (f + 1) % frames;
+                for (int s = 0; s < 2; s++)
+                {
+                    if (feet[f * 2 + s].y > floor + 0.04f || feet[g * 2 + s].y > floor + 0.04f) continue;
+                    var d = feet[g * 2 + s] - feet[f * 2 + s];
+                    vx.Add(-d.x);
+                    vz.Add(-d.z);
+                }
+            }
+            if (vx.Count < 2) return Vector3.zero;
+            vx.Sort();
+            vz.Sort();
+            float perFrame = (float)frames / Mathf.Max(1, cycles);
+            return new Vector3(vx[vx.Count / 2] * perFrame, 0f, vz[vz.Count / 2] * perFrame);
         }
 
         static Vector3 EstimateStride(Vector3[] ankle)

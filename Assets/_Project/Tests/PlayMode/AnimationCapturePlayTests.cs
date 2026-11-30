@@ -51,8 +51,7 @@ namespace GTAChiraq.Tests
             base.TearDown();
         }
 
-        [UnityTest]
-        public IEnumerator RecordAnimations()
+        IEnumerator Begin()
         {
             string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
             if (string.IsNullOrEmpty(folder)) folder = "ultima";
@@ -76,6 +75,228 @@ namespace GTAChiraq.Tests
             shotCamera.clearFlags = CameraClearFlags.SolidColor;
             shotCamera.backgroundColor = new Color(0.55f, 0.57f, 0.6f);
             readback = new Texture2D(Size, Size, TextureFormat.RGB24, false);
+        }
+
+        /// <summary>
+        /// NPC quietos en su sitio (2026-11-30, fase 5): un corro de tres y dos esperando en una parada contra la pared
+        /// del plató, con la malla de navegación hecha en el momento. Se fuerza que dos fumen (si no, es al azar).
+        /// <c>-testFilter ...RecordNpcs</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordNpcs()
+        {
+            yield return Begin();
+            var population = Object.FindAnyObjectByType<NpcPopulation>();
+            Assert.IsNotNull(population, "La escena no tiene población de NPC.");
+            population.enabled = false; // que no saque ni quite a nadie alrededor del plató
+            foreach (var b in Object.FindObjectsByType<NpcBrain>(FindObjectsSortMode.None)) Object.Destroy(b.gameObject);
+            var floor = GameObject.Find("PlatoSuelo");
+            var surface = floor.AddComponent<Unity.AI.Navigation.NavMeshSurface>();
+            surface.collectObjects = Unity.AI.Navigation.CollectObjects.Children; // solo el suelo del plató (con Volume salía vacía)
+            surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
+            surface.layerMask = ~((1 << GameLayers.IgnoreRaycast) | (1 << GameLayers.Npc));
+            surface.BuildNavMesh();
+            Debug.Log($"[Grabador] malla plato: datos {(surface.navMeshData ? surface.navMeshData.sourceBounds.ToString() : "ninguno")} muestra {UnityEngine.AI.NavMesh.SamplePosition(Stage + new Vector3(0f, 0.1f, 1.5f), out _, 2f, UnityEngine.AI.NavMesh.AllAreas)}");
+
+            NpcSpot Spot(Vector3 local, float yaw, NpcActivity activity, int capacity, float radius)
+            {
+                var go = new GameObject("SitioPrueba_" + activity);
+                go.transform.SetPositionAndRotation(Stage + local, Quaternion.Euler(0f, yaw, 0f));
+                var spot = go.AddComponent<NpcSpot>();
+                spot.Configure(activity, capacity, radius, false, true, true);
+                return spot;
+            }
+            // Pared alta del plató: cara delantera en z = 5.8. La parada, de espaldas a ella; el corro, delante.
+            var wait = Spot(new Vector3(0.6f, 0f, 5.35f), 180f, NpcActivity.Wait, 2, 0.7f);
+            var corro = Spot(new Vector3(-2.2f, 0f, 3.2f), 0f, NpcActivity.Hangout, 3, 1f);
+            var npcs = new System.Collections.Generic.List<NpcBrain>();
+            for (int i = 0; i < 5; i++)
+            {
+                var brain = population.Spawn(Faction.None, NpcRole.Civilian, false, Stage + new Vector3(-1f + i * 0.6f, 0.05f, 1.5f), false, default, 0f);
+                if (!brain) continue;
+                npcs.Add(brain);
+                var ag = brain.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (ag && UnityEngine.AI.NavMesh.SamplePosition(brain.transform.position, out var navHit, 2f, UnityEngine.AI.NavMesh.AllAreas)) ag.Warp(navHit.position);
+            }
+            // Dos fuman seguro (uno en la parada, otro en el corro).
+            var smokerField = typeof(NpcAnimator).GetField("smoker", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            for (int i = 0; i < npcs.Count; i++)
+                if (npcs[i].TryGetComponent(out NpcAnimator anim)) smokerField?.SetValue(anim, i == 0 || i == 3);
+            // El jugador, lejos (a un lado del plató) y quieto.
+            yield return Place(new Vector3(14f, 0f, -12f));
+            yield return Wait(9f);
+            string states = "";
+            foreach (var n in npcs)
+            {
+                var ag = n.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                states += $" {n.Current}@{n.transform.position - Stage} malla {ag && ag.isOnNavMesh} activo {n.isActiveAndEnabled} agente {(ag ? ag.enabled : false)}";
+            }
+            states += $" sitios {NpcSpot.All.Count} triangulos {UnityEngine.AI.NavMesh.CalculateTriangulation().vertices.Length}";
+            Debug.Log($"[Grabador] npc:{states}");
+
+            var look = Stage + new Vector3(-0.6f, 1f, 4.4f);
+            for (int n = 0; n < 16; n++)
+            {
+                if (n > 0) yield return Wait(0.6f);
+                yield return null;
+                Shot("npc_reposo", "frente", n, look + new Vector3(0.8f, 0.6f, -5.2f), look);
+                Shot("npc_reposo", "lado", n, look + new Vector3(4.6f, 0.5f, -1.6f), look + new Vector3(0f, 0f, 0.4f));
+                Shot("npc_reposo", "parada", n, Stage + new Vector3(1.4f, 1.3f, 3.2f), Stage + new Vector3(0.6f, 1.0f, 5.3f));
+            }
+            foreach (var n in npcs) if (n) Object.Destroy(n.gameObject);
+            Object.Destroy(wait.gameObject);
+            Object.Destroy(corro.gameObject);
+            Object.Destroy(surface);
+        }
+
+        /// <summary>
+        /// Pies en el suelo (IK de pies, 2026-11-30): quieto con un pie en un bordillo de 15 cm, cruzándolo andando y
+        /// subiendo y bajando unos escalones. <c>-testFilter ...RecordFeet</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordFeet()
+        {
+            yield return Begin();
+            Equip(null);
+            var made = new System.Collections.Generic.List<GameObject>();
+            GameObject Box(Vector3 center, Vector3 size, Color color)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.transform.position = Stage + center;
+                go.transform.localScale = size;
+                go.GetComponent<Renderer>().material.color = color;
+                made.Add(go);
+                return go;
+            }
+            // Bordillo a lo largo de Z en x = 10.12 (la acera, a la derecha), y tres escalones de 15 cm más adelante.
+            Box(new Vector3(11.5f, 0.075f, -8f), new Vector3(2.75f, 0.15f, 6f), new Color(0.62f, 0.62f, 0.6f));
+            for (int i = 0; i < 3; i++)
+            {
+                float start = -6f + 0.35f * i, end = -4f;
+                Box(new Vector3(-10f, 0.075f * (i + 1), (start + end) * 0.5f), new Vector3(2f, 0.15f * (i + 1), end - start), new Color(0.6f, 0.58f, 0.55f));
+            }
+            Physics.SyncTransforms();
+            feetShots = true;
+            yield return null;
+
+            // Quieto con el pie derecho en el bordillo (el centro, justo en la arista).
+            yield return Place(new Vector3(10.05f, 0f, -8f));
+            yield return Wait(0.6f);
+            yield return Record("bordillo_quieto", 4, 0.25f);
+            // Cruzando el bordillo andando (Alt + D: hacia la acera, de lado a la cámara).
+            yield return Place(new Vector3(8.6f, 0f, -9f));
+            yield return Hold(new ButtonControl[] { keyboard.leftAltKey, keyboard.dKey }, 0.1f);
+            yield return Record("bordillo_cruzar", 10, 0.12f);
+            yield return Place(new Vector3(-10f, 0f, -8.2f));
+            // Subiendo los escalones andando.
+            Down(keyboard.leftAltKey);
+            yield return null;
+            Down(keyboard.wKey);
+            yield return Wait(1.2f);
+            yield return Record("escalones", 12, 0.12f);
+            yield return Place(new Vector3(-10f, 0f, -9f));
+            feetShots = false;
+            foreach (var go in made) Object.Destroy(go);
+        }
+
+        /// <summary>
+        /// Coches (2026-11-30): saltar por encima de un coche aparcado (Espacio delante del lateral) y forzar su puerta
+        /// (F mantenido: se coloca frente a la puerta y forcejea a tirones). <c>-testFilter ...RecordCars</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordCars()
+        {
+            yield return Begin();
+            Equip(null);
+            // Sedán aparcado de lado (el lateral izquierdo, el del conductor, mirando al jugador), cerrado.
+            var car = TestCars.Sedan(Stage + new Vector3(-4f, 0.02f, -2f), out var root);
+            root.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            car.SetDriver(false);
+            root.GetComponent<Rigidbody>().isKinematic = true;
+            root.layer = GameLayers.Vehicle;
+            root.AddComponent<SolidVisual>();
+            var shell = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(shell.GetComponent<Collider>());
+            shell.transform.SetParent(root.transform, false);
+            shell.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            shell.transform.localScale = new Vector3(1.9f, 0.9f, 4.6f);
+            shell.GetComponent<Renderer>().material.color = new Color(0.25f, 0.3f, 0.45f);
+            var exit = new GameObject("Salida").transform;
+            exit.SetParent(root.transform, false);
+            exit.localPosition = new Vector3(-1.4f, 0f, 0.3f);
+            typeof(VehicleController).GetField("exitPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(car, exit);
+            var carLock = root.AddComponent<VehicleLock>();
+            carLock.Configure(true, 2.5f, 0f);
+            carShots = true;
+            yield return null;
+
+            // Saltar el coche: corre hacia el lateral y Espacio.
+            yield return Place(new Vector3(-2.9f, 0f, -4.6f));
+            yield return Hold(new ButtonControl[] { keyboard.wKey }, 0.2f);
+            Down(keyboard.spaceKey);
+            yield return null;
+            Up(keyboard.spaceKey);
+            yield return Record("saltar_coche", 12, 0.07f);
+            yield return Place(new Vector3(-2.9f, 0f, -6.5f));
+
+            // Forzar la puerta: F mantenido desde un lado (se coloca solo frente a ella).
+            yield return Place(new Vector3(-4.8f, 0f, -4.6f));
+            Down(keyboard.fKey);
+            yield return Wait(0.5f);
+            var entry = player.GetComponent<VehicleEntry>();
+            Debug.Log($"[Grabador] forzar: forzando {entry.Forcing} tirador {entry.ForceHandle - Stage} normal {entry.ForceNormal} jugador {player.transform.position - Stage}");
+            yield return Record("forzar", 14, 0.12f);
+            Up(keyboard.fKey);
+            yield return Wait(0.3f);
+            carShots = false;
+            Object.Destroy(root);
+        }
+
+        /// <summary>
+        /// Solo las armas (2026-11-29): cada una en reposo, corriendo, apuntando quieto y apuntando mientras anda, para
+        /// comparar cómo se cogen y se apuntan. Se lanza con <c>-testFilter GTAChiraq.Tests.AnimationCapturePlayTests.RecordWeapons</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordWeapons()
+        {
+            yield return Begin();
+            handShots = true;
+            string[] weapons =
+            {
+                ItemCatalog.Pistol, ItemCatalog.Revolver, ItemCatalog.MachinePistol, ItemCatalog.Smg, ItemCatalog.CheapSmg,
+                ItemCatalog.Shotgun, ItemCatalog.AkPistol, ItemCatalog.Bat,
+            };
+            foreach (var id in weapons)
+            {
+                inventory.Items.Add(id, 1);
+                Equip(id);
+                yield return Place(new Vector3(-4f, 0f, -6f));
+                yield return Record(id + "_reposo", 2, 0.3f);
+                yield return Place(new Vector3(-4f, 0f, -8f));
+                Down(keyboard.wKey);
+                yield return Wait(0.8f);
+                yield return Record(id + "_correr", 6, 0.06f);
+                Up(keyboard.wKey);
+                yield return Place(new Vector3(-4f, 0f, -6f));
+                Down(mouse.rightButton);
+                yield return Wait(0.5f);
+                yield return Record(id + "_apuntar", 2, 0.3f);
+                yield return Place(new Vector3(-4f, 0f, -8f), keepAim: true);
+                Down(keyboard.wKey);
+                yield return Wait(0.6f);
+                yield return Record(id + "_apuntar_andar", 6, 0.08f);
+                Up(keyboard.wKey);
+                Up(mouse.rightButton);
+                yield return Wait(0.5f);
+            }
+            Equip(null);
+        }
+
+        [UnityTest]
+        public IEnumerator RecordAnimations()
+        {
+            yield return Begin();
 
             // Quieto, andar apuntando (andar es la velocidad al apuntar), correr y esprintar, sin arma.
             Equip(null);
@@ -93,6 +314,35 @@ namespace GTAChiraq.Tests
             Up(keyboard.wKey);
             yield return Wait(0.6f);
             yield return Record("frenar", 4, 0.1f);
+
+            // 2026-11-30: andar despacio (Alt), parar en seco desde la carrera, media vuelta corriendo.
+            yield return Place(new Vector3(-4f, 0f, -12f));
+            yield return Hold(new ButtonControl[] { keyboard.leftAltKey, keyboard.wKey }, 1.2f);
+            yield return Record("andar", 10, 0.09f);
+            yield return Place(new Vector3(-4f, 0f, -12f));
+            yield return Hold(new ButtonControl[] { keyboard.wKey }, 1f);
+            Up(keyboard.wKey);
+            yield return Record("parar_en_seco", 8, 0.08f);
+            yield return Place(new Vector3(-4f, 0f, -12f));
+            yield return Hold(new ButtonControl[] { keyboard.wKey }, 1f);
+            Up(keyboard.wKey);
+            yield return null;
+            Down(keyboard.sKey);
+            yield return Record("media_vuelta", 8, 0.07f);
+            Up(keyboard.sKey);
+            // Apuntando quieto y girando la cámara: los pies dan pasitos para seguir al cuerpo.
+            Equip(ItemCatalog.Pistol);
+            yield return Place(new Vector3(-4f, 0f, -6f));
+            Down(mouse.rightButton);
+            yield return Wait(0.5f);
+            var turner = new GameObject("GiraCamara").AddComponent<CameraSpinner>();
+            turner.Camera = followCamera;
+            turner.Rate = 120f;
+            yield return Record("girar_sitio", 8, 0.1f);
+            Object.Destroy(turner.gameObject);
+            Up(mouse.rightButton);
+            Equip(null);
+            yield return Wait(0.3f);
 
             // Quieto un buen rato: carga el peso en una pierna, lo cambia y mira alrededor.
             yield return Place(new Vector3(-4f, 0f, -6f));
@@ -308,7 +558,7 @@ namespace GTAChiraq.Tests
         IEnumerator Place(Vector3 local, bool keepAim = false)
         {
             // Una tecla por fotograma: dos cambios del mismo dispositivo en un fotograma se pisan.
-            foreach (var key in new ButtonControl[] { keyboard.wKey, keyboard.aKey, keyboard.sKey, keyboard.dKey, keyboard.leftShiftKey })
+            foreach (var key in new ButtonControl[] { keyboard.wKey, keyboard.aKey, keyboard.sKey, keyboard.dKey, keyboard.leftShiftKey, keyboard.leftAltKey })
                 if (key.isPressed)
                 {
                     Up(key);
@@ -358,12 +608,50 @@ namespace GTAChiraq.Tests
                 yield return null;
                 var root = player.transform;
                 var focus = root.position + Vector3.up * 0.95f;
-                Shot(action, "lado", n, focus + root.right * 3.6f + Vector3.up * 0.15f, focus);
-                Shot(action, "frente", n, focus + (root.forward * 2.6f + root.right * 1.7f) + Vector3.up * 0.35f, focus);
+                if (feetShots)
+                {
+                    // Los pies de cerca: de frente (fijo, -Z del plató) y de lado (+X), a ras de suelo.
+                    var feet = root.position + Vector3.up * 0.3f;
+                    Shot(action, "pies", n, feet + new Vector3(0.25f, 0.25f, 1.9f), feet);
+                    Shot(action, "pies_lado", n, feet + new Vector3(-2.2f, 0.3f, 0.2f), feet);
+                }
+                if (carShots)
+                {
+                    // Con el coche delante: de lado y desde arriba (por encima del techo), y desde detrás en diagonal.
+                    Shot(action, "lado", n, focus + carSide * 5.5f + Vector3.up * 1.9f, focus);
+                    Shot(action, "frente", n, focus - carAcross * 3.4f + carSide * 1.8f + Vector3.up * 1.5f, focus + carAcross * 0.6f);
+                }
+                else
+                {
+                    Shot(action, "lado", n, focus + root.right * 3.6f + Vector3.up * 0.15f, focus);
+                    Shot(action, "frente", n, focus + (root.forward * 2.6f + root.right * 1.7f) + Vector3.up * 0.35f, focus);
+                }
+                if (handShots)
+                {
+                    // De cerca, las manos (2026-11-30): de delante a la derecha y desde la izquierda.
+                    Transform hl = null, hr = null;
+                    foreach (var t in player.GetComponentsInChildren<Transform>())
+                    {
+                        if (t.name == "ManoIzq") hl = t;
+                        else if (t.name == "ManoDer") hr = t;
+                    }
+                    if (hl && hr)
+                    {
+                        var mid = (hl.position + hr.position) * 0.5f + Vector3.down * 0.04f;
+                        Shot(action, "manos", n, mid + root.forward * 0.75f + root.right * 0.55f + Vector3.up * 0.12f, mid);
+                        Shot(action, "manos_izq", n, mid + root.forward * 0.45f - root.right * 0.7f + Vector3.up * 0.1f, mid);
+                    }
+                }
                 var main = Camera.main;
                 if (main) Save(action, "juego", n, main);
             }
         }
+
+        /// <summary>Además de las vistas de siempre, dos de cerca de las manos.</summary>
+        bool handShots;
+        /// <summary>Vistas para la escena del coche (fijas respecto al coche: a lo largo y de un lado a otro).</summary>
+        bool carShots, feetShots;
+        Vector3 carSide = Vector3.right, carAcross = Vector3.forward;
 
         void Shot(string action, string view, int n, Vector3 from, Vector3 lookAt)
         {

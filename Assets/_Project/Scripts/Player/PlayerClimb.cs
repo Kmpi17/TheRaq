@@ -46,6 +46,26 @@ namespace GTAChiraq
         public ClimbKind Available { get; private set; }
         public float NoStaminaTime { get; private set; } = -10f;
 
+        /// <summary>
+        /// Saltar por encima de un coche con el clip "Vault Over Box" (2026-11-30; antes se deslizaba agachado por encima
+        /// del capó): el tramo de <see cref="VaultFrom"/> a <see cref="VaultTo"/> segundos del clip (impulso, por encima
+        /// apoyando la mano izquierda y caída). El cuerpo avanza por el suelo al ritmo de la pelvis del clip y el animador
+        /// pone la altura (la del clip, escalada a la del coche).
+        /// </summary>
+        public JointClip VaultClip => vaultClipLoaded ? vaultClip : LoadVaultClip();
+        JointClip vaultClip;
+        bool vaultClipLoaded;
+
+        JointClip LoadVaultClip()
+        {
+            vaultClipLoaded = true;
+            return vaultClip = JointClips.First("Vault Over Box", "Vault", "Jump Over");
+        }
+        public const float VaultFrom = 0.3f, VaultTo = 1.6f, VaultSpeed = 1.6f;
+        /// <summary>Instante del clip de saltar ahora (segundos), si se está saltando un coche con él.</summary>
+        public float VaultTime => Mathf.Lerp(VaultFrom, VaultTo, Progress);
+        public bool VaultingWithClip => Climbing && plan.Kind == ClimbKind.SlideOver && VaultClip;
+
         void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -254,6 +274,21 @@ namespace GTAChiraq
             float total = 0f;
             for (int i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
             float duration = ClimbMath.Duration(p.Kind, p.Height);
+            if (p.Kind == ClimbKind.SlideOver && VaultClip)
+            {
+                // Con el clip: por el suelo, de donde está a donde cae, al ritmo con que avanza la pelvis en el clip.
+                duration = (VaultTo - VaultFrom) / VaultSpeed;
+                float z0 = VaultClip.PelvisAt(VaultFrom / VaultClip.length).z, z1 = VaultClip.PelvisAt(VaultTo / VaultClip.length).z;
+                for (float t = 0f; t < duration; t += Time.deltaTime)
+                {
+                    Progress = t / duration;
+                    float z = VaultClip.PelvisAt(VaultTime / VaultClip.length).z;
+                    float along = Mathf.Clamp01(Mathf.InverseLerp(z0, z1, z));
+                    transform.position = Vector3.Lerp(p.Start, p.Land, along);
+                    yield return null;
+                }
+                duration = 0f;
+            }
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
                 Progress = t / duration;

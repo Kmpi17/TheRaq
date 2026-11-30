@@ -1,0 +1,2 @@
+Fecha: 2026-11-29
+Cambio: personaje de Blender más fiel a img/gang.png (trenzas, camiseta XL de pico con ribete, vaqueros lavados, cuerpo más fuerte, cara pintada) y por defecto (conjunto de inicio). 01-02: vistas de siempre; prueba_*: de cerca, otros colores con gorra y vuelta a las piezas con sudadera.

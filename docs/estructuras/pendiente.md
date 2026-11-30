@@ -53,6 +53,11 @@
 - Robar un coche del tráfico (sacar al conductor), conductores NPC visibles y coches que se paren a dejar cruzar a los peatones en los pasos de cebra.
 - Que los cruces sin semáforo se repartan el paso (ahora solo frena el que ve a otro delante) y adelantar a un coche parado.
 - Policía patrullando y coches de las facciones por su barrio (con la música alta).
-- La diagonal S HALDANE AVE en la red del tráfico; rampas de la autopista para que el tráfico entre y salga.
+- La diagonal S HALDANE AVE en la red del tráfico; rampas de la autopista oeste para que el tráfico entre y salga (la del este ya las tiene).
 - Más líneas de autobús (al sur, a la estación sur) y una marquesina con techo en alguna parada.
 - Que el puente basculante baje y suba (ahora siempre arriba) y vapor también de los tejados.
+
+## Zona este (hecha el 2026-11-30; lo que queda)
+- Una facción para la zona este (ahora es de nadie) y sus esquinas de venta.
+- Que los coches de la ciudad cambien de carril en la autopista (ahora el tráfico de la ciudad va solo por el carril derecho y los decorativos por los otros dos).
+- Textura de calzada en las rampas (ahora asfalto liso).

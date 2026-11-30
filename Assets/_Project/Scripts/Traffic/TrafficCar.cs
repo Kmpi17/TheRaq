@@ -362,7 +362,7 @@ namespace GTAChiraq
                 tangent = TrafficMath.Bezier(turnFrom, turnControl, turnTo, Mathf.Min(1f, t + 0.05f)) - TrafficMath.Bezier(turnFrom, turnControl, turnTo, Mathf.Max(0f, t - 0.05f));
             }
             else position = lane.Evaluate(s, out tangent);
-            tangent.y = 0f;
+            // Las rampas de la autopista este tienen pendiente: el coche se inclina con ella (en llano, y no cambia).
             if (tangent.sqrMagnitude < 1e-6f) tangent = transform.forward;
             body.MovePosition(position);
             body.MoveRotation(Quaternion.LookRotation(tangent.normalized));

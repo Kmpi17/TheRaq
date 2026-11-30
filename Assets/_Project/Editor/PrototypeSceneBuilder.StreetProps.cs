@@ -887,10 +887,7 @@ namespace GTAChiraq.Editor
                     .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             }
 
-            // Pilonas rojas cerrando el final de la calle.
-            var bollard = Mat("PilonaRoja", new Color(0.55f, 0.12f, 0.1f));
-            for (float z = -DistrictRoadWidth / 2f + 0.8f; z <= DistrictRoadWidth / 2f - 0.8f; z += 1.5f)
-                Primitive(PrimitiveType.Cylinder, "Pilona", group, new Vector3(DistrictMaxX - 0.8f, RoadTop + 0.45f, z), new Vector3(0.18f, 0.45f, 0.18f), bollard, keepCollider: true);
+            // La calle ya no acaba en pilonas: sigue hacia la zona este (East.cs).
         }
 
         // ---------- Utilidades de props ----------

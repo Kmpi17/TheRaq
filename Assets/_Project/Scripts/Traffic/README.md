@@ -6,7 +6,8 @@ Coches que circulan por las calles, paran en los semáforos y en los STOP, y un 
 La red de calles: nodos (cruces y extremos), radio de cada cruce, salidas, semáforo de cada nodo (`TrafficLight`) y tramos de un sentido (`TrafficLinkData`: de, a, puntos intermedios para las curvas, desplazamiento del carril, velocidad, qué hay al final —`Free`, `Signal` o `Stop`— y, si cruza la vía de mercancías, su paso a nivel: `Rail`, `RailPoint`, `RailHalf`).
 - Al empezar calcula los carriles (`Lane`): el eje de la calle recortado al borde de cada cruce y desplazado a la derecha (`TrafficMath.OffsetRight`). Si el tramo cruza la vía, `RailStart` es la distancia a la que empieza el lecho y `RailClosedAhead(s)` dice si hay un paso cerrado por delante.
 - **Callejones:** un tramo `LeadsToDeadEnd` si al final solo se puede dar media vuelta (o seguir por otros callejones). No se eligen nunca y no salen coches en ellos. Así quedan fuera las calles cortadas (ROAD CLOSED del borde este, los puentes del canal), las calles sin salida y las de dentro del barrio de viviendas.
-- **Salidas:** los extremos en el borde del mundo (oeste, x = −300; norte, dentro de los pasos inferiores del terraplén, z = 520). Un coche que llega a una desaparece.
+- **Salidas:** los extremos en el borde del mundo (oeste, x = −300; norte, dentro de los pasos inferiores del terraplén, z = 520; y los fondos de los dos túneles de la autopista este, S KINCAID EXPWY). Un coche que llega a una desaparece.
+- **Autopista este:** el carril derecho de cada sentido y las diez rampas (entrada y salida en Kingsley, Kessler y Gantry) son tramos de la red a y = −7 con puntos intermedios en la pendiente; los genera `PrototypeSceneBuilder.Expressway.cs`.
 - `ChooseNext(lane, roll)` elige el siguiente tramo; `LinkBetween(a, b)` sirve para las rutas fijas; `Occupancy/Enter/Leave` cuentan los coches dentro de cada cruce (para los STOP).
 - Con el objeto seleccionado, los gizmos pintan los carriles: verde con semáforo, amarillo con STOP, azul sin nada y rojo los callejones.
 
@@ -22,6 +23,8 @@ Un coche (o el autobús). En cada `FixedUpdate`:
 8. Si el **coche del jugador lo embiste** (más de 5 m/s), se queda parado con los intermitentes y avisa a `NpcAlerts.Hit`.
 
 Se para con el morro 0.8 m antes de la línea y, si llega a la línea cerrada sin haber podido frenar (por ejemplo, al salir de un giro a un tramo muy corto), se queda ahí: no la pasa.
+
+El coche mira en la dirección del carril con su inclinación: en las rampas de la autopista este sube y baja con la pendiente (en llano no cambia nada).
 
 Las ruedas giran con la velocidad. El autobús lleva `route` (nodos en bucle) y `stops` (paradas en el carril): no elige al azar y espera `stopSeconds` en cada parada.
 

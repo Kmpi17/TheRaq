@@ -21,6 +21,12 @@ namespace GTAChiraq
         /// <summary>Escalar o saltar por encima de un obstáculo (el personaje no salta en el sitio).</summary>
         public readonly InputAction Climb;
         public readonly InputAction Sprint;
+        /// <summary>
+        /// Andar despacio mientras se mantiene Alt, como en los juegos de la época. Se lee la tecla y no una acción: con
+        /// una acción en Alt activa, el sistema de input dejaba de dar la C de agacharse (tecla modificadora).
+        /// En el mando, el stick a medias ya anda.
+        /// </summary>
+        public static bool WalkHeld => UnityEngine.InputSystem.Keyboard.current is { } k && k.leftAltKey.isPressed;
         public readonly InputAction Interact;
         public readonly InputAction Handbrake;
         public readonly InputAction Attack;

@@ -10,9 +10,11 @@ namespace GTAChiraq
     /// gorros, gafas y cadena), ensancha las holgadas y les pone el color y la textura del tejido con un
     /// MaterialPropertyBlock, encima del material "Ropa_&lt;prenda&gt;" que pone el generador.
     /// </summary>
-    public sealed class PlayerOutfit : MonoBehaviour
+    public sealed partial class PlayerOutfit : MonoBehaviour
     {
         const string PrefsKey = "jugador.ropa";
+        /// <summary>Marca de que una partida vieja ya se cambió una vez al conjunto de inicio nuevo (el de Blender).</summary>
+        const string StarterV2Key = "jugador.ropa.inicio2";
         static readonly Color Skin = new(0.36f, 0.24f, 0.17f);
         /// <summary>La camiseta que va debajo del chaleco.</summary>
         static readonly Color UnderTee = new(0.9f, 0.9f, 0.88f);
@@ -66,11 +68,13 @@ namespace GTAChiraq
         }
 
         /// <summary>
-        /// Viste el modelo con esas prendas sin guardarlas (los NPC) y con un tono de piel (1 = el del jugador; menos,
-        /// más oscuro; más, más claro). La cara y las manos se tiñen con un MaterialPropertyBlock.
+        /// Viste el modelo con esas prendas sin guardarlas (los NPC), con un tono de piel (1 = el del jugador; menos,
+        /// más oscuro; más, más claro) y un aspecto (peinado y cara del personaje de Blender; 0 = el del jugador, las
+        /// trenzas; cualquier otro número, uno de los demás, ver <see cref="SkinnedLooks.Look"/>).
         /// </summary>
-        public void Wear(IEnumerable<string> ids, float skinTone = 1f)
+        public void Wear(IEnumerable<string> ids, float skinTone = 1f, int look = 0)
         {
+            this.look = look;
             persist = false;
             if (Outfit != null) Outfit.Changed -= OnChanged;
             Outfit = Outfit.Of(ids);
@@ -84,6 +88,15 @@ namespace GTAChiraq
         void Awake()
         {
             Outfit = persist ? Outfit.Deserialize(PlayerPrefs.GetString(PrefsKey, "")) : Outfit.Starter();
+            if (persist && !SaveGame.Disabled && PlayerPrefs.GetInt(StarterV2Key, 0) == 0)
+            {
+                // Petición del usuario (2026-11-29): que salga por defecto el personaje de img/gang.png. Una sola vez:
+                // se pone el conjunto de inicio nuevo (sin perder lo que tenía en el armario) y se guarda.
+                Outfit.WearStarter();
+                PlayerPrefs.SetString(PrefsKey, Outfit.Serialize());
+                PlayerPrefs.SetInt(StarterV2Key, 1);
+                PlayerPrefs.Save();
+            }
             Outfit.Changed += OnChanged;
             Init();
             Apply();
@@ -101,6 +114,7 @@ namespace GTAChiraq
                         parts[t.name] = t;
                         baseScale[t] = t.localScale;
                     }
+            if (model) InitSkinned(model); // el personaje de Blender (PlayerOutfit.Skinned.cs)
             if (restNames != null && restScales != null)
                 for (int i = 0; i < Mathf.Min(restNames.Length, restScales.Length); i++)
                     if (parts.TryGetValue(restNames[i], out var t))
@@ -138,6 +152,7 @@ namespace GTAChiraq
             var face = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Face));
             var neck = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Neck));
             string[] sides = { "Izq", "Der" };
+            BeginSkinned(head, torso, legs, feet, face, neck);
 
             // Cabeza: gorra, gorro de lana, gorro de pescador o pañuelo; o nada (se ve el pelo rapado).
             var headStyle = head?.Style;
@@ -247,6 +262,7 @@ namespace GTAChiraq
                     Paint("Pie" + s, feet.Color, TextureOf(feet));
                 }
             if (!Mathf.Approximately(skinTone, 1f)) TintSkin();
+            EndSkinned(head, torso, legs, feet, face, neck);
         }
 
         /// <summary>Tiñe la piel a la vista (cara, cuello, manos) con el tono de <see cref="Wear"/>. Los brazos ya los pinta la ropa.</summary>

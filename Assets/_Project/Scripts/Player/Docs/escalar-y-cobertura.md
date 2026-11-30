@@ -1,7 +1,7 @@
 # `PlayerClimb.cs`
 Espacio delante de un obstáculo (hacia donde se pide ir o hacia donde mira):
 1. Un SphereCast a la altura de las rodillas busca una cara casi vertical.
-2. **Coches** (lo tocado tiene un `VehicleController` en un padre): un rayo de vuelta desde el otro lado da el ancho, y unos rayos hacia abajo cada 0.3 m dan lo más alto del camino. Si no pasa de `ClimbMath.SlideMax` (1.6 m: capó, maletero o techo de un sedán) lo **cruza por encima** (`SlideOver`) hasta el suelo del otro lado. Las furgonetas y los todoterreno por el techo siguen con la escalada normal (suben encima).
+2. **Coches** (lo tocado tiene un `VehicleController` en un padre): un rayo de vuelta desde el otro lado da el ancho, y unos rayos hacia abajo cada 0.3 m dan lo más alto del camino. Si no pasa de `ClimbMath.SlideMax` (1.6 m: capó, maletero o techo de un sedán) lo **cruza por encima** (`SlideOver`) hasta el suelo del otro lado. Desde el 2026-11-30 lo salta con el clip *Vault Over Box*, con la mano en el capó (`VaultClip`, `VaultTime`, `VaultingWithClip`; ver `Docs/animacion.md`). Las furgonetas y los todoterreno por el techo siguen con la escalada normal (suben encima).
 3. Dos rayos hacia abajo dan la altura: uno a 1.5 cm de la cara (las vallas son tablas de 3 cm, y el de 0.2 m caía al otro lado, así que no se podían saltar) y otro a 0.2 m; vale el más alto. Otro, 0.75 m más adentro, dice si es grueso.
 4. `ClimbMath.Classify`:
    - menos de 0.45 m o más de 2.4 m: nada;

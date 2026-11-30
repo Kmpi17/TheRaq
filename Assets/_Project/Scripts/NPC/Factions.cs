@@ -139,11 +139,11 @@ namespace GTAChiraq
 
         static readonly Dictionary<Faction, string[]> accentTops = new()
         {
-            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris" },
-            [Faction.Kessler] = new[] { "sudadera_granate", "camiseta_granate", "plumifero_negro" },
-            [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera" },
+            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris", "baloncesto_negra", "sudadera_blanca" },
+            [Faction.Kessler] = new[] { "sudadera_granate", "camiseta_granate", "plumifero_negro", "universitaria_granate", "baloncesto_roja" },
+            [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera", "universitaria_negra", "camiseta_negra" },
             [Faction.Dunmore] = new[] { "sudadera_mostaza", "camiseta_amarilla", "plumifero_beige" },
-            [Faction.Larkin] = new[] { "sudadera_verde", "camiseta_verde", "plumifero_negro" },
+            [Faction.Larkin] = new[] { "sudadera_verde", "camiseta_verde", "plumifero_negro", "universitaria_verde" },
             [Faction.Holloway] = new[] { "sudadera_morada", "camiseta_morada", "plumifero_negro", "sudadera_morada" },
             [Faction.Merrin] = new[] { "sudadera_naranja", "camiseta_naranja", "plumifero_naranja", "sudadera_negra" },
         };
@@ -157,12 +157,12 @@ namespace GTAChiraq
             [Faction.Holloway] = new[] { "gorra_morada", "gorro_morado", "panuelo_negro", null },
             [Faction.Merrin] = new[] { "gorro_naranja", "gorra_negra", "gorra_naranja", null },
         };
-        static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros" };
-        static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo" };
-        static readonly string[] civTops = { "plumifero_beige", "camisa_vaquera", "sudadera_azul", "plumifero_azul", "polo_rayas", "abrigo_marron", "sudadera_gris", "camiseta_blanca" };
-        static readonly string[] civHeads = { null, null, "gorro_gris", "pescador_beige", "gorra_negra", null };
-        static readonly string[] civLegs = { "vaqueros_oscuros", "pantalon_caqui", "chandal_gris", "vaqueros_claros" };
-        static readonly string[] civFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo" };
+        static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros", "pitillo_negro", "pitillo_lavado", "chandal_negro" };
+        static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "altas_negras", "altas_rojas", "botas_trigo" };
+        static readonly string[] civTops = { "plumifero_beige", "camisa_vaquera", "sudadera_azul", "plumifero_azul", "polo_rayas", "abrigo_marron", "sudadera_gris", "camiseta_blanca", "baloncesto_azul", "camiseta_roja", "chaleco_rojo" };
+        static readonly string[] civHeads = { null, null, "gorro_gris", "pescador_beige", "gorra_negra", null, "gorra_azul", "pescador_negro" };
+        static readonly string[] civLegs = { "vaqueros_oscuros", "pantalon_caqui", "chandal_gris", "vaqueros_claros", "pitillo_oscuro" };
+        static readonly string[] civFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "botas_trigo" };
 
         // Obreros del polígono: chaleco reflectante o abrigo, pantalón de trabajo y botas.
         static readonly string[] workTops = { "chaleco_reflectante", "chaleco_reflectante", "abrigo_marron", "plumifero_azul", "sudadera_gris" };
@@ -199,7 +199,7 @@ namespace GTAChiraq
             ids.Add(gang ? Pick(gangLegs, rng) : Pick(civLegs, rng));
             ids.Add(gang ? Pick(gangFeet, rng) : Pick(civFeet, rng));
             if (gang && rng.NextDouble() < 0.25) ids.Add(rng.NextDouble() < 0.5 ? "cadena_oro" : "cadena_plata");
-            if (rng.NextDouble() < 0.08) ids.Add("gafas_negras");
+            if (rng.NextDouble() < 0.08) ids.Add(rng.NextDouble() < 0.7 ? "gafas_negras" : "gafas_doradas");
             return ids;
         }
     }

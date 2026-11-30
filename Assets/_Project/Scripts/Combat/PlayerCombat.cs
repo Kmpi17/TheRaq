@@ -83,6 +83,15 @@ namespace GTAChiraq
         public int Combo => combo;
         /// <summary>Inclinación de la mira (grados, positivo hacia abajo), para subir o bajar los brazos y la pistola.</summary>
         public float AimPitch { get; private set; }
+
+        /// <summary>Cómo se coge el arma que lleva (<see cref="WeaponHold"/>); pistola si no lleva.</summary>
+        public HoldStyle Hold { get; private set; }
+
+        /// <summary>Retroceso del arma en la mano (1 justo al disparar, baja solo).</summary>
+        float gunKick;
+
+        /// <summary>Retroceso del arma ahora (1 al disparar, baja solo): el índice aprieta el gatillo con él.</summary>
+        public float GunKick => gunKick;
         /// <summary>El arma equipada (null = puños), para el animador (dónde va la mano izquierda).</summary>
         public string WeaponId => inventory && inventory.EquippedWeapon != null ? inventory.EquippedWeapon.Id : null;
         /// <summary>Apuntando desde el coche (drive-by).</summary>
@@ -100,6 +109,7 @@ namespace GTAChiraq
             climb = GetComponent<PlayerClimb>();
             controller = GetComponent<CharacterController>();
             ownHealth = GetComponent<Health>();
+            if (ownHealth) ownHealth.Damaged += info => ThirdPersonCamera.Shake(info.Kind == DamageKind.Bullet ? 0.45f : 0.25f);
             entry = GetComponent<VehicleEntry>();
             if (!followCamera) followCamera = FindAnyObjectByType<ThirdPersonCamera>();
             if (fist) fistRest = fist.localPosition;
@@ -236,6 +246,8 @@ namespace GTAChiraq
         void Shoot(ItemDef weapon, Vector3 origin, Vector3 dir, VehicleController car, RaycastHit? wallHit)
         {
             int pellets = Mathf.Max(1, weapon.Pellets);
+            // La cámara se sacude con el disparo: más cuanto más pega el arma (y con perdigones).
+            ThirdPersonCamera.Shake(Mathf.Clamp(0.06f + weapon.Damage * pellets * 0.004f, 0.06f, 0.35f));
             bool fromCar = entry && entry.IsDriving;
             for (int p = 0; p < pellets; p++)
             {
@@ -376,6 +388,7 @@ namespace GTAChiraq
             NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null);
 
             if (followCamera) followCamera.AddRecoil(weapon.Recoil, Random.Range(-0.4f, 0.4f));
+            gunKick = 1f;
             flashUntil = Time.time + 0.05f;
             audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id), 0.9f);
         }
@@ -602,6 +615,7 @@ namespace GTAChiraq
                 // Se levanta al apuntar (a la altura de la barbilla, con los brazos casi estirados) y gira alrededor
                 // del hombro siguiendo la mira arriba y abajo; baja al recargar.
                 var t = pistolModel.transform;
+                Hold = WeaponHold.Style(weapon.Id);
                 bool raised = (IsAiming || Time.time < hipFireUntil || BlindFiring) && !weapon.Melee;
                 float pitch = 0f;
                 if (raised && followCamera)
@@ -610,7 +624,12 @@ namespace GTAChiraq
                 // A la altura del hombro de verdad (la da PlayerAnimator): agachado o en cobertura baja, más abajo.
                 float shoulderY = animator && animator.AimPivotY > 0f ? animator.AimPivotY : 1.45f;
                 var pivot = new Vector3(0.1f, shoulderY, 0f);
-                var aimPose = pivot + Quaternion.Euler(AimPitch, 0f, 0f) * new Vector3(0.06f, 0.04f, 0.66f);
+                // Cada tipo de arma a su manera: la pistola lejos con los brazos estirados, el subfusil con la culata al
+                // hombro, la AK corta y la recortada delante del pecho (WeaponHold). Al disparar, el arma salta atrás y arriba.
+                var (kickBack, kickDeg) = WeaponHold.Recoil(Hold, weapon.Id);
+                gunKick = Mathf.MoveTowards(gunKick, 0f, 7f * Time.deltaTime);
+                float kick = gunKick * gunKick;
+                var aimPose = pivot + Quaternion.Euler(AimPitch, 0f, 0f) * (WeaponHold.AimOffset(Hold) + Vector3.back * (kickBack * kick));
                 var idle = new Vector3(0.3f, shoulderY - 0.47f, 0.16f);
                 var pose = raised ? aimPose : idle;
                 if (Reloading) pose += Vector3.down * 0.25f;
@@ -639,7 +658,7 @@ namespace GTAChiraq
                 }
                 t.localPosition = Vector3.Lerp(t.localPosition, pose, follow);
                 // Apuntando, el cañón sigue la mira; en reposo, hacia el suelo delante, como se lleva de verdad.
-                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch : restPitch, 0f, 0f), follow);
+                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch - kickDeg * kick : restPitch, 0f, 0f), follow);
             }
             PunchExtend = punching ? Mathf.Sin(Mathf.Clamp01((Time.time - punchStart) / Mathf.Max(0.01f, punchEnd - punchStart)) * Mathf.PI) : 0f;
             PunchSide = combo % 2 == 0 ? 1 : -1;

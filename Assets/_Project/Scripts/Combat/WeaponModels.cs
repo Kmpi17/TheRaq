@@ -11,11 +11,19 @@ namespace GTAChiraq
     /// izquierda (<see cref="SupportLocal"/>). Mueve la boca del cañón a la punta de cada una. Las armas callejeras
     /// (2026-11-28: revólver, AK corta, subfusiles baratos, cargador largo) y las blancas (bate, navaja, botella) también
     /// son grupos propios.
+    /// <para>
+    /// Desde 2026-11-29 las armas se hacen en Blender (blender/armas/armas.py) y el generador deja un
+    /// <c>Modelo_&lt;id&gt;</c> por arma, con su malla, dentro de <c>Pistola</c> (también el de la pistola). Si están, se
+    /// usan esos y las primitivas no se montan; las primitivas quedan para cuando falte el modelo de Blender.
+    /// </para>
     /// </summary>
     public static class WeaponModels
     {
         /// <summary>Por dónde se empuña (en el espacio del arma): el mismo para todas.</summary>
         public static readonly Vector3 GripLocal = new(0f, -0.07f, -0.04f);
+
+        /// <summary>Nombre del grupo de cada arma dentro de <c>Pistola</c> (más el id).</summary>
+        public const string GroupPrefix = "Modelo_";
 
         static readonly string[] PistolParts = { "Corredera", "Empunadura" };
         static Material woodMat, darkMat, steelMat, glassMat, batMat;
@@ -54,23 +62,80 @@ namespace GTAChiraq
             _ => null,
         };
 
+        // ---------- Agarres (2026-11-30) ----------
+        // Dónde va el centro del mango de cada mano (HandPoser.GripCenter) y cómo va girada la mano, en el espacio del
+        // arma, medidos sobre los modelos de Blender (blender/armas/armas.py). La mano se gira con el eje del mango en
+        // su +Z (del meñique al índice) y la palma hacia el arma; los dedos salen hacia delante y lo rodean.
+
+        /// <summary>Mano en una empuñadura de pistola cuyo eje sube por <paramref name="gripUp"/>: la palma por el lado
+        /// (la derecha por la derecha, la izquierda por la izquierda) y los dedos hacia delante rodeando la parte delantera.</summary>
+        static Quaternion PistolGrip(Vector3 gripUp)
+        {
+            gripUp.Normalize();
+            return Quaternion.LookRotation(gripUp, Vector3.Cross(gripUp, Vector3.right));
+        }
+
+        /// <summary>La izquierda bajo un guardamanos (el eje del mango es el cañón): palma arriba y algo hacia dentro,
+        /// los dedos suben por el otro lado.</summary>
+        static readonly Quaternion UnderGuard = Quaternion.LookRotation(Vector3.forward, Vector3.Cross(Vector3.forward, new Vector3(0.29f, 0.96f, 0f).normalized));
+
+        /// <summary>Mango a lo largo del arma (bate, navaja, botella): el índice hacia la punta.</summary>
+        static readonly Quaternion AlongHandle = Quaternion.identity;
+
+        /// <summary>Agarre de la mano que empuña (la derecha): centro del mango y giro de la mano, en el espacio del arma.</summary>
+        public static Pose GripPose(string id) => id switch
+        {
+            ItemCatalog.Revolver => new Pose(new Vector3(0f, -0.027f, -0.052f), PistolGrip(new Vector3(0f, 0.99f, 0.13f))),
+            ItemCatalog.Shotgun => new Pose(new Vector3(0f, -0.027f, -0.054f), PistolGrip(new Vector3(0f, 0.975f, 0.22f))),
+            ItemCatalog.Smg or ItemCatalog.CheapSmg => new Pose(new Vector3(0f, -0.027f, -0.035f), PistolGrip(new Vector3(0f, 0.985f, 0.17f))),
+            ItemCatalog.AkPistol => new Pose(new Vector3(0f, -0.027f, -0.037f), PistolGrip(new Vector3(0f, 0.99f, 0.15f))),
+            ItemCatalog.MachinePistol => new Pose(new Vector3(0f, -0.03f, -0.034f), PistolGrip(new Vector3(0f, 1f, 0.03f))),
+            ItemCatalog.Bat => new Pose(new Vector3(0f, -0.07f, -0.065f), AlongHandle),
+            ItemCatalog.Knife or ItemCatalog.Bottle or ItemCatalog.BrokenBottle => new Pose(new Vector3(0f, -0.07f, -0.005f), AlongHandle),
+            _ => new Pose(new Vector3(0f, -0.026f, -0.033f), PistolGrip(new Vector3(0f, 0.98f, 0.2f))), // pistolas
+        };
+
+        /// <summary>
+        /// Agarre de la mano de apoyo (la izquierda): bajo el guardamanos, en la empuñadura delantera o, con las de una
+        /// mano, por fuera de los dedos de la derecha. Null si no lleva (arma blanca de una mano).
+        /// </summary>
+        public static Pose? SupportPose(string id)
+        {
+            switch (id)
+            {
+                case ItemCatalog.Smg: return new Pose(new Vector3(0f, -0.025f, 0.168f), PistolGrip(new Vector3(0f, 1f, -0.03f))); // empuñadura delantera
+                case ItemCatalog.AkPistol: return new Pose(new Vector3(0f, 0.033f, 0.2f), UnderGuard);
+                case ItemCatalog.Shotgun: return new Pose(new Vector3(0f, 0.026f, 0.19f), UnderGuard);
+                case ItemCatalog.CheapSmg: return new Pose(new Vector3(0f, 0.05f, 0.2f), UnderGuard); // la camisa perforada
+                case ItemCatalog.Bat: return new Pose(new Vector3(0f, -0.07f, 0.012f), AlongHandle);   // encima de la derecha
+                case ItemCatalog.Knife or ItemCatalog.Bottle or ItemCatalog.BrokenBottle: return null;
+            }
+            // Pistolas, revólver y subfusil de bolsillo: la izquierda envuelve los dedos de la derecha (algo más abajo y por fuera).
+            var g = GripPose(id);
+            return new Pose(g.position + new Vector3(-0.012f, -0.016f, 0.012f), g.rotation * Quaternion.Euler(0f, 0f, 0f));
+        }
+
         /// <summary>Enseña el modelo de <paramref name="weaponId"/> dentro de <paramref name="gun"/> y coloca la boca del cañón.</summary>
         public static void Show(Transform gun, Transform muzzle, string weaponId)
         {
             if (!gun) return;
-            bool pistolBody = UsesPistolBody(weaponId);
+            // Con los modelos de Blender (está el de la pistola), uno por arma; si no, las primitivas de siempre.
+            bool baked = gun.Find(GroupPrefix + ItemCatalog.Pistol);
+            string shown = weaponId ?? ItemCatalog.Pistol;
+            bool pistolBody = !baked && UsesPistolBody(weaponId);
             foreach (var name in PistolParts)
             {
                 var part = gun.Find(name);
                 if (part && part.gameObject.activeSelf != pistolBody) part.gameObject.SetActive(pistolBody);
             }
-            foreach (var id in Groups)
+            foreach (Transform group in gun)
             {
-                var group = gun.Find("Modelo_" + id);
-                bool want = id == weaponId;
-                if (want && !group) group = Build(gun, id);
-                if (group && group.gameObject.activeSelf != want) group.gameObject.SetActive(want);
+                if (!group.name.StartsWith(GroupPrefix)) continue;
+                bool want = group.name.Length == GroupPrefix.Length + shown.Length && group.name.EndsWith(shown);
+                if (group.gameObject.activeSelf != want) group.gameObject.SetActive(want);
             }
+            if (!baked && System.Array.IndexOf(Groups, weaponId) >= 0 && !gun.Find(GroupPrefix + weaponId))
+                Build(gun, weaponId).gameObject.SetActive(true);
             if (muzzle) muzzle.localPosition = MuzzleLocal(weaponId);
         }
 
@@ -92,7 +157,7 @@ namespace GTAChiraq
                 batMat = new Material(darkMat) { name = "ArmaBate" };
                 batMat.SetColor("_BaseColor", new Color(0.62f, 0.46f, 0.27f));
             }
-            var group = new GameObject("Modelo_" + id).transform;
+            var group = new GameObject(GroupPrefix + id).transform;
             group.SetParent(gun, false);
             group.gameObject.layer = gun.gameObject.layer;
             var parts = new List<(PrimitiveType type, string name, Vector3 pos, Vector3 scale, Vector3 rot, Material mat)>();

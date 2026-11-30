@@ -933,8 +933,8 @@ namespace GTAChiraq.Editor
                 go.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             }
 
-            var medians = new (float x0, float x1)[] { (-249.5f, -120f), (-100.5f, -47.5f), (-32.5f, 100f), (120f, 204.5f), (219.5f, 296f) };
-            var gaps = new (float x0, float x1)[] { (-252f, -249.5f), (-120f, -117f), (-103f, -100.5f), (-47.5f, -32.5f), (100f, 103f), (117f, 120f), (204.5f, 219.5f), (296f, NorthEdgeX) };
+            var medians = new (float x0, float x1)[] { (-249.5f, -120f), (-100.5f, -47.5f), (-32.5f, 100f), (120f, 204.5f), (219.5f, 299.5f), (316.5f, 428.5f) };
+            var gaps = new (float x0, float x1)[] { (-252f, -249.5f), (-120f, -117f), (-103f, -100.5f), (-47.5f, -32.5f), (100f, 103f), (117f, 120f), (204.5f, 219.5f), (299.5f, 316.5f), (428.5f, EastRoadEndX) };
             foreach (var (x0, x1) in gaps)
                 Box("Cruce", group, new Vector3((x0 + x1) / 2f, RoadTop / 2f, BoulevardZ), new Vector3(x1 - x0, RoadTop, BoulevardMedian), asphalt, collider: false);
 
@@ -980,7 +980,7 @@ namespace GTAChiraq.Editor
             var gravel = TexturedMat("GravaTerraplen", ProceduralTextures.Ballast("GravaTerraplen", 88));
             var gravelTile = Vector2.one * ProceduralTextures.BallastTile;
             var openings = new[] { (-MainRoadX - 12f, -MainRoadX + 12f), (MainRoadX - 12f, MainRoadX + 12f) };
-            var pieces = new[] { (-310f, openings[0].Item1), (openings[0].Item2, openings[1].Item1), (openings[1].Item2, 310f) };
+            var pieces = new[] { (-310f, openings[0].Item1), (openings[0].Item2, openings[1].Item1), (openings[1].Item2, WorldEastX + 10f) };
             float bodyZ0 = NorthWallZ + 1f;
             var tile = Vector2.one * ProceduralTextures.ChainLinkTile;
             foreach (var (x0, x1) in pieces)
@@ -995,10 +995,10 @@ namespace GTAChiraq.Editor
             foreach (var (x0, x1) in openings) Underpass(group, x0, x1, back, rng);
 
             // Grava y maleza al pie del muro.
-            TexturedBox("GravaPie", group, new Vector3(0f, 0.02f, NorthWallZ - 0.5f), new Vector3(600f, 0.04f, 1f), gravel, gravelTile, collider: false);
-            for (int i = 0; i < 70; i++)
+            TexturedBox("GravaPie", group, new Vector3(100f, 0.02f, NorthWallZ - 0.5f), new Vector3(800f, 0.04f, 1f), gravel, gravelTile, collider: false);
+            for (int i = 0; i < 90; i++)
             {
-                float x = Range(rng, -298f, 298f);
+                float x = Range(rng, -298f, WorldEastX - 2f);
                 if (Mathf.Abs(Mathf.Abs(x) - MainRoadX) < 13f) continue;
                 Clump(group, rng, new Vector3(x, 0.04f, Range(rng, NorthWallZ - 0.9f, NorthWallZ - 0.2f)), 0.3f, 1f);
             }
@@ -1007,7 +1007,7 @@ namespace GTAChiraq.Editor
             if (graffitiMats != null)
                 for (int i = 0; i < 18; i++)
                 {
-                    float x = Range(rng, -295f, 295f);
+                    float x = Range(rng, -295f, WorldEastX - 5f);
                     if (Mathf.Abs(Mathf.Abs(x) - MainRoadX) < 16f) continue;
                     var g = graffitiMats[rng.Next(graffitiMats.Length)];
                     if (g) WallGraffiti(group, new Vector3(x, Range(rng, 1.4f, 3.2f), NorthWallZ - 0.01f), Vector3.back, Range(rng, 2.5f, 6f), g);
@@ -1017,7 +1017,7 @@ namespace GTAChiraq.Editor
             var rail = Mat("Rail", new Color(0.3f, 0.27f, 0.25f));
             foreach (float z in new[] { 512f, 518f })
             foreach (float o in new[] { -0.72f, 0.72f })
-                Box("Rail", group, new Vector3(0f, top + 0.12f, z + o), new Vector3(640f, 0.15f, 0.08f), rail, collider: false);
+                Box("Rail", group, new Vector3(100f, top + 0.12f, z + o), new Vector3(860f, 0.15f, 0.08f), rail, collider: false);
             var shells = new[]
             {
                 TexturedMat("ChapaVagon_Oxido", ProceduralTextures.Corrugated("ChapaVagon_Oxido", 64), new Color(0.55f, 0.3f, 0.2f)),
@@ -1036,14 +1036,14 @@ namespace GTAChiraq.Editor
                         Box("Bogie", group, new Vector3(x + o, top + 0.45f, z), new Vector3(2.6f, 0.7f, 2.5f), chassis, collider: false);
                 }
             var bark = LoadMat("Corteza");
-            for (int i = 0; i < 26; i++)
+            for (int i = 0; i < 36; i++)
             {
-                float x = Range(rng, -300f, 300f);
+                float x = Range(rng, -300f, WorldEastX);
                 if (Mathf.Abs(Mathf.Abs(x) - MainRoadX) < 14f) continue;
                 BareTree(group, new Vector3(x, top, Range(rng, 503f, 508f)), bark, rng, Range(rng, 0.9f, 1.4f));
             }
-            for (int i = 0; i < 60; i++)
-                Clump(group, rng, new Vector3(Range(rng, -300f, 300f), top + 0.04f, Range(rng, 501.5f, 509f)), 0.4f, 1.3f);
+            for (int i = 0; i < 80; i++)
+                Clump(group, rng, new Vector3(Range(rng, -300f, WorldEastX), top + 0.04f, Range(rng, 501.5f, 509f)), 0.4f, 1.3f);
         }
 
         /// <summary>
@@ -1113,7 +1113,7 @@ namespace GTAChiraq.Editor
             Box("SueloLejano", group, new Vector3(0f, -0.1f, 720f), new Vector3(1400f, 0.2f, 360f), Mat("SueloLejano", new Color(0.5f, 0.5f, 0.51f)), collider: false);
             var facadeTile = new Vector2(ProceduralTextures.FacadeBay, ProceduralTextures.FacadeFloor);
             var near = new[] { houseFacades[0], houseFacades[1], aptFacadeA, aptFacadeB, greystone };
-            for (float x = -440f; x < 440f;)
+            for (float x = -440f; x < 560f;)
             {
                 float w = Range(rng, 10f, 28f);
                 if (rng.NextDouble() < 0.18) { x += w; continue; }
@@ -1127,7 +1127,7 @@ namespace GTAChiraq.Editor
             {
                 float w = Range(rng, 18f, 40f), d = Range(rng, 14f, 30f);
                 float h = rng.NextDouble() < 0.12 ? Range(rng, 70f, 110f) : Range(rng, 18f, 55f);
-                Box("SiluetaLejana", group, new Vector3(Range(rng, -520f, 520f), h / 2f, Range(rng, 620f, 800f)), new Vector3(w, h, d), far[rng.Next(far.Length)], collider: false);
+                Box("SiluetaLejana", group, new Vector3(Range(rng, -520f, 720f), h / 2f, Range(rng, 620f, 800f)), new Vector3(w, h, d), far[rng.Next(far.Length)], collider: false);
             }
             var stack = Mat("ChimeneaFabrica", new Color(0.4f, 0.28f, 0.22f));
             foreach (var (x, z, r, h) in new[] { (-210f, 680f, 2.6f, 55f), (250f, 640f, 3f, 46f) })
