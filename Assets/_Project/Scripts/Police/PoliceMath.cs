@@ -29,6 +29,10 @@ namespace GTAChiraq
         Robbery,
         /// <summary>Vender en una esquina delante de un agente (o que llame un vecino). Nivel 1.</summary>
         Dealing,
+        /// <summary>Entrar a robar en una casa delante de un vecino (2026-12-01). Nivel 1.</summary>
+        Burglary,
+        /// <summary>Atracar a alguien por la calle (2026-12-01). Nivel 2, como el atraco a una tienda.</summary>
+        Mugging,
     }
 
     /// <summary>
@@ -43,7 +47,7 @@ namespace GTAChiraq
         /// <summary>El nivel que da cada delito (la búsqueda nunca baja por un delito nuevo: ver <see cref="Raise"/>).</summary>
         public static int LevelFor(Crime c) => c switch
         {
-            Crime.Fleeing or Crime.ShotsFired or Crime.Robbery => 2,
+            Crime.Fleeing or Crime.ShotsFired or Crime.Robbery or Crime.Mugging => 2,
             Crime.Murder => 3,
             Crime.AttackPolice or Crime.KillPolice => 4,
             _ => 1,
@@ -95,6 +99,31 @@ namespace GTAChiraq
 
         /// <summary>Patrullas que persiguen a la vez en cada nivel.</summary>
         public static int Cars(int level) => Mathf.Clamp(level, 0, MaxLevel);
+
+        /// <summary>Patrullas que van a investigar un aviso (sin haberte visto): una; dos si es un asesinato o más.</summary>
+        public static int InvestigationCars(int level) => level >= 3 ? 2 : level > 0 ? 1 : 0;
+
+        /// <summary>Segundos sin verte que aún cuentan como persecución (girar una esquina no te hace invisible).</summary>
+        public const float PursuitMemorySeconds = 4f;
+
+        /// <summary>
+        /// Radio de la zona donde te buscan tras perderte de vista hace <paramref name="secondsLost"/> s: empieza en 30 m y
+        /// crece a 3.5 m/s (lo que podrías haber andado), hasta el radio de búsqueda del nivel.
+        /// </summary>
+        public static float SearchZone(int level, float secondsLost)
+            => Mathf.Min(SearchRadius(Mathf.Max(1, level)), 30f + 3.5f * Mathf.Max(0f, secondsLost));
+
+        /// <summary>
+        /// Suena la sirena: persiguiendo; al ir a un aviso, solo si es grave (nivel 2 o más; al nivel 1 van con las luces);
+        /// buscando, solo desde el nivel 3 (si no, patrullan en silencio con las luces).
+        /// </summary>
+        public static bool Siren(PolicePhase phase, int level) => phase switch
+        {
+            PolicePhase.Pursuit => true,
+            PolicePhase.Investigating => level >= 2,
+            PolicePhase.Searching => level >= 3,
+            _ => false,
+        };
 
         /// <summary>Coche camuflado de la unidad táctica a partir del nivel 3.</summary>
         public static bool Tactical(int level) => level >= 3;

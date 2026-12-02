@@ -1,0 +1,1 @@
+﻿2026-12-02. Reserva de clones de NPC (v06) y cola de una persona por fotograma (v07). Peor fotograma (ProfileHotspots, batchmode en copia): en coche 27,6 (v05) -> 23,1 (v06) -> 11,4 ms (v07); plaza norte 21,2 -> 14,9 -> 10,4 ms; de noche 18,3 -> 9,5 -> 9,3 ms. Percentil 99 en coche 26,5 -> 15,6 -> 10,8 ms. Media 5,9 -> 4,7 ms en coche.

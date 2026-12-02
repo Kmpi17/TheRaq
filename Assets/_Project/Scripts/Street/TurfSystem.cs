@@ -277,6 +277,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (capturing == null || GameUi.MenuOpen) return;
             int def = Defenders(capturing);
             string text = def > 0

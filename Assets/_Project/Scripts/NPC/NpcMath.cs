@@ -23,6 +23,22 @@ namespace GTAChiraq
         Warm,
     }
 
+    /// <summary>Cómo se aparta un peatón de un coche (<see cref="NpcMath.Evade"/>).</summary>
+    public enum EvadeReaction
+    {
+        None,
+        /// <summary>Se aparta andando unos pasos.</summary>
+        StepAside,
+        /// <summary>Corre hacia un lado.</summary>
+        RunAside,
+        /// <summary>Se echa atrás (el coche pasa cerca sin darle).</summary>
+        BackOff,
+        /// <summary>Se tira al suelo (último momento).</summary>
+        Dive,
+        /// <summary>Se queda helado.</summary>
+        Freeze,
+    }
+
     /// <summary>
     /// Números de la vida del barrio (lógica pura, testeable en EditMode): cuánta gente hay según la hora y el tiempo,
     /// cuándo hay incursiones, qué tiendas abren y qué sitio elige cada uno. Las reglas salen de NPCS.md: de día hay
@@ -253,6 +269,63 @@ namespace GTAChiraq
             if (closest.magnitude > width) return float.PositiveInfinity;
             away = closest.sqrMagnitude > 0.01f ? closest.normalized : Vector3.Cross(Vector3.up, v).normalized;
             return t;
+        }
+
+        /// <summary>
+        /// Cómo viene un coche respecto a un peatón (en el plano): segundos hasta el punto de paso más cercano
+        /// (<paramref name="time"/>, infinito si se aleja o va despacio), a qué distancia de él pasará el centro del coche
+        /// (<paramref name="miss"/>) y hacia dónde apartarse (<paramref name="away"/>, lejos de la línea del coche).
+        /// </summary>
+        public static void CarApproach(Vector3 npc, Vector3 car, Vector3 carVelocity, out float time, out float miss, out Vector3 away)
+        {
+            time = float.PositiveInfinity;
+            miss = float.PositiveInfinity;
+            away = Vector3.zero;
+            var v = new Vector3(carVelocity.x, 0f, carVelocity.z);
+            float v2 = v.sqrMagnitude;
+            if (v2 < EvadeMinSpeed * EvadeMinSpeed) return;
+            var rel = new Vector3(npc.x - car.x, 0f, npc.z - car.z);
+            float t = Vector3.Dot(rel, v) / v2;
+            if (t <= 0f) return;
+            var closest = rel - v * t;
+            time = t;
+            miss = closest.magnitude;
+            away = closest.sqrMagnitude > 0.01f ? closest.normalized : Vector3.Cross(Vector3.up, v).normalized;
+        }
+
+        /// <summary>Por debajo de esta velocidad (m/s) nadie se aparta de un coche.</summary>
+        public const float EvadeMinSpeed = 4f;
+        /// <summary>A más de esta distancia real (m) nadie reacciona, vaya el coche como vaya (2026-12-02: se tiraban lejos).</summary>
+        public const float EvadeMaxDistance = 28f;
+        /// <summary>Segundos hasta el paso del coche a partir de los cuales se empieza a reaccionar.</summary>
+        public const float EvadeHorizon = 2.2f;
+        /// <summary>Si el centro del coche pasa a menos de esto (m) del peatón, le da (medio coche y medio cuerpo, con margen).</summary>
+        public const float HitWidth = 1.45f;
+        /// <summary>Si pasa a menos de esto (m) pero sin darle, el peatón se echa atrás.</summary>
+        public const float CloseCallWidth = 2.6f;
+
+        /// <summary>
+        /// Qué hace un peatón con un coche que viene (petición del usuario, 2026-12-02: «solo deberían reaccionar cuando
+        /// exista un riesgo real de colisión … diferentes reacciones»). <paramref name="time"/> y <paramref name="miss"/>
+        /// de <see cref="CarApproach"/>; <paramref name="distance"/>, la real; <paramref name="reaction"/>, lo que tarda en
+        /// reaccionar este peatón (s); <paramref name="composure"/> 0–1 (reflejos y sangre fría).
+        /// <list type="bullet">
+        /// <item>Lejos (más de <see cref="EvadeMaxDistance"/> m o más de <see cref="EvadeHorizon"/> s) o pasando de largo: nada.</item>
+        /// <item>Pasará cerca sin darle: se echa atrás si ya está encima.</item>
+        /// <item>Le va a dar con tiempo: se aparta andando (coche lento) o corriendo.</item>
+        /// <item>Encima (menos de 0.75 s): se tira (si tiene reflejos) o se queda helado.</item>
+        /// </list>
+        /// </summary>
+        public static EvadeReaction Evade(float time, float miss, float distance, float carSpeed, float reaction, float composure, float roll01)
+        {
+            if (float.IsInfinity(time) || distance > EvadeMaxDistance || miss > CloseCallWidth) return EvadeReaction.None;
+            float t = time - Mathf.Max(0f, reaction); // lo que le queda cuando por fin reacciona
+            if (time > EvadeHorizon || t < 0.2f) return EvadeReaction.None; // aún lejos, o ya no da tiempo
+            if (miss > HitWidth) return t < 1.1f ? EvadeReaction.BackOff : EvadeReaction.None;
+            if (t <= 0.75f)
+                return roll01 < Mathf.Lerp(0.45f, 0.9f, Mathf.Clamp01(composure)) ? EvadeReaction.Dive : EvadeReaction.Freeze;
+            if (t <= 1.4f || carSpeed >= 9f) return EvadeReaction.RunAside;
+            return EvadeReaction.StepAside;
         }
 
         /// <summary>Probabilidad de verlo venir y tirarse a tiempo: más con buena vista (de día) y reflejos.</summary>

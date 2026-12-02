@@ -8,6 +8,22 @@ namespace GTAChiraq
     public enum ReportSource { Witness, Police, Detector }
 
     /// <summary>
+    /// En qué está la policía (2026-12-02, petición del usuario: «diferencia entre investigar un delito, buscar a un
+    /// sospechoso, detectarle, perseguirle, perderle y acabar la búsqueda»).
+    /// </summary>
+    public enum PolicePhase
+    {
+        /// <summary>Sin búsqueda.</summary>
+        None,
+        /// <summary>Ha llegado un aviso: van al sitio del delito, pero no saben quién ni dónde está. Si te ven allí, te reconocen.</summary>
+        Investigating,
+        /// <summary>Te ven (o te han visto hace un momento): persecución.</summary>
+        Pursuit,
+        /// <summary>Te han perdido de vista: patrullan las calles de la zona, que se agranda con el tiempo, hasta rendirse.</summary>
+        Searching,
+    }
+
+    /// <summary>
     /// La búsqueda del jugador (docs/npcs/policia.md). Lleva el nivel (0–4), dónde le vieron por última vez y cuándo;
     /// manda patrullas (<see cref="PoliceCar"/>) cuando toca (la primera tarda 20–40 s según el barrio, ver
     /// <see cref="PoliceMath.ResponseDelay"/>), el coche camuflado en el nivel 3 y el helicóptero en el 4. Se pierde
@@ -39,6 +55,13 @@ namespace GTAChiraq
         public Vector3 LastKnown { get; private set; }
         public float LastSeenTime { get; private set; } = -100f;
         public bool SeenRecently => Level > 0 && Time.time - LastSeenTime < 1.5f;
+        /// <summary>La policía te ha visto en esta búsqueda (si no, solo investiga el aviso).</summary>
+        public bool Confirmed { get; private set; }
+        /// <summary>En qué está ahora (<see cref="PolicePhase"/>).</summary>
+        public PolicePhase Phase => Level == 0 ? PolicePhase.None : !Confirmed ? PolicePhase.Investigating
+            : Time.time - LastSeenTime < PoliceMath.PursuitMemorySeconds ? PolicePhase.Pursuit : PolicePhase.Searching;
+        /// <summary>Radio de la zona donde te buscan ahora (crece desde que te perdieron de vista).</summary>
+        public float SearchRadiusNow => PoliceMath.SearchZone(Level, Time.time - LastSeenTime);
         /// <summary>Un policía le está dando el alto (para el HUD).</summary>
         public bool OrderActive => Time.time - lastOrder < 0.5f;
         public bool OrderIsFrisk { get; private set; }
@@ -48,6 +71,7 @@ namespace GTAChiraq
         public TrafficNetwork Network => network;
 
         float dispatchAt = -1f, lastOrder = -10f, nextFriskRoll = 60f, lastFrisk = -999f;
+        PolicePhase lastPhase;
         float detectorAt = -1f, lastShotSeen;
         Vector3 detectorPos;
         VehicleEntry entry;
@@ -123,6 +147,7 @@ namespace GTAChiraq
 
             if (before == 0)
             {
+                Confirmed = false;
                 var territory = FactionCatalog.TerritoryAt(where);
                 // ResponseDelay es hasta que llega: la patrulla sale a 70–140 m y tarda unos TravelSeconds en el viaje.
                 dispatchAt = now + (police ? 3f : Mathf.Max(3f, PoliceMath.ResponseDelay(territory, FactionCatalog.IsIndustrial(where), Random.value) - PoliceMath.TravelSeconds));
@@ -151,6 +176,28 @@ namespace GTAChiraq
             if (Level == 0) return;
             LastKnown = where;
             LastSeenTime = Time.time;
+            Confirmed = true;
+        }
+
+        /// <summary>
+        /// Un punto de la red de calles dentro de la zona de búsqueda (<see cref="SearchRadiusNow"/> alrededor de donde
+        /// te vieron): las patrullas van de uno a otro. No usa dónde está el jugador.
+        /// </summary>
+        public Vector3 PickSearchPoint()
+        {
+            float radius = SearchRadiusNow;
+            if (network && network.Lanes.Count > 0)
+                for (int tries = 0; tries < 40; tries++)
+                {
+                    var lane = network.Lanes[Random.Range(0, network.Lanes.Count)];
+                    var pts = lane.Points;
+                    if (pts.Length < 2) continue;
+                    int i = Random.Range(0, pts.Length - 1);
+                    var p = Vector3.Lerp(pts[i], pts[i + 1], Random.value);
+                    if (Flat(p - LastKnown) < radius) return p;
+                }
+            var o = Random.insideUnitCircle * radius;
+            return LastKnown + new Vector3(o.x, 0f, o.y);
         }
 
         /// <summary>Un policía le está dando el alto (o cacheando).</summary>
@@ -221,6 +268,8 @@ namespace GTAChiraq
                 return;
             }
 
+            AnnouncePhase();
+
             // Perder la búsqueda: sin que te vean un rato (más dentro de la zona de búsqueda).
             bool outside = Flat(player.position - LastKnown) > PoliceMath.SearchRadius(Level);
             float need = PoliceMath.LoseSeconds(Level) * (outside ? 1f : PoliceMath.InsideZoneFactor);
@@ -240,14 +289,17 @@ namespace GTAChiraq
                 if (c.Tactical) hasTactical = true;
                 if (!(driving && c.Deployed)) pursuing++;
             }
-            int wanted = PoliceMath.Cars(Level) + (PoliceMath.Tactical(Level) ? 1 : 0);
+            // Al investigar un aviso van menos (según lo grave); persiguiendo o buscando, las del nivel.
+            int wanted = Phase == PolicePhase.Investigating ? PoliceMath.InvestigationCars(Level)
+                : PoliceMath.Cars(Level) + (PoliceMath.Tactical(Level) ? 1 : 0);
             if (pursuing < wanted && cars.Count < maxCars)
             {
                 if (dispatchAt < 0f) dispatchAt = now + PoliceMath.ReinforcementDelay(Random.value);
                 else if (now >= dispatchAt)
                 {
-                    bool tactical = PoliceMath.Tactical(Level) && !hasTactical;
-                    SpawnCar(tactical, null);
+                    bool tactical = PoliceMath.Tactical(Level) && !hasTactical && Phase != PolicePhase.Investigating;
+                    // Buscando: la patrulla sale hacia un punto de la zona, no hacia donde estás.
+                    SpawnCar(tactical, null, Phase == PolicePhase.Searching ? PickSearchPoint() : null);
                     dispatchAt = -1f;
                 }
             }
@@ -280,10 +332,24 @@ namespace GTAChiraq
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
+        /// <summary>Avisa en pantalla de los cambios de fase (te ven, te pierden).</summary>
+        void AnnouncePhase()
+        {
+            var phase = Phase;
+            if (phase == lastPhase) return;
+            var before = lastPhase;
+            lastPhase = phase;
+            if (phase == PolicePhase.Searching && before == PolicePhase.Pursuit) Toast("Te han perdido de vista: buscan por la zona", 3f);
+            else if (phase == PolicePhase.Pursuit && before == PolicePhase.Searching) Toast("¡Te han vuelto a ver!", 2.5f);
+            else if (phase == PolicePhase.Pursuit && before == PolicePhase.Investigating) Toast("La policía te ha reconocido", 2.5f);
+        }
+
         /// <summary>Se acaba la búsqueda: las patrullas recogen y se van.</summary>
         public void Clear(string message)
         {
             Level = 0;
+            Confirmed = false;
+            lastPhase = PolicePhase.None;
             dispatchAt = -1f;
             foreach (var c in cars) if (c) c.Leave();
             if (helicopter) helicopter.Leave();
@@ -358,7 +424,7 @@ namespace GTAChiraq
         }
 
         /// <summary>Saca una patrulla en una calle a 70–140 m del objetivo, fuera de la vista.</summary>
-        public PoliceCar SpawnCar(bool tactical, Vector3? frisk)
+        public PoliceCar SpawnCar(bool tactical, Vector3? frisk, Vector3? spawnToward = null)
         {
             var template = tactical && tacticalTemplate ? tacticalTemplate : patrolTemplate;
             if (!template || !network || network.Lanes.Count == 0)
@@ -366,7 +432,7 @@ namespace GTAChiraq
                 LastSpawnInfo = $"plantilla={(bool)template} red={(bool)network}";
                 return null;
             }
-            var goal = frisk ?? LastKnown;
+            var goal = frisk ?? spawnToward ?? LastKnown;
             if (!FindRoadSpawn(goal, out var best, out var bestDir)) return null;
             var car = Instantiate(template, best + Vector3.up * 0.15f, Quaternion.LookRotation(bestDir.sqrMagnitude > 0.01f ? bestDir : Vector3.forward), transform);
             car.name = tactical ? "Camuflado" : "Patrulla";
@@ -443,6 +509,7 @@ namespace GTAChiraq
             movement = player.GetComponent<PlayerMovement>();
             if (movement) movement.Locked = true;
             Toast("¡Detenido!", 2f);
+            StreetRep.OnArrested();
             for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime)
             {
                 fade = t;
@@ -467,6 +534,8 @@ namespace GTAChiraq
             if (weather) weather.SetHour(weather.Hour + PoliceMath.JailHours);
             RemoveAllUnits();
             Level = 0;
+            Confirmed = false;
+            lastPhase = PolicePhase.None;
             dispatchAt = -1f;
             jailText = $"Pasas {PoliceMath.JailHours:0} horas en el calabozo.\nTe quitan las armas, las balas y ${fine}.";
 
@@ -495,6 +564,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (fade <= 0f) return;
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, fade);

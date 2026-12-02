@@ -38,6 +38,12 @@ namespace GTAChiraq
         public bool Available { get; private set; }
         /// <summary>Lo pone el combate mientras se apunta.</summary>
         public bool Peeking { get; set; }
+        /// <summary>
+        /// Lo pone el combate: asomado por la esquina, el arma aún choca con la pared; se sale algo más (2026-12-02).
+        /// </summary>
+        public bool NeedsRoom { get; set; }
+        /// <summary>Cuánto está asomado por la esquina (m).</summary>
+        public float PeekOffset => peekOffset;
         public Vector3 WallNormal => normal;
         /// <summary>En el borde de la cobertura: hacia dónde queda el borde (mundo); cero si no está en uno.</summary>
         public Vector3 EdgeDirection => AtEdge && edgeSide != 0 ? Tangent() * edgeSide : Vector3.zero;
@@ -97,7 +103,7 @@ namespace GTAChiraq
             edgeSide = 0;
             movement.Locked = true;
             movement.ResetMotion();
-            transform.rotation = Quaternion.LookRotation(-normal);
+            // Sin girar de golpe: Tick lo pone de cara a la pared a 720°/s (2026-12-02: transiciones suaves).
         }
 
         public void Exit()
@@ -168,7 +174,8 @@ namespace GTAChiraq
             }
 
             // Asomarse por la esquina en coberturas altas.
-            float targetPeek = Peeking && !LowCover && edgeSide != 0 && (AtEdge || peekOffset > 0f) ? peekStep : 0f;
+            // Si el arma no cabe al asomarse, sale un poco más (hasta 1 m), sin pasarse de lo que deja ver la esquina.
+            float targetPeek = Peeking && !LowCover && edgeSide != 0 && (AtEdge || peekOffset > 0f) ? peekStep + (NeedsRoom ? 0.35f : 0f) : 0f;
             float newPeek = Mathf.MoveTowards(peekOffset, targetPeek, 4f * dt);
             move += tangent * (edgeSide * (newPeek - peekOffset) / Mathf.Max(dt, 1e-5f));
             peekOffset = newPeek;

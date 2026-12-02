@@ -80,12 +80,21 @@ namespace GTAChiraq
         {
             WeaponId = Armed ? (Role == NpcRole.Police ? ItemCatalog.Pistol : NpcMath.RollWeapon(Random.value, Raider)) : null;
             rounds = MagazineSize;
-            Morale = NpcMath.StartMorale(Role, skill, Raider);
+            Morale = Mathf.Clamp01(NpcMath.StartMorale(Role, skill, Raider) * PersonalityMath.MoraleFactor(Personality));
             Suppression = 0f;
             suppressCheck = casualtyCheck = Time.time;
             MeleeId = !Armed && Role == NpcRole.Gang ? NpcMath.RollMelee(Random.value) : null;
             nextBottleThrow = Time.time + Random.Range(1f, 3f);
             if (pistolModel && (WeaponId ?? MeleeId) != null) WeaponModels.Show(pistolModel.transform, muzzle, WeaponId ?? MeleeId);
+        }
+
+        /// <summary>Le da otra arma (los guardias de las trap houses, 2026-12-01), con el cargador lleno.</summary>
+        void GiveWeapon(string id)
+        {
+            if (!Armed || ItemCatalog.Get(id) == null) return;
+            WeaponId = id;
+            rounds = MagazineSize;
+            if (pistolModel) WeaponModels.Show(pistolModel.transform, muzzle, id);
         }
 
         /// <summary>Lo que lleva en la mano al pelear: la pistola o el arma blanca.</summary>
@@ -149,7 +158,7 @@ namespace GTAChiraq
         /// <summary>Sin ánimo: huye o, herido y encañonado por el jugador de cerca, se rinde. Devuelve si ha dejado de pelear.</summary>
         bool MoraleBreak(Vector3 threat, float dist)
         {
-            if (Morale >= NpcMath.FleeMorale(Role)) return false;
+            if (Morale >= NpcMath.FleeMorale(Role) + (Role == NpcRole.Police ? 0f : PersonalityMath.FleeMoraleOffset(Personality))) return false;
             ReleaseCover();
             SetCrouched(false);
             bool byPlayer = Target && Target == playerHealth;
@@ -261,13 +270,17 @@ namespace GTAChiraq
                 else GoIdle();
                 return;
             }
+            if (DefensiveExpired(now)) return; // NpcBrain.Threat.cs: aguantó sin que le provocaran
             var tp = Target.transform.position;
             bool see = CanSee(tp + Vector3.up * 1.3f) || (Crouched && CanSeeFrom(1.5f, tp + Vector3.up * 1.3f));
             if (see)
             {
                 lastSeenPos = tp;
                 lastSeenTime = now;
+                if (House && player && Target.transform == player) House.Report(tp, transform.position);
             }
+            // En una trap house: al perderle de vista no le persigue por todo el barrio; va a mirar donde le vio y vuelve.
+            if (House && HouseLostSight(now, see)) return; // NpcBrain.TrapHouse.cs
             if (now - lastSeenTime > 10f)
             {
                 Target = null;
@@ -318,8 +331,9 @@ namespace GTAChiraq
             // En grupo, uno de cada tres flanquea antes de ponerse a cubierto (NpcBrain.Squad.cs).
             if (!hasCover && FlankTick(now, tp, dist)) return;
 
-            // Buscar cobertura si está lejos para pegarse o si le presionan; la escopeta prefiere acercarse.
-            if (!hasCover && now >= nextCoverSearch && (Suppression > 0.35f || (!shotgun && dist > 6f) || (shotgun && dist < 12f && Suppression > 0.2f)))
+            // Buscar cobertura si está lejos para pegarse o si le presionan; la escopeta prefiere acercarse. Amenazado
+            // (NpcBrain.Threat.cs: le apuntan y es de los que se cubren), lo primero.
+            if (!hasCover && now >= nextCoverSearch && (forceCover || Suppression > 0.35f || (!shotgun && dist > 6f) || (shotgun && dist < 12f && Suppression > 0.2f)))
             {
                 nextCoverSearch = now + 1.5f;
                 if (FindCover(tp, wantRange, out var cp))
@@ -367,6 +381,12 @@ namespace GTAChiraq
                 return;
             }
 
+            // Aguantando sin cobertura (NpcBrain.Threat.cs): no se acerca ni se pone a dar vueltas; se queda apuntando.
+            if (DefensiveHold)
+            {
+                if (agent.hasPath && !hasCover) agent.ResetPath();
+                return;
+            }
             // Sin cobertura: no se queda plantado. Se mueve de lado (y se aparta si está encima), o se acerca si está lejos.
             SetCrouched(false);
             if (dist > wantRange + 4f)
@@ -474,7 +494,12 @@ namespace GTAChiraq
             {
                 // Dando el alto: apunta, pero no dispara.
                 if (Current == State.Order || now < reloadUntil || !Aiming || now < nextShot) return;
+                // Aguantando a cubierto sin que le provoquen (NpcBrain.Threat.cs): apunta, no dispara.
+                if (DefensiveHold) return;
                 if (Vector3.Angle(transform.forward, d) > 14f) return;
+                // Solo con línea de vista (2026-12-01): al entrar en combate o al avisarle otro se da por «visto» un
+                // momento, y con eso disparaban a través de las paredes de las trap houses. A ciegas, desde la cobertura.
+                if (!blindFire && !CanSee(targetChest)) return;
                 Shoot(targetChest, d.magnitude);
             }
             else if (d.magnitude < 1.6f + (MeleeDef != null ? MeleeDef.Range - 0.7f : 0f) && now >= nextPunch && Current != State.Downed)

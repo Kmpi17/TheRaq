@@ -165,6 +165,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (corner == null || GameUi.MenuOpen) return;
             string text = buyer ? (buyer.BuyerWaiting ? "Tienes un cliente al lado: F para venderle" : "Viene un cliente…") : "Vendiendo en la esquina: espera a que venga alguien";
             var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };

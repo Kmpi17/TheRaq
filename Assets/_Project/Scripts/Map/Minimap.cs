@@ -14,6 +14,16 @@ namespace GTAChiraq
         [SerializeField] Texture2D map;
         [SerializeField] Vector2 mapMin = new(-310f, -495f), mapSize = new(820f, 1005f);
         [SerializeField] float fullMapSlowMotion = 0.2f;
+        [Tooltip("Nombres de las calles (NamedStreets del generador) y su rectángulo en el mundo, para rotularlas en el mapa.")]
+        [SerializeField] string[] streetNames = new string[0];
+        [SerializeField] Rect[] streetRects = new Rect[0];
+        [SerializeField] bool[] streetMain = new bool[0];
+
+        // Zoom y desplazamiento del mapa grande (2026-12-02, petición del usuario: «que se vea mejor, con más calidad»).
+        float zoom = 2.5f;
+        Vector2 centerUv = new(0.5f, 0.5f);
+        Rect lastFit, lastView;
+        public float Zoom => zoom;
 
         MapFrame frame;
         Texture2D territories, arrow, dot, ring;
@@ -27,6 +37,14 @@ namespace GTAChiraq
             this.map = map;
             mapMin = min;
             mapSize = size;
+        }
+
+        /// <summary>Lo usa el generador: las calles con nombre (las rotula el mapa).</summary>
+        public void ConfigureStreets(string[] names, Rect[] rects, bool[] main)
+        {
+            streetNames = names;
+            streetRects = rects;
+            streetMain = main;
         }
 
         void Awake()
@@ -50,11 +68,78 @@ namespace GTAChiraq
             var kb = Keyboard.current;
             if (FullMapOpen && (toggle || kb != null && kb.escapeKey.wasPressedThisFrame)) SetFullMap(false);
             else if (!FullMapOpen && toggle && !GameUi.MenuOpen) SetFullMap(true);
+            if (FullMapOpen) Navigate(kb);
         }
+
+        /// <summary>Rueda o +/−: zoom hacia el ratón; arrastrar, WASD o flechas: mover; Espacio: volver al jugador.</summary>
+        void Navigate(Keyboard kb)
+        {
+            if (lastView.width <= 0f) return;
+            float dt = Time.unscaledDeltaTime;
+            var mouse = Mouse.current;
+            var pad = Gamepad.current;
+            float zoomStep = 0f;
+            if (mouse != null) zoomStep += Mathf.Sign(mouse.scroll.ReadValue().y) * (Mathf.Abs(mouse.scroll.ReadValue().y) > 0.01f ? 1f : 0f) * 0.15f;
+            if (kb != null)
+            {
+                if (kb.equalsKey.isPressed || kb.numpadPlusKey.isPressed) zoomStep += 1.5f * dt;
+                if (kb.minusKey.isPressed || kb.numpadMinusKey.isPressed) zoomStep -= 1.5f * dt;
+            }
+            if (pad != null) zoomStep += (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue()) * 1.5f * dt;
+            if (Mathf.Abs(zoomStep) > 0f)
+            {
+                float next = Mathf.Clamp(zoom * Mathf.Exp(zoomStep * 1.6f), MapMath.MinZoom, MapMath.MaxZoom);
+                var anchor = lastView.center;
+                if (mouse != null)
+                {
+                    var m = mouse.position.ReadValue();
+                    var gui = new Vector2(m.x, Screen.height - m.y);
+                    if (lastView.Contains(gui)) anchor = gui;
+                }
+                var area = MapMath.Zoomed(lastFit, lastView, zoom, centerUv);
+                centerUv = MapMath.CenterKeeping(lastFit, lastView, next, MapMath.FromScreen(anchor, area), anchor);
+                zoom = next;
+            }
+            // Mover: en píxeles de pantalla, pasados a la textura con el tamaño del mapa a este zoom.
+            var size = new Vector2(lastFit.width * zoom, lastFit.height * zoom);
+            var pan = Vector2.zero;
+            if (mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed))
+            {
+                var d = mouse.delta.ReadValue();
+                pan += new Vector2(-d.x, -d.y);
+            }
+            if (kb != null)
+            {
+                var k = new Vector2((kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f),
+                                    (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f));
+                pan += k * 700f * dt;
+                if (kb.spaceKey.wasPressedThisFrame) CenterOnPlayer();
+            }
+            if (pad != null) pan += pad.leftStick.ReadValue() * 700f * dt;
+            if (pan != Vector2.zero) centerUv += new Vector2(pan.x / size.x, pan.y / size.y);
+            ClampCenter();
+        }
+
+        void ClampCenter()
+        {
+            if (lastView.width <= 0f) return;
+            // Lo que se ve no se sale del mapa: el centro, a media vista de los bordes.
+            float hw = Mathf.Min(0.5f, lastView.width / (lastFit.width * zoom) / 2f), hh = Mathf.Min(0.5f, lastView.height / (lastFit.height * zoom) / 2f);
+            centerUv = new Vector2(Mathf.Clamp(centerUv.x, hw, 1f - hw), Mathf.Clamp(centerUv.y, hh, 1f - hh));
+        }
+
+        void CenterOnPlayer() => centerUv = frame.ToUv(transform.position);
 
         /// <summary>Abre o cierra el mapa grande (M; también para los tests).</summary>
         public void SetFullMap(bool open)
         {
+            if (open && !FullMapOpen)
+            {
+                // Al abrir: cerca y centrado en el jugador.
+                zoom = 2.5f;
+                CenterOnPlayer();
+                ClampCenter();
+            }
             FullMapOpen = open;
             GameUi.MenuOpen = open;
             Time.timeScale = open ? fullMapSlowMotion : 1f;
@@ -65,7 +150,7 @@ namespace GTAChiraq
         /// <summary>Un píxel cada 4 m con el color del grupo dueño de esa zona (transparente si es de nadie); en disputa, a rayas.</summary>
         static Texture2D BuildTerritories(MapFrame frame)
         {
-            int w = Mathf.CeilToInt(frame.Size.x / 4f), h = Mathf.CeilToInt(frame.Size.y / 4f);
+            int w = Mathf.CeilToInt(frame.Size.x / 2f), h = Mathf.CeilToInt(frame.Size.y / 2f);
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
@@ -73,7 +158,7 @@ namespace GTAChiraq
                 {
                     var world = frame.ToWorld(new Vector2((x + 0.5f) / w, (y + 0.5f) / h));
                     var c = FactionCatalog.MapColor(FactionCatalog.TerritoryAt(world));
-                    if (FactionCatalog.IsDisputed(world)) c = (x + y) % 4 < 2 ? new Color(0.9f, 0.15f, 0.15f, 1f) : Color.clear;
+                    if (FactionCatalog.IsDisputed(world)) c = (x + y) % 6 < 3 ? new Color(0.9f, 0.15f, 0.15f, 1f) : Color.clear;
                     px[y * w + x] = c;
                 }
             tex.SetPixels32(px);
@@ -123,22 +208,41 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (Event.current.type != EventType.Repaint) return;
             if (FullMapOpen) DrawFullMap();
         }
 
         void DrawFullMap()
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.03f, 0.03f, 0.04f, 0.92f));
-            var area = MapMath.FitMap(frame, new Rect(20f, 50f, Screen.width - 340f, Screen.height - 70f));
+            float sw = Screen.width, sh = Screen.height;
+            Fill(new Rect(0, 0, sw, sh), new Color(0.03f, 0.03f, 0.04f, 0.94f));
+            var view = new Rect(20f, 50f, sw - 380f, sh - 70f);
+            var fit = MapMath.FitMap(frame, view);
+            if (lastView != view || lastFit != fit)
+            {
+                lastView = view;
+                lastFit = fit;
+                ClampCenter();
+            }
+            var full = MapMath.Zoomed(fit, view, zoom, centerUv);
+            Label(new Rect(20f, 12f, 600f, 30f), "MAPA", 22, Color.white, Color.clear, TextAnchor.MiddleLeft);
+            Label(new Rect(110f, 12f, view.width - 90f, 30f), $"zoom {zoom:0.0}×  ·  rueda o +/−: acercar  ·  arrastrar o WASD: mover  ·  Espacio: tú", 12, new Color(0.75f, 0.75f, 0.78f), Color.clear, TextAnchor.MiddleLeft);
+
+            // Todo lo del mapa, recortado a la vista (las coordenadas de dentro empiezan en la esquina de la vista).
+            GUI.BeginGroup(view);
+            var area = new Rect(full.x - view.x, full.y - view.y, full.width, full.height);
+            Fill(new Rect(area.x - 2f, area.y - 2f, area.width + 4f, area.height + 4f), new Color(0f, 0f, 0f, 0.8f));
             if (map) GUI.DrawTexture(area, map);
             var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, 0.4f);
+            GUI.color = new Color(1f, 1f, 1f, 0.35f);
             GUI.DrawTexture(area, territories);
             GUI.color = old;
-            Label(new Rect(20f, 12f, 600f, 30f), "MAPA", 22, Color.white, Color.clear, TextAnchor.MiddleLeft);
 
             Vector2 Place(Vector3 w) => MapMath.ToScreen(frame.ToUv(w), area);
+            float metersToPx = area.width / frame.Size.x;
+
+            DrawStreetNames(Place, metersToPx, view.size);
 
             // Nombres de los territorios: uno por grupo, en su trozo más grande.
             var biggest = new System.Collections.Generic.Dictionary<Faction, Rect>();
@@ -148,40 +252,62 @@ namespace GTAChiraq
             {
                 var c = Place(new Vector3(rect.center.x, 0f, rect.center.y));
                 var col = FactionCatalog.MapColor(f);
-                Label(new Rect(c.x - 80f, c.y - 34f, 160f, 20f), FactionCatalog.Name(f).ToUpperInvariant(), 12, Color.Lerp(col, Color.white, 0.5f), new Color(0f, 0f, 0f, 0.55f));
+                Label(new Rect(c.x - 100f, c.y - 34f, 200f, 22f), FactionCatalog.Name(f).ToUpperInvariant(), 14, Color.Lerp(col, Color.white, 0.5f), new Color(0f, 0f, 0f, 0.6f));
             }
 
             var wanted = WantedSystem.Instance;
             if (wanted && wanted.Level > 0 && !wanted.SeenRecently)
             {
                 var c = Place(wanted.LastKnown);
-                float px = PoliceMath.SearchRadius(wanted.Level) / frame.Size.x * area.width;
+                float px = PoliceMath.SearchRadius(wanted.Level) * metersToPx;
                 var oldC = GUI.color;
                 GUI.color = new Color(1f, 0.25f, 0.25f, 0.9f);
                 GUI.DrawTexture(new Rect(c.x - px, c.y - px, px * 2f, px * 2f), ring);
                 GUI.color = oldC;
             }
+            float iconSize = Mathf.Lerp(16f, 22f, Mathf.InverseLerp(1f, 4f, zoom));
             foreach (var b in MapBlip.All)
-                if (b) Icon(Place(b.transform.position), b.Icon, 16f);
+                if (b) Icon(Place(b.transform.position), b.Icon, iconSize);
             // Las esquinas (TurfSystem): del color de su dueño; las tuyas, verdes; las atacadas, parpadeando.
             if (TurfSystem.Instance)
                 foreach (var c in TurfSystem.Instance.Corners)
                 {
                     if (c.UnderAttack && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f) continue;
                     var color = c.Owner == FactionCatalog.PlayerFaction ? new Color(0.35f, 1f, 0.4f) : FactionCatalog.MapColor(c.Owner);
-                    Icon(Place(c.Position), MapIcon.Corner, 14f, color);
+                    Icon(Place(c.Position), MapIcon.Corner, iconSize - 2f, color);
                 }
-            if (wanted && wanted.Level > 0) DrawPolice((w, _) => Place(w), 7f);
-            Arrow(Place(transform.position), transform.eulerAngles.y, 20f);
+            // Trap houses descubiertas, con el color de su estado (2026-12-01).
+            foreach (var h in TrapHouse.All)
+            {
+                if (!h || !h.Discovered) continue;
+                var color = h.State switch
+                {
+                    TrapState.Looted => new Color(0.55f, 0.55f, 0.55f),
+                    TrapState.Recovering => new Color(1f, 0.7f, 0.25f),
+                    _ => new Color(0.95f, 0.3f, 0.25f),
+                };
+                var pos = Place(h.EntrancePosition);
+                Icon(pos, MapIcon.TrapHouse, iconSize, color);
+                Label(new Rect(pos.x - 90f, pos.y + iconSize / 2f + 2f, 180f, 16f), $"{h.DisplayName} {TrapHouseMath.Stars(h.Tier)}", 11, Color.Lerp(color, Color.white, 0.4f), new Color(0f, 0f, 0f, 0.55f));
+            }
+            if (wanted && wanted.Level > 0) DrawPolice((w, _) => Place(w), 8f);
+            var me = Place(transform.position);
+            Dot(me, 34f, new Color(1f, 1f, 1f, 0.18f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f)));
+            Arrow(me, transform.eulerAngles.y, 24f);
+            GUI.EndGroup();
+            // Marco de la vista.
+            Fill(new Rect(view.x, view.y, view.width, 1f), new Color(1f, 1f, 1f, 0.12f));
+            Fill(new Rect(view.x, view.yMax - 1f, view.width, 1f), new Color(1f, 1f, 1f, 0.12f));
 
             // Leyenda.
-            float x = Screen.width - 300f, y = 60f;
+            float x = sw - 345f, y = 60f;
             Label(new Rect(x, y, 280f, 24f), "LEYENDA", 16, Color.white, Color.clear, TextAnchor.MiddleLeft);
-            y += 30f;
+            Fill(new Rect(x, y + 26f, 325f, 2f), UiTheme.Accent);
+            y += 34f;
             foreach (MapIcon icon in System.Enum.GetValues(typeof(MapIcon)))
             {
                 Icon(new Vector2(x + 10f, y + 10f), icon, 16f);
-                Label(new Rect(x + 26f, y, 260f, 20f), MapBlip.Legend(icon), 13, Color.white, Color.clear, TextAnchor.MiddleLeft);
+                Label(new Rect(x + 26f, y, 310f, 20f), MapBlip.Legend(icon), 12, Color.white, Color.clear, TextAnchor.MiddleLeft);
                 y += 24f;
             }
             y += 10f;
@@ -196,6 +322,44 @@ namespace GTAChiraq
             Label(new Rect(x + 26f, y, 260f, 20f), "Zona en disputa", 13, Color.white, Color.clear, TextAnchor.MiddleLeft);
             y += 34f;
             Label(new Rect(x, y, 280f, 40f), "M / Esc: cerrar", 13, new Color(0.8f, 0.8f, 0.8f), Color.clear, TextAnchor.MiddleLeft);
+        }
+
+        /// <summary>
+        /// Nombres de las calles, a lo largo de cada una. Las principales siempre; las de barrio, desde zoom 1.6. Un
+        /// mismo nombre no se repite a menos de 150 m (calles partidas en trozos).
+        /// </summary>
+        void DrawStreetNames(System.Func<Vector3, Vector2> place, float metersToPx, Vector2 viewSize)
+        {
+            if (streetNames == null) return;
+            var placed = new System.Collections.Generic.List<(string, Vector2)>();
+            for (int i = 0; i < streetNames.Length && i < streetRects.Length; i++)
+            {
+                bool main = streetMain != null && i < streetMain.Length && streetMain[i];
+                if (!main && zoom < 1.6f) continue;
+                var r = streetRects[i];
+                bool alongX = r.width >= r.height;
+                float length = (alongX ? r.width : r.height) * metersToPx;
+                int size = main ? 13 : 11;
+                var name = streetNames[i];
+                float textW = name.Length * size * 0.62f + 10f;
+                if (length < textW + 20f) continue;
+                var c = new Vector2(r.center.x, r.center.y);
+                bool near = false;
+                foreach (var (n, p) in placed)
+                    if (n == name && (p - c).magnitude < 150f) near = true;
+                if (near) continue;
+                var at = place(new Vector3(c.x, 0f, c.y));
+                // Girado, el recorte del grupo no vale: lo que no cabe entero en la vista no se rotula.
+                float halfX = (alongX ? textW : 18f) / 2f, halfY = (alongX ? 18f : textW) / 2f;
+                if (at.x - halfX < 0f || at.y - halfY < 0f || at.x + halfX > viewSize.x || at.y + halfY > viewSize.y) continue;
+                placed.Add((name, c));
+                var matrix = GUI.matrix;
+                if (!alongX) GUIUtility.RotateAroundPivot(-90f, at);
+                var rect = new Rect(at.x - textW / 2f, at.y - 9f, textW, 18f);
+                Fill(rect, new Color(0.05f, 0.05f, 0.06f, main ? 0.72f : 0.6f));
+                Label(rect, name, size, main ? new Color(1f, 0.85f, 0.55f) : new Color(0.92f, 0.92f, 0.92f), Color.clear);
+                GUI.matrix = matrix;
+            }
         }
 
         /// <summary>Patrullas, agentes y helicóptero, en rojo y azul alternos.</summary>

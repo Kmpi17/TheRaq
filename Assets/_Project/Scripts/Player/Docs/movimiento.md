@@ -2,7 +2,7 @@
 Movimiento realista pero arcade. Necesita un `CharacterController`; `PlayerVitals` y `Health` son opcionales (sin ellos no hay energía ni daño por caída, como en los tests).
 - La velocidad horizontal va hacia la pedida con inercia (`MovementMath.Accelerate`): arranca con `acceleration`, frena con `deceleration` (más fuerte) y pasa de carrera a esprint más despacio (`sprintAcceleration`). En el aire casi no hay control (`airControl`).
 - Gira rápido parado y más despacio cuanto más deprisa va (`MovementMath.TurnSpeed`, de `fastTurn` a `slowTurn`).
-- Esprintar gasta energía (`sprintStaminaPerSecond`). Agotado no esprinta y va al 75 % de la carrera.
+- Esprintar gasta energía (`StaminaMath.SprintPerSecond`, 7/s desde 2026-12-02). Por debajo del 25 % el esprint baja suave hasta la carrera (`SprintFade`); agotado no esprinta y va al 80 % (`ExhaustedSpeed`) hasta recuperar el 20 %.
 - **No salta.** Espacio es escalar (`PlayerClimb`).
 - **Agacharse (C, o pulsar el stick izquierdo)**: alterna agachado y de pie. Solo se agacha en el suelo (`PlayerMovement.OnFloor`: vale haberlo tocado hace menos de 0.2 s, porque `isGrounded` parpadea; escalar y cubrirse usan lo mismo). El CharacterController va con `minMoveDistance = 0`: con muchos fps, el empujón hacia abajo de cada fotograma es más corto que el mínimo de Unity y el jugador se quedaba flotando. Agachado:
   - va a `crouchSpeed` (1.7 m/s, también apuntando) y no esprinta; pulsar Shift moviéndose lo levanta;
@@ -24,7 +24,7 @@ Movimiento realista pero arcade. Necesita un `CharacterController`; `PlayerVital
 | `acceleration` / `deceleration` / `sprintAcceleration` | 16 / 24 / 6 m/s² |
 | `fastTurn` / `slowTurn` | 900 / 280 °/s |
 | `gravity` | −20 m/s² |
-| `sprintStaminaPerSecond` | 12 |
+| (`StaminaMath.SprintPerSecond`, ya no es serializado) | 7 |
 | `crouchSpeed` / `crouchHeight` | 1.7 m/s / 1.15 m |
 
 ## `MovementMath.cs`

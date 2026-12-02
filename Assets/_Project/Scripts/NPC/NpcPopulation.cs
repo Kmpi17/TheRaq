@@ -30,6 +30,15 @@ namespace GTAChiraq
         [SerializeField] bool raids = true;
 
         readonly List<NpcBrain> active = new();
+        // Clones sin usar, apagados (2026-12-02, rendimiento): se hacen de uno en uno en fotogramas tranquilos y Spawn
+        // solo los enciende, en vez de hacer 6–9 Instantiate de golpe en la misma pasada (el tirón al salir gente).
+        // Son clones nuevos, nunca usados: un NPC que se quita se sigue destruyendo (su estado no se reinicia).
+        readonly Stack<GameObject> ready = new();
+        public const int ReadyTarget = 9;
+        public int ReadyCount => ready.Count;
+        // La gente de fondo sale de una en una por fotograma (encender un NPC son ~3 ms de Awake/Start/ropa).
+        readonly Queue<(Faction faction, NpcRole role, bool armed, Vector3 position)> queued = new();
+        public int QueuedCount => queued.Count;
         System.Random rng;
         float nextTick, nextRaidRoll = 60f, lastRaid = -999f;
         Vector3 lastPlayerPos, velocity;
@@ -113,6 +122,12 @@ namespace GTAChiraq
 
         void Update()
         {
+            if (queued.Count > 0)
+            {
+                var q = queued.Dequeue();
+                if (autoSpawn) Spawn(q.faction, q.role, q.armed, q.position, false, default);
+            }
+            else if (autoSpawn && template && ready.Count < ReadyTarget) Prewarm();
             if (Time.time < nextTick) return;
             if (!player) return;
             // Velocidad del jugador (también en coche: va emparentado a él), para sacar gente por delante.
@@ -266,6 +281,9 @@ namespace GTAChiraq
             int civTarget = NpcMath.Civilians(daylight, rain, snow);
             int gangTarget = NpcMath.GangMembers(daylight, rain, snow);
             int civ = 0, gang = 0, dead = 0;
+            foreach (var q in queued)
+                if (q.role == NpcRole.Civilian) civ++;
+                else gang++;
             foreach (var b in active)
             {
                 if (b && b.Dead) dead++;
@@ -275,7 +293,7 @@ namespace GTAChiraq
             }
             int spawned = 0;
             // Lo que más falta, primero; como mucho dos tandas por pasada (tres en coche) para no dar tirones.
-            while (spawned < (Fast ? 3 : 2) && active.Count - dead < maxNpcs) // los cuerpos no cuentan
+            while (spawned < (Fast ? 3 : 2) && active.Count + queued.Count - dead < maxNpcs) // los cuerpos no cuentan
             {
                 float civNeed = civTarget - civ, gangNeed = gangTarget - gang;
                 if (civNeed <= 0 && gangNeed <= 0) break;
@@ -300,7 +318,7 @@ namespace GTAChiraq
             if (!s) return false;
             var pos = Around(s.transform.position, 3f);
             if (pos == null) return false;
-            Spawn(Faction.None, NpcRole.Civilian, false, pos.Value, false, default);
+            queued.Enqueue((Faction.None, NpcRole.Civilian, false, pos.Value));
             return true;
         }
 
@@ -312,11 +330,11 @@ namespace GTAChiraq
             if (f == Faction.None) return 0;
             int n = Mathf.Clamp(rng.Next(1, 4), 1, Mathf.Max(1, max));
             int made = 0;
-            for (int i = 0; i < n && active.Count < maxNpcs; i++)
+            for (int i = 0; i < n && active.Count + queued.Count < maxNpcs; i++)
             {
                 var pos = Around(s.transform.position, 3f);
                 if (pos == null) continue;
-                Spawn(f, NpcRole.Gang, rng.NextDouble() < NpcMath.ArmedChance(daylight), pos.Value, false, default);
+                queued.Enqueue((f, NpcRole.Gang, rng.NextDouble() < NpcMath.ArmedChance(daylight), pos.Value));
                 made++;
             }
             return made;
@@ -385,11 +403,33 @@ namespace GTAChiraq
             return v.z > 0f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f && v.z < 160f;
         }
 
+        static readonly Vector3 ParkedAt = new(0f, -500f, 0f);
+
+        /// <summary>Hace un clon apagado de reserva (uno por fotograma).</summary>
+        void Prewarm()
+        {
+            var go = Instantiate(template, ParkedAt, Quaternion.identity, transform);
+            go.SetActive(false);
+            ready.Push(go);
+        }
+
+        GameObject TakeClone(Vector3 position, Quaternion rotation)
+        {
+            while (ready.Count > 0)
+            {
+                var go = ready.Pop();
+                if (!go) continue;
+                go.transform.SetPositionAndRotation(position, rotation);
+                return go;
+            }
+            return Instantiate(template, position, rotation, transform);
+        }
+
         /// <summary>Saca un NPC (también para tests y capturas).</summary>
         public NpcBrain Spawn(Faction faction, NpcRole role, bool armed, Vector3 position, bool raider, Vector3 raidGoal, float? yaw = null)
         {
             if (!template) return null;
-            var go = Instantiate(template, position, Quaternion.Euler(0f, yaw ?? (float)(rng.NextDouble() * 360.0), 0f), transform);
+            var go = TakeClone(position, Quaternion.Euler(0f, yaw ?? (float)(rng.NextDouble() * 360.0), 0f));
             go.name = role switch { NpcRole.Civilian => "Civil", NpcRole.Police => "Policia", _ => "Pandillero_" + faction };
             var outfit = go.GetComponent<PlayerOutfit>();
             var brain = go.GetComponent<NpcBrain>();

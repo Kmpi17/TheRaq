@@ -87,8 +87,8 @@ namespace GTAChiraq
             GUI.Label(new Rect(leftX, area.y + 42, colW, 24), $"Encima   ·   ${inventory.Money}", Text);
             GUI.Label(new Rect(rightX, area.y + 42, colW, 24), $"En la caja   ·   ${Contents.Money}", Text);
             int clicked;
-            if ((clicked = Grid(inventory.Items, leftX, top, cols, cell, gap)) >= 0) Store(inventory, clicked);
-            if ((clicked = Grid(Contents.Items, rightX, top, cols, cell, gap)) >= 0) Withdraw(inventory, clicked);
+            if ((clicked = ItemGridGui.Grid(inventory.Items, leftX, top, cols, cell, gap)) >= 0) Store(inventory, clicked);
+            if ((clicked = ItemGridGui.Grid(Contents.Items, rightX, top, cols, cell, gap)) >= 0) Withdraw(inventory, clicked);
 
             float rows = Mathf.Max(Mathf.Ceil(inventory.Items.SlotCount / (float)cols), Mathf.Ceil(Contents.Items.SlotCount / (float)cols));
             float y = top + rows * (cell + gap) + 8f;
@@ -109,25 +109,6 @@ namespace GTAChiraq
 
             string help = note ?? "Clic en una casilla para pasarla al otro lado. Las armas se guardan descargadas.   F / Esc: cerrar";
             GUI.Label(new Rect(leftX, y + 36, w - 40, 40), help, Text);
-        }
-
-        /// <summary>Dibuja las casillas y devuelve la que se ha pulsado, o −1.</summary>
-        static int Grid(Inventory items, float x0, float y0, int cols, int cell, int gap)
-        {
-            int clicked = -1;
-            var small = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true, alignment = TextAnchor.LowerLeft };
-            for (int i = 0; i < items.SlotCount; i++)
-            {
-                var r = new Rect(x0 + (i % cols) * (cell + gap), y0 + (i / cols) * (cell + gap), cell, cell);
-                if (GUI.Button(r, GUIContent.none) && !items[i].IsEmpty) clicked = i;
-                var stack = items[i];
-                if (stack.IsEmpty) continue;
-                var def = stack.Def;
-                Swatch(new Rect(r.x + 6, r.y + 6, 24, 24), def.Color);
-                string count = def.Kind == ItemKind.Weapon ? "" : $" ×{stack.Count}";
-                GUI.Label(new Rect(r.x + 4, r.y + 30, r.width - 8, r.height - 32), def.Name + count, small);
-            }
-            return clicked;
         }
     }
 }

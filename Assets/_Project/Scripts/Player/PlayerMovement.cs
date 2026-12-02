@@ -26,7 +26,6 @@ namespace GTAChiraq
         [SerializeField] float gravity = -20f;
         [SerializeField] float fastTurn = 900f;
         [SerializeField] float slowTurn = 280f;
-        [SerializeField] float sprintStaminaPerSecond = 12f;
         [Tooltip("Velocidad agachado (también apuntando agachado).")]
         [SerializeField] float crouchSpeed = 1.7f;
         [Tooltip("Alto del CharacterController agachado (el de pie es el que trae el componente).")]
@@ -166,11 +165,13 @@ namespace GTAChiraq
             var wounds = health ? health.Wounds : null;
             bool wantsSprint = actions.Sprint.IsPressed() && !Aiming && !Crouching && direction.sqrMagnitude > 0.1f && (wounds == null || wounds.CanSprint);
             IsSprinting = wantsSprint && (stamina == null || stamina.CanSprint);
-            if (IsSprinting) stamina?.Drain(sprintStaminaPerSecond * dt);
+            if (IsSprinting) stamina?.Drain(StaminaMath.SprintPerSecond * dt);
 
             IsWalking = !IsSprinting && !Aiming && !GameUi.MenuOpen && GameInput.WalkHeld;
             float speed = Aiming ? walkSpeed : IsSprinting ? sprintSpeed : IsWalking ? strollSpeed : runSpeed;
-            if (stamina != null && stamina.Exhausted && !Aiming) speed = runSpeed * 0.75f; // agotado: jadeando
+            if (stamina != null && stamina.Exhausted && !Aiming) speed = runSpeed * StaminaMath.ExhaustedSpeed; // agotado: jadeando
+            // Casi sin fuerzas, el esprint se va apagando poco a poco en vez de cortarse de golpe.
+            else if (IsSprinting && stamina != null) speed = Mathf.Lerp(runSpeed, sprintSpeed, StaminaMath.SprintFade(stamina.Current / stamina.Max));
             if (Crouching) speed = Mathf.Min(speed, crouchSpeed);
             if (wounds != null) speed *= wounds.SpeedFactor;
             float control = grounded ? 1f : airControl;

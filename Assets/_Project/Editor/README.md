@@ -41,6 +41,7 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.Minimap.cs`: foto cenital del mapa (`Textures/Minimapa.png`), marcas fijas (casa, estudio) y `Minimap` en el jugador; es el último paso de `Build()`, después de la carga por zonas.
 - `PrototypeSceneBuilder.Police.cs`: la policía (objeto `Policia` con `WantedSystem` y las dos patrullas plantilla; va después del tráfico).
 - `PrototypeSceneBuilder.StreetDetail.cs`: detalle vial de toda la ciudad (nombres de calle, semáforos, STOP, pasos de cebra, flechas, postes con cables, límites de velocidad y alcantarillado).
+- `PrototypeSceneBuilder.TrapHouses.cs` (2026-12-01): trap houses (desde `House()`), pisos trap (desde `Apartment()`, interiores en `InterioresLejos`), perista (`BuildUnderworld`) y trasteros (`LobbyStorage`). Ver `Docs/trap-houses.md`.
 
 Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes/Prototype.unity` desde cero. Se puede ejecutar todas las veces que quieras: sobrescribe la escena y reutiliza los materiales.
 
@@ -112,12 +113,13 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [autopista.md](Docs/autopista.md) | Autopista hundida: `Highway.cs` |
 | [trafico.md](Docs/trafico.md) | Tráfico de la ciudad, tren de mercancías y ambiente: `Traffic.cs`, `Freight.cs`, `Ambient.cs` |
 | [sur.md](Docs/sur.md) | Polígono industrial del sur: `South.cs`, `SouthBuildings.cs` (incluye `ArcStrip`, para calles y aceras curvas, y `Semi`, camiones) |
-| [este.md](Docs/este.md) | Zona este y autopista con rampas: `East.cs`, `EastBuildings.cs`, `Expressway.cs` |
+| [este.md](Docs/este.md) | Zona este y autopista con rampas, talud verde y viaducto HARBOR SKYWAY: `East.cs`, `EastBuildings.cs`, `Expressway.cs`, `Skyway.cs` |
 | [instituto.md](Docs/instituto.md) | Instituto: `School.cs` |
 | [tiempo.md](Docs/tiempo.md) | Hora y tiempo: `Weather.cs` |
 | [capturas.md](Docs/capturas.md) | Capturas in-game: `IngameScreenshots.cs` |
 | [carga-por-zonas.md](Docs/carga-por-zonas.md) | Carga por zonas (rendimiento): `Streaming.cs` |
 | [interiores.md](Docs/interiores.md) | Interiores con gente: barbería, bar y casas de vecinos (`Interiors.cs`) |
 | [tiendas-y-mapa.md](Docs/tiendas-y-mapa.md) | Interiores de las tiendas (`ShopInteriors.cs`), mostradores (`Npc.cs` → `ShopCounterAt`) y mapa (solo el grande, sin radar): `Minimap.cs` |
+| [trap-houses.md](Docs/trap-houses.md) | Trap houses, pisos trap con pasillo, perista y trasteros: `TrapHouses.cs` (reglas de la malla en interiores) |
 
 La casa del jugador (`Apartment.cs`) y el cuerpo (`Body.cs`) están descritos arriba, en la lista de archivos; el cuerpo, con más detalle, en [Scripts/Player/README](../Scripts/Player/README.md).

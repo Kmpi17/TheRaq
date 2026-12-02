@@ -13,6 +13,8 @@ namespace GTAChiraq
     public sealed class StealthTakedown : Interactable
     {
         public const float Reach = 1.3f;
+        /// <summary>Justo: solo pegado a su espalda.</summary>
+        public override float UseReach => radius;
         /// <summary>Ángulo mínimo entre hacia donde mira el NPC y donde está el jugador (180 = justo detrás).</summary>
         public const float BehindAngle = 115f;
         public const string ClipName = "Brutal Assassination";

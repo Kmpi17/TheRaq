@@ -81,6 +81,7 @@ namespace GTAChiraq.Editor
             BuildSouthBand(world);      // PrototypeSceneBuilder.South.cs: polígono industrial y canal, z −90…−500 (usa los materiales de las cocheras)
             BuildEastBand(world);       // PrototypeSceneBuilder.East.cs: zona este, x 300…500 (calles, casas, centro comercial, parque con lago)
             BuildExpressway(world);     // PrototypeSceneBuilder.Expressway.cs: autopista hundida del este con rampas (sus coches van fuera de "Mundo")
+            BuildUnderworld(world);     // PrototypeSceneBuilder.TrapHouses.cs: el perista del desguace (las trap houses y pisos van con las casas)
             BuildStreetLights(world);
             BuildSnow(world);
             BuildMainRoadDetails(world); // PrototypeSceneBuilder.MainRoads.cs: alcantarillas, sumideros, nieve y manchas
@@ -150,6 +151,7 @@ namespace GTAChiraq.Editor
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.5f;
             sun.transform.rotation = noon.SunRotation;
+            sun.cullingMask = ~(1 << GameLayers.FarInterior); // los interiores lejanos no tienen cielo encima
 
             RenderSettings.sun = sun;
             RenderSettings.skybox = SkyMaterial(); // cielo gris degradado (PrototypeSceneBuilder.Weather.cs)
@@ -693,8 +695,8 @@ namespace GTAChiraq.Editor
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
-                // Lo que un coche puede tumbar tiene que poder moverse: fuera del static batching.
-                if (t.GetComponentInParent<BreakableProp>(true))
+                // Lo que un coche puede tumbar (o una patada, las puertas de las trap houses) tiene que poder moverse: fuera del static batching.
+                if (t.GetComponentInParent<BreakableProp>(true) || t.GetComponentInParent<GTAChiraq.BreachDoor>(true))
                 {
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
                     continue;

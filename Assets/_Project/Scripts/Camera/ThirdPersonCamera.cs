@@ -168,9 +168,12 @@ namespace GTAChiraq
             var input = GameInput.Actions;
             if (!GameUi.MenuOpen && mode == Mode.OnFoot && input.SwapShoulder.WasPressedThisFrame()) leftShoulder = !leftShoulder;
             shoulderSide = Mathf.MoveTowards(shoulderSide, leftShoulder ? -1f : 1f, shoulderSwapSpeed * Time.deltaTime);
+            var options = GameSettings.Current; // sensibilidad, inversión y campo de visión (menú de pausa)
             Vector2 look = GameUi.MenuOpen ? Vector2.zero
-                : (input.LookMouse.ReadValue<Vector2>() * mouseSensitivity + input.LookStick.ReadValue<Vector2>() * (stickSpeed * Time.deltaTime))
+                : (input.LookMouse.ReadValue<Vector2>() * (mouseSensitivity * options.MouseSensitivity)
+                   + input.LookStick.ReadValue<Vector2>() * (stickSpeed * options.StickSensitivity * Time.deltaTime))
                   * Mathf.Lerp(1f, aimSensitivity, aimBlend);
+            if (options.InvertY) look.y = -look.y;
             if (look.sqrMagnitude > 0.0001f) lastLookTime = Time.time;
 
             yaw += look.x;
@@ -221,7 +224,7 @@ namespace GTAChiraq
             if (cameraComponent)
             {
                 if (baseFieldOfView < 0f) baseFieldOfView = cameraComponent.fieldOfView;
-                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView, aimFieldOfView, Mathf.SmoothStep(0f, 1f, aimBlend))
+                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView + options.FovOffset, aimFieldOfView, Mathf.SmoothStep(0f, 1f, aimBlend))
                                               + speedFov * (1f - aimBlend);
             }
 
@@ -246,7 +249,7 @@ namespace GTAChiraq
             if (GameUi.MenuOpen) return; // el inventario abierto libera el cursor
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && GameUi.EscapeHandledFrame != Time.frameCount)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;

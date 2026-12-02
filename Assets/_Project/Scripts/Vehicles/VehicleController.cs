@@ -21,6 +21,8 @@ namespace GTAChiraq
             public bool steer;
             public bool drive;
             public bool handbrake;
+            [NonSerialized] public bool grounded;
+            [NonSerialized] public WheelHit hit;
         }
 
         [SerializeField] Wheel[] wheels = Array.Empty<Wheel>();
@@ -93,6 +95,81 @@ namespace GTAChiraq
         {
             if (hasDriver != HasDriver && Application.isPlaying) PlayDoor();
             HasDriver = hasDriver;
+            if (hasDriver) Wake();
+        }
+
+        // ---------- Aparcado (rendimiento, 2026-12-01) ----------
+        // Un coche sin conductor que lleva un rato quieto se aparca de verdad: cinemático, sin WheelColliders y sin
+        // trabajo por fotograma. Con ~340 coches conducibles, simularlos todos se llevaba ~8 ms por fotograma y movía
+        // las ruedas visuales (los límites de sus renderers se recalculaban cada fotograma). Se despierta al subir
+        // alguien, al conducirlo la IA, al acercarse un coche conducido o con un golpe.
+
+        /// <summary>Radio en el que un coche conducido despierta a los aparcados (más lo que recorre en un segundo).</summary>
+        public const float WakeRadius = 14f;
+        const float ParkAfter = 1.5f;
+
+        /// <summary>Está aparcado: cinemático y sin simular las ruedas.</summary>
+        public bool Parked { get; private set; }
+        float stillTime, nextWakeScan;
+        RigidbodyInterpolation savedInterpolation;
+
+        /// <summary>Vuelve a simular el coche (si estaba aparcado).</summary>
+        public void Wake()
+        {
+            stillTime = 0f;
+            if (!Parked || !body) return;
+            Parked = false;
+            foreach (var w in wheels) if (w?.collider) w.collider.enabled = true;
+            body.isKinematic = false;
+            body.interpolation = savedInterpolation;
+            body.WakeUp();
+        }
+
+        void Park()
+        {
+            Parked = true;
+            savedInterpolation = body.interpolation;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.interpolation = RigidbodyInterpolation.None;
+            body.isKinematic = true;
+            foreach (var w in wheels) if (w?.collider) { w.collider.enabled = false; w.grounded = false; }
+            Slip = 0f;
+            throttleNow = 0f;
+            steer = 0f;
+            if (engine) { engine.Stop(); skid.Stop(); horn.Stop(); skid.volume = 0f; }
+        }
+
+        /// <summary>Despierta los aparcados que tiene cerca un coche conducido (antes de llegar a tocarlos).</summary>
+        void WakeNearby()
+        {
+            float r = WakeRadius + body.linearVelocity.magnitude;
+            var p = body.position;
+            foreach (var car in All)
+                if (car.Parked && (car.transform.position - p).sqrMagnitude < r * r) car.Wake();
+        }
+
+        bool DrivenCarNear()
+        {
+            var p = transform.position;
+            foreach (var car in All)
+            {
+                if (car == this || car.Parked || !(car.HasDriver || car.autoInput)) continue;
+                float r = (WakeRadius + car.Velocity.magnitude) * 1.5f;
+                if ((car.transform.position - p).sqrMagnitude < r * r) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Sin conductor y quieto un rato: se aparca. Devuelve si lo ha hecho.</summary>
+        bool TryPark(bool driven)
+        {
+            if (driven || !body || body.isKinematic) { stillTime = 0f; return false; }
+            bool still = body.linearVelocity.sqrMagnitude < 0.04f && body.angularVelocity.sqrMagnitude < 0.04f && engineLevel <= 0.01f;
+            stillTime = still ? stillTime + Time.fixedDeltaTime : 0f;
+            if (stillTime < ParkAfter || DrivenCarNear()) return false;
+            Park();
+            return true;
         }
 
         bool autoInput, autoHandbrake;
@@ -101,6 +178,7 @@ namespace GTAChiraq
         /// <summary>Conduce sin teclado (tests y, más adelante, conductores NPC): acelerador en y, dirección en x.</summary>
         public void SetAutoInput(Vector2 move, bool handbrake = false)
         {
+            if (Parked) Wake();
             autoInput = true;
             autoMove = move;
             autoHandbrake = handbrake;
@@ -151,6 +229,15 @@ namespace GTAChiraq
 
         void FixedUpdate()
         {
+            if (Parked) return;
+            bool drivenNow = autoInput || HasDriver;
+            if (drivenNow && Time.time >= nextWakeScan)
+            {
+                nextWakeScan = Time.time + 0.2f;
+                WakeNearby();
+            }
+            if (TryPark(drivenNow)) return;
+
             // La velocidad de antes de los choques de este paso: si se rompe algo, se recupera (ver OnCollisionEnter).
             lastVelocity = body.linearVelocity;
             lastAngular = body.angularVelocity;
@@ -185,10 +272,12 @@ namespace GTAChiraq
                 if (handbrake && wheel.handbrake) brake = handbrakeTorque;
                 wheel.collider.brakeTorque = brake;
 
-                if (wheel.collider.GetGroundHit(out var hit))
+                // Una sola consulta por rueda y paso (GetGroundHit genera basura); las barras estabilizadoras la reutilizan.
+                wheel.grounded = wheel.collider.GetGroundHit(out wheel.hit);
+                if (wheel.grounded)
                 {
                     grounded = true;
-                    slip = Mathf.Max(slip, Mathf.Abs(hit.sidewaysSlip), Mathf.Abs(hit.forwardSlip) * 0.6f);
+                    slip = Mathf.Max(slip, Mathf.Abs(wheel.hit.sidewaysSlip), Mathf.Abs(wheel.hit.forwardSlip) * 0.6f);
                 }
             }
             Slip = slip;
@@ -213,16 +302,17 @@ namespace GTAChiraq
             body.AddForce(-up * (downforce * speed * speed), ForceMode.Acceleration);
 
             // Barras estabilizadoras: menos balanceo en las curvas (y menos vuelcos).
-            if (frontPair != null) AntiRoll(frontPair[0].collider, frontPair[1].collider);
-            if (rearPair != null) AntiRoll(rearPair[0].collider, rearPair[1].collider);
+            if (frontPair != null) AntiRoll(frontPair[0], frontPair[1]);
+            if (rearPair != null) AntiRoll(rearPair[0], rearPair[1]);
         }
 
-        void AntiRoll(WheelCollider a, WheelCollider b)
+        void AntiRoll(Wheel wa, Wheel wb)
         {
+            WheelCollider a = wa.collider, b = wb.collider;
             float ta = 1f, tb = 1f;
-            bool ga = a.GetGroundHit(out var ha), gb = b.GetGroundHit(out var hb);
-            if (ga) ta = (-a.transform.InverseTransformPoint(ha.point).y - a.radius) / a.suspensionDistance;
-            if (gb) tb = (-b.transform.InverseTransformPoint(hb.point).y - b.radius) / b.suspensionDistance;
+            bool ga = wa.grounded, gb = wb.grounded;
+            if (ga) ta = (-a.transform.InverseTransformPoint(wa.hit.point).y - a.radius) / a.suspensionDistance;
+            if (gb) tb = (-b.transform.InverseTransformPoint(wb.hit.point).y - b.radius) / b.suspensionDistance;
             float force = (ta - tb) * antiRoll;
             if (ga) body.AddForceAtPosition(a.transform.up * -force, a.transform.position);
             if (gb) body.AddForceAtPosition(b.transform.up * force, b.transform.position);
@@ -230,6 +320,7 @@ namespace GTAChiraq
 
         void Update()
         {
+            if (Parked) return;
             foreach (var wheel in wheels)
             {
                 if (!wheel.visual) continue;
@@ -243,6 +334,8 @@ namespace GTAChiraq
 
         void OnCollisionEnter(Collision collision)
         {
+            // Aparcado (cinemático): el golpe lo despierta; el que le ha dado rebota contra él solo en este paso.
+            Wake();
             // Un NPC: sale despedido y el coche sigue casi sin frenar (NpcBrain.RunOver); muy despacio, solo le empuja.
             var npc = collision.collider.GetComponentInParent<NpcBrain>();
             if (npc && npc.RunOver(this, lastVelocity, collision.GetContact(0).point))
@@ -263,7 +356,21 @@ namespace GTAChiraq
                 return;
             }
             Impact(collision.relativeVelocity.magnitude);
-            if (damage) damage.OnImpact(collision.GetContact(0).point, collision.GetContact(0).normal, collision.relativeVelocity.magnitude);
+            var contact = collision.GetContact(0);
+            if (damage) damage.OnImpact(contact.point, contact.normal, collision.relativeVelocity.magnitude);
+            // El otro coche, si no es uno de estos (los del tráfico son cinemáticos y no reciben el golpe): también se abolla.
+            DentOther(collision.collider, contact.point, -contact.normal, collision.relativeVelocity.magnitude);
+        }
+
+        /// <summary>Abolla un coche del tráfico o de la autopista al chocar con él (se le pone CarDamage la primera vez).</summary>
+        void DentOther(Collider other, Vector3 point, Vector3 normal, float speed)
+        {
+            if (!other || speed < CarDamageMath.MinDentSpeed) return;
+            var root = other.attachedRigidbody ? other.attachedRigidbody.transform : other.transform.root;
+            if (!root || root == transform || root.GetComponent<VehicleController>()) return;
+            if (!root.GetComponent<TrafficCar>() && !root.GetComponent<HighwayCar>()) return;
+            var otherDamage = root.GetComponent<CarDamage>() ?? root.gameObject.AddComponent<CarDamage>();
+            otherDamage.OnImpact(point, normal, speed);
         }
 
         const float RunOverSpeedKept = 0.93f;

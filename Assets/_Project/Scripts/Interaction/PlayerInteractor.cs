@@ -44,7 +44,7 @@ namespace GTAChiraq
             Focused = null;
             if (Teleporting || GameUi.MenuOpen || MenuInteractable.LastClosedFrame == Time.frameCount) return;
             if ((controller && !controller.enabled) || (movement && movement.Locked)) return;
-            Focused = Interactable.FindNearest(transform.position, Interactable.All);
+            Focused = Interactable.FindNearest(transform.position, Interactable.All, transform.forward);
             if (!Focused || !GameInput.Actions.Interact.WasPressedThisFrame()) return;
             UsedFrame = Time.frameCount;
             Focused.Interact(this);
@@ -91,6 +91,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (fade <= 0f) return;
             GUI.depth = -100;
             var old = GUI.color;

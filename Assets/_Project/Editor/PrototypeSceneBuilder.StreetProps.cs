@@ -137,13 +137,16 @@ namespace GTAChiraq.Editor
             }
         }
 
-        /// <summary>Tramo de valla recto de a a b (a ras de suelo): panel con textura recortada, postes y barandilla opcional.</summary>
-        static void FenceSegment(Transform parent, Vector3 a, Vector3 b, float height, Material panel, Vector2 tile,
-            Material post, float postSpacing, float postSize, bool topRail)
+        /// <summary>
+        /// Tramo de valla recto de a a b (a ras de suelo): panel con textura recortada, postes y barandilla opcional.
+        /// Devuelve el panel (con su collider). Con <paramref name="breakable"/> a false no la rompe un coche (límites).
+        /// </summary>
+        static GameObject FenceSegment(Transform parent, Vector3 a, Vector3 b, float height, Material panel, Vector2 tile,
+            Material post, float postSpacing, float postSize, bool topRail, bool breakable = true)
         {
             Vector3 d = b - a;
             float length = d.magnitude;
-            if (length < 0.3f) return;
+            if (length < 0.3f) return null;
 
             var wall = TexturedBox("Valla", parent, (a + b) / 2f + Vector3.up * (height / 2f), new Vector3(length, height, 0.03f), panel, tile, sidesOnly: true);
             wall.transform.localRotation = Quaternion.Euler(0f, -Mathf.Atan2(d.z, d.x) * Mathf.Rad2Deg, 0f);
@@ -159,12 +162,13 @@ namespace GTAChiraq.Editor
             var rail = topRail ? Strut("Barandilla", parent, a + Vector3.up * height, b + Vector3.up * height, 0.05f, post, cylinder: true) : null;
 
             // Un coche la rompe (BreakableFence), salvo en el borde del mundo, donde la valla hace de límite.
-            if (FenceOnWorldEdge(parent.TransformPoint(a)) && FenceOnWorldEdge(parent.TransformPoint(b))) return;
+            if (!breakable || FenceOnWorldEdge(parent.TransformPoint(a)) && FenceOnWorldEdge(parent.TransformPoint(b))) return wall;
             var kind = panel.name.Contains("Madera") ? BreakableFence.Kind.Wood
                 : panel.name.Contains("Malla") ? BreakableFence.Kind.Chain : BreakableFence.Kind.Iron;
             var fence = wall.AddComponent<BreakableFence>();
             fence.Configure(tile, true, postList.ToArray(), rail ? rail.transform : null, kind);
             if (kind != BreakableFence.Kind.Wood) fence.SetStrength(5f, 0.8f);
+            return wall;
         }
 
         /// <summary>¿Está este punto de una valla en el borde del mundo (donde la valla no se puede romper)?</summary>

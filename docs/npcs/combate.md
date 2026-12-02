@@ -30,3 +30,6 @@ Los caídos (derribados o muertos) se avisan con `NpcAlerts.Fell`, que es lo que
 - Rand Corporation, *Evaluation of the New York City Police Department Firearm Training and Firearm-Discharge Review Process* (2008): aciertos del 18 % con fuego de vuelta y 30 % en total.
 - NYPD, *Annual Firearms Discharge Report* (SOP-9): distancias (la mayoría a menos de 7 m).
 - Estudios de «incapacitación psicológica» y eficacia de la munición de pistola (p. ej. Marshall y Sanow; FBI *Handgun Wounding Factors and Effectiveness*, 1989): la pistola mata poco al instante; la gente se para porque le han dado.
+
+## Personalidad y amenazas (2026-12-02)
+La moral inicial se multiplica por la personalidad (`PersonalityMath.MoraleFactor`) y el umbral para huir se mueve (`FleeMoraleOffset`). Un armado al que apuntas puede **cubrirse y aguantar sin disparar** (`DefensiveHold`) en vez de empezar el tiroteo. Ver [reacciones.md](reacciones.md).

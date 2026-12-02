@@ -169,6 +169,8 @@ namespace GTAChiraq.Editor
             if (graffitiMats != null && graffitiMats[0])
                 WallGraffiti(root, new Vector3(-1.6f, LobbyFloor + 2.1f, -0.5f), Vector3.back, 1.4f, graffitiMats[0]);
 
+            LobbyStorage(root); // PrototypeSceneBuilder.TrapHouses.cs: la puerta de los trasteros (almacén del jugador)
+
             // Telefonillo junto al portal, por fuera.
             Box("Telefonillo", root, new Vector3(2.15f, 1.3f, front - 0.04f), new Vector3(0.2f, 0.32f, 0.05f), steel, collider: false);
             Box("BotonTelefonillo", root, new Vector3(2.15f, 1.22f, front - 0.07f), new Vector3(0.05f, 0.05f, 0.02f), buttonLit, collider: false);
@@ -332,15 +334,17 @@ namespace GTAChiraq.Editor
             wardrobe.transform.SetParent(root, false);
             wardrobe.transform.localPosition = new Vector3(wardX, 0f, hz - 1.3f);
 
-            var safePos = new Vector3(-hx + 0.3f, 0.3f, hz - 0.32f);
-            Box("CajaFuerte", root, safePos, new Vector3(0.5f, 0.6f, 0.55f), safeMat);
-            Box("PuertaCaja", root, safePos + new Vector3(0.02f, 0.02f, -0.28f), new Vector3(0.42f, 0.5f, 0.02f), Mat("PuertaCajaFuerte", new Color(0.24f, 0.25f, 0.26f)), collider: false);
-            Primitive(PrimitiveType.Cylinder, "Dial", root, safePos + new Vector3(0.05f, 0.08f, -0.3f), new Vector3(0.12f, 0.015f, 0.12f), chrome, keepCollider: false)
-                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            Box("Maneta", root, safePos + new Vector3(0.05f, -0.1f, -0.31f), new Vector3(0.16f, 0.03f, 0.03f), chrome, collider: false);
+            // Caja fuerte en la pared oeste, entre las zapatillas y el mueble de la tele, mirando al salón (2026-12-02: antes
+            // estaba en la esquina, a 0.5 m del aviso del ascensor, y al ir a uno salía el otro).
+            var safePos = new Vector3(-hx + 0.28f, 0.3f, 0.3f);
+            Box("CajaFuerte", root, safePos, new Vector3(0.55f, 0.6f, 0.5f), safeMat);
+            Box("PuertaCaja", root, safePos + new Vector3(0.28f, 0.02f, 0.02f), new Vector3(0.02f, 0.5f, 0.42f), Mat("PuertaCajaFuerte", new Color(0.24f, 0.25f, 0.26f)), collider: false);
+            Primitive(PrimitiveType.Cylinder, "Dial", root, safePos + new Vector3(0.3f, 0.08f, 0.05f), new Vector3(0.12f, 0.015f, 0.12f), chrome, keepCollider: false)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            Box("Maneta", root, safePos + new Vector3(0.31f, -0.1f, 0.05f), new Vector3(0.03f, 0.03f, 0.16f), chrome, collider: false);
             var safe = new GameObject("CajaFuerte_Piso").AddComponent<SafeBox>();
             safe.transform.SetParent(root, false);
-            safe.transform.localPosition = new Vector3(-hx + 0.5f, 0f, hz - 1.1f);
+            safe.transform.localPosition = new Vector3(-hx + 0.95f, 0f, 0.3f);
 
             // --- Luces: dos plafones cálidos y una en la entrada (de día entra la luz por las ventanas) ---
             foreach (var (pos, col, range, intensity) in new[]

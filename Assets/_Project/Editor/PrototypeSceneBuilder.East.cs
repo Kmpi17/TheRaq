@@ -159,11 +159,10 @@ namespace GTAChiraq.Editor
                 Rect.MinMaxRect(RenfrewX.x1, PrescottZ0, EastWallX, PrescottZ1),
             };
             // Arcenes de césped entre la acera y la trinchera estrecha (fuera de los puentes).
-            foreach (var (a, b) in Intersect(ExpwyNarrowStretches(ExpwySouthPortalZ, ExpwyNorthPortalZ), ExpwyOpenStretches()))
-            {
+            foreach (var (a, b) in Intersect(ExpwyNarrowStretches(true, ExpwySouthPortalZ, ExpwyNorthPortalZ), ExpwyOpenStretches()))
                 lawns.Add(Rect.MinMaxRect(ExpwyWideX0, a, ExpwyX0, b));
+            foreach (var (a, b) in Intersect(ExpwyNarrowStretches(false, ExpwySouthPortalZ, ExpwyNorthPortalZ), ExpwyOpenStretches()))
                 lawns.Add(Rect.MinMaxRect(ExpwyX1, a, RenfrewX.x0 - 3f, b));
-            }
             return lawns.ToArray();
         }
 

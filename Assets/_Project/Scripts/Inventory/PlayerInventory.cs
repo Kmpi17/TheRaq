@@ -203,7 +203,18 @@ namespace GTAChiraq
                     Say("La munición se usa al recargar (R)");
                     return false;
                 case ItemKind.Goods:
-                    Say("Esto se vende en tus esquinas (quédate en una y vendrán clientes)");
+                    Say("Esto se vende en tus esquinas (quédate en una y vendrán clientes) o al perista");
+                    return false;
+                case ItemKind.Valuable:
+                    if (def.Id == ItemCatalog.CashStack)
+                    {
+                        // El fajo se cuenta y pasa a ser dinero.
+                        Items.RemoveAt(slot, 1);
+                        AddMoney(def.Value);
+                        Say($"Cuentas el fajo: +${def.Value}");
+                        return true;
+                    }
+                    Say("Esto se vende: al perista, en la casa de empeños o desde tu almacén");
                     return false;
             }
 
@@ -264,6 +275,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (!IsOpen) return;
             const int cols = 4, cell = 96, gap = 6;
             int rows = Mathf.CeilToInt(Items.SlotCount / (float)cols);

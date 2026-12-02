@@ -32,3 +32,8 @@ Este README es el índice; el detalle de cada sistema está en [`Docs/`](Docs/).
 | [animacion.md](Docs/animacion.md) | `PlayerAnimator` y `AnimationMath`: animación procedural en código |
 | [manos.md](Docs/manos.md) | `HandPoser` (dedos con blend shapes) y `ArmRig` (IK con la mano orientada; agarres de las armas) |
 | [pies-y-pasos.md](Docs/pies-y-pasos.md) | `FootIk` (pies en el suelo: bordillos, escalones, cuestas) y `Footsteps` (sonido de los pasos según lo que se pisa) |
+
+## Registrar, patada y HUD (2026-12-01)
+
+- `PlayerAnimator`: mientras se registra (`PlayerSearch`), las dos manos van al punto del sitio rebuscando y no se balancean los brazos; con `PlayerKick`, la pierna derecha da la patada (pose procedural).
+- `PlayerHud` (rediseñado el 2026-12-02, ver `Scripts/UI/README.md`) usa el estilo común (`Scripts/UI/UiTheme.cs`): tarjeta de vida, chaleco y energía abajo a la izquierda; arma, cargador, dinero, tiempo, territorio y búsqueda arriba a la derecha; los avisos con la tecla dibujada.

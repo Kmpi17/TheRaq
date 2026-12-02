@@ -34,6 +34,9 @@ namespace GTAChiraq
         Vector3 pathGoal, leaveGoal;
         Vector3? frisk;
         int boarded, lost;
+        Vector3 searchGoal;
+        float searchGoalUntil;
+        bool hasSearchGoal;
         AudioSource siren;
         static AudioClip sirenClip;
         Camera cam;
@@ -95,7 +98,7 @@ namespace GTAChiraq
                 if (c.Dead) { crew.Remove(c); lost++; }
             int level = wanted.Level;
             bool chasing = level > 0 && !Leaving;
-            UpdateLights(now, chasing, frisk.HasValue && !Leaving);
+            UpdateLights(now, chasing && PoliceMath.Siren(wanted.Phase, level), (chasing || frisk.HasValue) && !Leaving);
 
             if (Deployed)
             {
@@ -139,6 +142,14 @@ namespace GTAChiraq
 
             bool sees = SeesPlayer(player, out float dist);
             if (sees) wanted.Spotted(player.position);
+            // Te han perdido: patrullan las calles de la zona de búsqueda (sin saber dónde estás) hasta que te ven.
+            if (!sees && wanted.Phase == PolicePhase.Searching)
+            {
+                stoppedFor = 0f;
+                Cruise(now);
+                return;
+            }
+            hasSearchGoal = false;
             if (playerDriving)
             {
                 var target = entry.CurrentVehicle;
@@ -160,6 +171,21 @@ namespace GTAChiraq
         }
 
         float stoppedFor;
+
+        /// <summary>Buscando: de un punto de la zona a otro, a velocidad de patrulla.</summary>
+        void Cruise(float now)
+        {
+            if (!hasSearchGoal || now > searchGoalUntil || Flat(transform.position - searchGoal) < 12f)
+            {
+                searchGoal = wanted.PickSearchPoint();
+                searchGoalUntil = now + 25f;
+                hasSearchGoal = true;
+            }
+            Drive(searchGoal, 11f, false, now);
+        }
+
+        /// <summary>Hacia dónde va buscando (para tests y depurar).</summary>
+        public Vector3? SearchGoal => hasSearchGoal ? searchGoal : null;
 
         void RecognizeStolen(Transform player, bool playerDriving, float now)
         {
@@ -328,6 +354,7 @@ namespace GTAChiraq
 
         void UpdateLights(float now, bool chasing, bool lightsOnly)
         {
+            // chasing: con sirena; lightsOnly: solo las luces (cacheos, avisos leves, buscando en silencio).
             bool on = chasing || lightsOnly;
             bool redPhase = Mathf.Repeat(now * 2.5f, 1f) < 0.5f;
             foreach (var r in redLights) if (r) r.enabled = on && redPhase;

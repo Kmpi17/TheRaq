@@ -66,7 +66,7 @@ namespace GTAChiraq
             _ => 0f,
         };
 
-        public static float StaminaCost(ClimbKind kind, float height) => kind switch
+        public static float StaminaCost(ClimbKind kind, float height) => StaminaMath.ClimbCostFactor * kind switch
         {
             ClimbKind.Vault => 6f,
             ClimbKind.SlideOver => 7f,

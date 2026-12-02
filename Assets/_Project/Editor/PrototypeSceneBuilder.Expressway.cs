@@ -35,24 +35,35 @@ namespace GTAChiraq.Editor
         /// Rampas por enlace: el borde de la calle donde llega la rampa (zTop, acera incluida), hacia dónde baja
         /// (dir: +1 hacia +Z, −1 hacia −Z) y el eje del carril de la calle que cruza (donde está el nodo del tráfico). Al
         /// oeste va la calzada hacia el sur y al este la de hacia el norte, así que en las que bajan hacia +Z la del oeste es
-        /// de salida y la del este de entrada, y al revés.
+        /// de salida y la del este de entrada, y al revés. Desde 2026-12-01 solo hay dos enlaces (el usuario veía demasiadas
+        /// entradas y salidas): diamante completo en Kessler y medio diamante al norte de Gantry. Kingsley ya no tiene.
         /// </summary>
         static readonly (string street, float zTop, float dir, float laneZ)[] ExpwyRamps =
         {
-            ("W KINGSLEY BLVD", 381f, -1f, 388f),   // medio diamante: solo al sur del bulevar (al norte no cabe antes del túnel)
             ("W KESSLER CT", 9f, 1f, 0f),
             ("W KESSLER CT", -9f, -1f, 0f),
-            ("W GANTRY ST", -311.5f, 1f, -319f),
-            ("W GANTRY ST", -326.5f, -1f, -319f),
+            ("W GANTRY ST", -311.5f, 1f, -319f),   // medio diamante: salida del sentido sur y entrada al norte
         };
 
-        /// <summary>Zonas anchas (con rampas) y si se estrechan en diagonal por el sur y por el norte.</summary>
+        /// <summary>Zonas anchas de las rampas (a los dos lados) y si se estrechan en diagonal por el sur y por el norte.</summary>
         static readonly (float z0, float z1, bool taperSouth, bool taperNorth)[] ExpwyWideZones =
         {
-            (381f - RampRun - RampFlat, 409f, true, false),          // Kingsley: al norte del puente, escalón bajo el tablero
             (-9f - RampRun - RampFlat, 9f + RampRun + RampFlat, true, true),
-            (-326.5f - RampRun - RampFlat, -311.5f + RampRun + RampFlat, true, true),
+            (-326.5f, -311.5f + RampRun + RampFlat, false, true),   // Gantry: por el sur, escalón bajo el tablero
         };
+
+        /// <summary>
+        /// Todas las zonas anchas, con el lado que se ensancha: las de las rampas (los dos) y la de la rampa del viaducto
+        /// HARBOR SKYWAY (solo el este, Skyway.cs), que acaba en un escalón donde la rampa sale a la superficie.
+        /// </summary>
+        static IEnumerable<(float z0, float z1, bool taperSouth, bool taperNorth, bool west, bool east)> ExpwyWideAll()
+        {
+            foreach (var w in ExpwyWideZones) yield return (w.z0, w.z1, w.taperSouth, w.taperNorth, true, true);
+            yield return (SkywayDivergeZ, SkywayGroundZ, true, false, false, true);
+        }
+
+        /// <summary>Talud de césped del oeste (Skyway.cs): ahí no hay muro, la trinchera se abre en pendiente hasta x 430.</summary>
+        static readonly (float z0, float z1) ExpwyGreenSlope = (208f, 380f);
 
         /// <summary>Puentes de las calles que cruzan (z de acera a acera).</summary>
         static readonly (string name, float z0, float z1)[] ExpwyBridges =
@@ -62,25 +73,29 @@ namespace GTAChiraq.Editor
 
         static bool ExpwyRampIsOff(float dir, bool west) => west ? dir > 0f : dir < 0f;
 
-        static (float z0, float z1) ExpwyZoneWithTapers((float z0, float z1, bool taperSouth, bool taperNorth) w) =>
-            (w.z0 - (w.taperSouth ? RampTaper : 0f), w.z1 + (w.taperNorth ? RampTaper : 0f));
+        static (float z0, float z1) ExpwyZoneWithTapers(float z0, float z1, bool taperSouth, bool taperNorth) =>
+            (z0 - (taperSouth ? RampTaper : 0f), z1 + (taperNorth ? RampTaper : 0f));
 
-        static bool ExpwyIsWide(float z0, float z1)
+        /// <summary>¿Está el tramo z0…z1 entero dentro de una zona ancha por ese lado (sin contar los estrechamientos)?</summary>
+        static bool ExpwyIsWide(bool west, float z0, float z1)
         {
-            foreach (var w in ExpwyWideZones)
-                if (z0 >= w.z0 - 0.01f && z1 <= w.z1 + 0.01f) return true;
+            foreach (var w in ExpwyWideAll())
+                if ((west ? w.west : w.east) && z0 >= w.z0 - 0.01f && z1 <= w.z1 + 0.01f) return true;
             return false;
         }
 
-        /// <summary>Huecos del "Suelo" (BuildStreets): la trinchera entera (también bajo los techos de los túneles) y las zonas anchas.</summary>
+        static float ExpwyOuterX(bool west, bool wide) => west ? (wide ? ExpwyWideX0 : ExpwyX0) : (wide ? ExpwyWideX1 : ExpwyX1);
+
+        /// <summary>Huecos del "Suelo" (BuildStreets): la trinchera entera (también bajo los techos de los túneles), las zonas anchas y el talud.</summary>
         static List<Rect> ExpresswayGroundHoles()
         {
             var holes = new List<Rect> { Rect.MinMaxRect(ExpwyX0, SouthQuayZ, ExpwyX1, WorldNorthZ) };
-            foreach (var w in ExpwyWideZones)
+            foreach (var w in ExpwyWideAll())
             {
-                var (z0, z1) = ExpwyZoneWithTapers(w);
-                holes.Add(Rect.MinMaxRect(ExpwyWideX0, z0, ExpwyWideX1, z1));
+                var (z0, z1) = ExpwyZoneWithTapers(w.z0, w.z1, w.taperSouth, w.taperNorth);
+                holes.Add(Rect.MinMaxRect(ExpwyOuterX(true, w.west), z0, ExpwyOuterX(false, w.east), z1));
             }
+            holes.Add(Rect.MinMaxRect(ExpwyWideX0, ExpwyGreenSlope.z0, ExpwyX0, ExpwyGreenSlope.z1));
             return holes;
         }
 
@@ -108,11 +123,16 @@ namespace GTAChiraq.Editor
             return result;
         }
 
-        /// <summary>Tramos de z con la trinchera estrecha (fuera de las zonas anchas y sus estrechamientos), de punta a punta.</summary>
-        static List<(float, float)> ExpwyNarrowStretches(float from, float to)
+        /// <summary>
+        /// Tramos de z de un lado con muro estrecho (fuera de las zonas anchas de ese lado, sus estrechamientos y, al
+        /// oeste, el talud), de punta a punta.
+        /// </summary>
+        static List<(float, float)> ExpwyNarrowStretches(bool west, float from, float to)
         {
             var zones = new List<(float, float)>();
-            foreach (var w in ExpwyWideZones) zones.Add(ExpwyZoneWithTapers(w));
+            foreach (var w in ExpwyWideAll())
+                if (west ? w.west : w.east) zones.Add(ExpwyZoneWithTapers(w.z0, w.z1, w.taperSouth, w.taperNorth));
+            if (west) zones.Add(ExpwyGreenSlope);
             zones.Sort((p, q) => p.Item1.CompareTo(q.Item1));
             var list = new List<(float, float)>();
             float z = from;
@@ -121,10 +141,10 @@ namespace GTAChiraq.Editor
             return list;
         }
 
-        static List<(float, float)> ExpwyWideStretches()
+        static List<(float, float)> ExpwyWideStretches(bool west)
         {
             var list = new List<(float, float)>();
-            foreach (var w in ExpwyWideZones) list.Add((w.z0, w.z1));
+            foreach (var w in ExpwyWideAll()) if (west ? w.west : w.east) list.Add((w.z0, w.z1));
             return list;
         }
 
@@ -156,9 +176,12 @@ namespace GTAChiraq.Editor
             Box("MedianaCuerpo", root, new Vector3(ExpwyMedianX, floorY + 0.7f, midZ), new Vector3(0.35f, 0.6f, length), barrier);
 
             // Muros de la trinchera estrecha (de punta a punta, también en los túneles), fuera de las zonas anchas.
-            foreach (var (a, b) in ExpwyNarrowStretches(z0, z1))
-                foreach (float x in new[] { ExpwyX0 + HighwayWall / 2f, ExpwyX1 - HighwayWall / 2f })
+            foreach (bool west in new[] { true, false })
+                foreach (var (a, b) in ExpwyNarrowStretches(west, z0, z1))
+                {
+                    float x = west ? ExpwyX0 + HighwayWall / 2f : ExpwyX1 - HighwayWall / 2f;
                     TexturedBox("MuroContencion", root, new Vector3(x, floorY / 2f, (a + b) / 2f), new Vector3(HighwayWall, HighwayDepth, b - a), wallMat, wallTile);
+                }
 
             BuildExpresswayWideZones(root, wallMat, wallTile, asphalt, concrete);
             BuildExpresswayRamps(root, wallMat, wallTile, asphalt, concrete);
@@ -166,43 +189,52 @@ namespace GTAChiraq.Editor
             BuildExpresswayTunnels(root, concrete);
             BuildExpresswayEdges(root, concrete);
             BuildExpresswayFurniture(root, rng);
+            BuildExpresswayGreenSlope(root, wallMat, wallTile, concrete, rng);   // Skyway.cs
+            BuildSkyway(root, wallMat, wallTile, asphalt, concrete, rng);        // Skyway.cs
             BuildExpresswayTraffic();
         }
 
-        /// <summary>Zonas anchas: muros exteriores, suelo de los carriles de las rampas, estrechamientos en diagonal y escalones.</summary>
+        /// <summary>Zonas anchas: muros exteriores, suelo de los carriles de las rampas, estrechamientos en diagonal y escalones (solo en los lados que se ensanchan).</summary>
         static void BuildExpresswayWideZones(Transform root, Material wallMat, Vector2 wallTile, Material asphalt, Material concrete)
         {
             float floorY = ExpwyFloorY;
-            foreach (var w in ExpwyWideZones)
+            foreach (var w in ExpwyWideAll())
             {
                 var group = new GameObject("ZonaAncha").transform;
                 group.SetParent(root, false);
-                var (t0, t1) = ExpwyZoneWithTapers(w);
+                var (t0, t1) = ExpwyZoneWithTapers(w.z0, w.z1, w.taperSouth, w.taperNorth);
                 float len = w.z1 - w.z0, mid = (w.z0 + w.z1) / 2f;
-                foreach (float x in new[] { ExpwyWideX0 + HighwayWall / 2f, ExpwyWideX1 - HighwayWall / 2f })
+                var sides = new List<bool>();
+                if (w.west) sides.Add(true);
+                if (w.east) sides.Add(false);
+                foreach (bool west in sides)
+                {
+                    float x = west ? ExpwyWideX0 + HighwayWall / 2f : ExpwyWideX1 - HighwayWall / 2f;
                     TexturedBox("MuroContencion", group, new Vector3(x, floorY / 2f, mid), new Vector3(HighwayWall, HighwayDepth, len), wallMat, wallTile);
-                // Suelo de los carriles de las rampas (incluido el estrechamiento, que tapa la cuña).
-                foreach (var (a, b) in new[] { (ExpwyWideX0 + HighwayWall, ExpwyX0 + HighwayWall), (ExpwyX1 - HighwayWall, ExpwyWideX1 - HighwayWall) })
+                    // Suelo de los carriles de las rampas (incluido el estrechamiento, que tapa la cuña).
+                    float a = west ? ExpwyWideX0 + HighwayWall : ExpwyX1 - HighwayWall, b = west ? ExpwyX0 + HighwayWall : ExpwyWideX1 - HighwayWall;
                     Box("SueloRampa", group, new Vector3((a + b) / 2f, floorY - 0.15f, (t0 + t1) / 2f), new Vector3(b - a, 0.3f, t1 - t0), asphalt);
+                }
 
                 // Estrechamientos: muro en diagonal (cuña de tierra con su cara de hormigón) y suelo de calle encima.
-                void Taper(float zEdge, float away)
-                {
-                    foreach (bool west in new[] { true, false })
+                // Sin estrechamiento: escalón de hormigón (bajo un puente, o donde la rampa del viaducto sale a la superficie).
+                foreach (var (zEdge, away, taper) in new[] { (w.z0, -1f, w.taperSouth), (w.z1, 1f, w.taperNorth) })
+                    foreach (bool west in sides)
                     {
                         float outer = west ? ExpwyWideX0 : ExpwyWideX1, wallIn = west ? ExpwyWideX0 + HighwayWall : ExpwyWideX1 - HighwayWall;
                         float narrowIn = west ? ExpwyX0 + HighwayWall : ExpwyX1 - HighwayWall;
-                        var poly = new List<Vector2> { V(outer, zEdge), V(wallIn, zEdge), V(narrowIn, zEdge + away * RampTaper), V(outer, zEdge + away * RampTaper) };
-                        Prism("Estrechamiento", group, poly, floorY - 0.3f, -0.2f, wallMat, Vector2.one * 8f, wallTile, top: false);
-                        Prism("SueloEstrechamiento", group, poly, -0.2f, 0f, asphalt, Vector2.one * 8f, Vector2.one, sides: false);
+                        if (taper)
+                        {
+                            var poly = new List<Vector2> { V(outer, zEdge), V(wallIn, zEdge), V(narrowIn, zEdge + away * RampTaper), V(outer, zEdge + away * RampTaper) };
+                            Prism("Estrechamiento", group, poly, floorY - 0.3f, -0.2f, wallMat, Vector2.one * 8f, wallTile, top: false);
+                            Prism("SueloEstrechamiento", group, poly, -0.2f, 0f, asphalt, Vector2.one * 8f, Vector2.one, sides: false);
+                        }
+                        else
+                        {
+                            float a = west ? ExpwyWideX0 : ExpwyX1, b = west ? ExpwyX0 : ExpwyWideX1;
+                            Box("Escalon", group, new Vector3((a + b) / 2f, floorY / 2f, zEdge + away * 0.5f), new Vector3(b - a, HighwayDepth, 1f), concrete);
+                        }
                     }
-                }
-                if (w.taperSouth) Taper(w.z0, -1f);
-                if (w.taperNorth) Taper(w.z1, 1f);
-                else
-                    // Sin estrechamiento (Kingsley, bajo el puente): escalón de hormigón hasta la trinchera estrecha.
-                    foreach (var (a, b) in new[] { (ExpwyWideX0, ExpwyX0), (ExpwyX1, ExpwyWideX1) })
-                        Box("Escalon", group, new Vector3((a + b) / 2f, floorY / 2f, w.z1 + 0.5f), new Vector3(b - a, HighwayDepth, 1f), concrete);
             }
         }
 
@@ -259,8 +291,7 @@ namespace GTAChiraq.Editor
             {
                 var group = new GameObject($"Puente_{name}").transform;
                 group.SetParent(root, false);
-                bool wide = ExpwyIsWide(z0, z1);
-                float bx0 = wide ? ExpwyWideX0 : ExpwyX0, bx1 = wide ? ExpwyWideX1 : ExpwyX1;
+                float bx0 = ExpwyOuterX(true, ExpwyIsWide(true, z0, z1)), bx1 = ExpwyOuterX(false, ExpwyIsWide(false, z0, z1));
                 float cz = (z0 + z1) / 2f, depth = z1 - z0, span = bx1 - bx0 - 2f * HighwayWall, cx = (bx0 + bx1) / 2f;
                 Box("Tablero", group, new Vector3(cx, -HighwayDeck / 2f, cz), new Vector3(bx1 - bx0, HighwayDeck, depth), concrete);
                 for (float z = z0 + 1.25f; z < z1; z += 2.5f)
@@ -272,17 +303,16 @@ namespace GTAChiraq.Editor
                     Primitive(PrimitiveType.Cylinder, "Pilar", group, new Vector3(ExpwyMedianX, (pierTop + floorY) / 2f, cz + t * depth),
                         new Vector3(0.75f, (pierTop - floorY) / 2f, 0.75f), concrete, keepCollider: false);
                 }
-                // Pretiles: sobre la calzada siempre; sobre los carriles de las rampas solo si no llega una por ese borde.
+                // Pretiles: sobre la calzada siempre; sobre los carriles anchos solo si no llega una rampa por ese borde y
+                // si al otro lado del borde sigue el hueco (si no, hay suelo y escalón).
                 foreach (float z in new[] { z0, z1 })
                 {
-                    float inward = z == z0 ? 0.2f : -0.2f;
+                    float inward = z == z0 ? 0.2f : -0.2f, beyond = z - inward * 2.5f;
                     var ranges = new List<(float, float)>();
                     bool ramp = false;
                     foreach (var r in ExpwyRamps) if (Mathf.Abs(r.zTop - z) < 0.1f) ramp = true;
-                    if (!wide) ranges.Add((ExpwyX0, ExpwyX1));
-                    else if (ramp) ranges.Add((ExpwyX0 + HighwayWall, ExpwyX1 - HighwayWall));
-                    else if (z == z1 && name == "Kingsley") ranges.Add((ExpwyX0, ExpwyX1)); // al norte, trinchera estrecha
-                    else ranges.Add((bx0, bx1));
+                    if (ramp) ranges.Add((ExpwyX0 + HighwayWall, ExpwyX1 - HighwayWall));
+                    else ranges.Add((ExpwyOuterX(true, bx0 < ExpwyX0 && ExpwyIsWide(true, beyond, beyond)), ExpwyOuterX(false, bx1 > ExpwyX1 && ExpwyIsWide(false, beyond, beyond))));
                     foreach (var (a, b) in ranges)
                     {
                         Box("Pretil", group, new Vector3((a + b) / 2f, 0.45f, z + inward), new Vector3(b - a, 0.9f, 0.4f), concrete);
@@ -349,17 +379,21 @@ namespace GTAChiraq.Editor
                 if (chainLink)
                     FenceSegment(group, new Vector3(x, 0.9f, a), new Vector3(x, 0.9f, b), 1.8f, chainLink, Vector2.one * ProceduralTextures.ChainLinkTile, ironMat, 3f, 0.05f, topRail: true);
             }
-            foreach (var (a, b) in Intersect(ExpwyNarrowStretches(ExpwySouthPortalZ, ExpwyNorthPortalZ), open))
-                foreach (float x in new[] { ExpwyX0 + HighwayWall / 2f, ExpwyX1 - HighwayWall / 2f }) Edge(x, a, b);
-            foreach (var (a, b) in Intersect(ExpwyWideStretches(), open))
-                foreach (float x in new[] { ExpwyWideX0 + HighwayWall / 2f, ExpwyWideX1 - HighwayWall / 2f }) Edge(x, a, b);
+            foreach (bool west in new[] { true, false })
+            {
+                foreach (var (a, b) in Intersect(ExpwyNarrowStretches(west, ExpwySouthPortalZ, ExpwyNorthPortalZ), open))
+                    Edge(west ? ExpwyX0 + HighwayWall / 2f : ExpwyX1 - HighwayWall / 2f, a, b);
+                foreach (var (a, b) in Intersect(ExpwyWideStretches(west), open))
+                    Edge(west ? ExpwyWideX0 + HighwayWall / 2f : ExpwyWideX1 - HighwayWall / 2f, a, b);
+            }
             // En diagonal por los estrechamientos.
-            foreach (var w in ExpwyWideZones)
+            foreach (var w in ExpwyWideAll())
                 foreach (var (zEdge, away, has) in new[] { (w.z0, -1f, w.taperSouth), (w.z1, 1f, w.taperNorth) })
                 {
                     if (!has) continue;
                     foreach (bool west in new[] { true, false })
                     {
+                        if (!(west ? w.west : w.east)) continue;
                         float xa = west ? ExpwyWideX0 + HighwayWall / 2f : ExpwyWideX1 - HighwayWall / 2f;
                         float xb = west ? ExpwyX0 + HighwayWall / 2f : ExpwyX1 - HighwayWall / 2f;
                         var a = new Vector3(xa, 0f, zEdge);
@@ -410,7 +444,7 @@ namespace GTAChiraq.Editor
             var ink = new Color(0.95f, 0.95f, 0.92f);
             float Aspect(Material m) => (float)m.mainTexture.width / m.mainTexture.height;
             float southX = inner0 + HighwayCarriageway / 2f, northX = inner1 - HighwayCarriageway / 2f;
-            foreach (var (gz, north, south) in new[] { (160f, "KINGSLEY BLVD  EXIT 3", "KESSLER CT  EXIT 2"), (-175f, "KESSLER CT  EXIT 2", "GANTRY ST  EXIT 1") })
+            foreach (var (gz, north, south) in new[] { (140f, SkywayName + "  EXIT 3", "KESSLER CT  EXIT 2"), (-175f, "KESSLER CT  EXIT 2", "GANTRY ST  EXIT 1") })
             {
                 float gy = floorY + 6f;
                 foreach (float x in new[] { inner0 + 0.6f, inner1 - 0.6f })
@@ -433,7 +467,8 @@ namespace GTAChiraq.Editor
                     var (a, b) = open[rng.Next(open.Count)];
                     float z = Range(rng, a + 3f, b - 3f);
                     bool westWall = rng.Next(2) == 0;
-                    bool wide = ExpwyIsWide(z, z);
+                    if (westWall && z > ExpwyGreenSlope.z0 && z < ExpwyGreenSlope.z1) continue; // el talud no tiene muro
+                    bool wide = ExpwyIsWide(westWall, z, z);
                     float x = westWall ? (wide ? ExpwyWideX0 + HighwayWall : inner0) : (wide ? ExpwyWideX1 - HighwayWall : inner1);
                     WallGraffiti(group, new Vector3(x, floorY + Range(rng, 1.6f, 3.5f), z), westWall ? Vector3.right : Vector3.left, Range(rng, 3f, 6f), g);
                 }

@@ -147,6 +147,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (Current != Phase.Robbing) return;
             float w = 320f, x = (Screen.width - w) / 2f, y = Screen.height * 0.72f;
             var old = GUI.color;

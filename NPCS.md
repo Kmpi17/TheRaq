@@ -16,4 +16,5 @@ Este archivo es solo el **índice**; el contenido está separado por tema en [`d
 | [facciones.md](docs/npcs/facciones.md) | Facciones, territorios, alianzas, colores y esquinas habituales |
 | [combate.md](docs/npcs/combate.md) | Combate (2026-11-22): cómo son los tiroteos callejeros reales, puntería, supresión, moral, cobertura, derribados y rendidos, armas |
 | [ropa_epoca.md](docs/npcs/ropa_epoca.md) | Ropa, peinados y caras de la época (2011-2014): investigación con fuentes y qué hay en el juego |
+| [reacciones.md](docs/npcs/reacciones.md) | Personalidades, qué hacen cuando les apuntas, cómo se defienden las trap houses (sin salir a la puerta) y cómo esquivan los peatones los coches (2026-12-02) |
 | [policia.md](docs/npcs/policia.md) | Policía: investigación de Chicago, decisiones del usuario, niveles de búsqueda, testigos, cárcel y relación con el barrio |

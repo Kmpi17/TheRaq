@@ -128,6 +128,34 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void FullMap_ZoomKeepsPointUnderCursorAndNoGaps()
+        {
+            var view = new Rect(0f, 0f, 1000f, 800f);
+            var fit = new Rect(250f, 0f, 500f, 800f);
+            // Sin zoom: el mapa entero, centrado.
+            var z1 = MapMath.Zoomed(fit, view, 1f, new Vector2(0.9f, 0.1f));
+            Assert.AreEqual(fit.x, z1.x, 1e-3f);
+            Assert.AreEqual(fit.width, z1.width, 1e-3f);
+            // Con zoom 4 en el centro: el punto (0.5, 0.5) queda en el centro de la vista.
+            var z4 = MapMath.Zoomed(fit, view, 4f, new Vector2(0.5f, 0.5f));
+            var c = MapMath.ToScreen(new Vector2(0.5f, 0.5f), z4);
+            Assert.AreEqual(view.center.x, c.x, 1e-3f);
+            Assert.AreEqual(view.center.y, c.y, 1e-3f);
+            // En una esquina no deja hueco.
+            var corner = MapMath.Zoomed(fit, view, 4f, new Vector2(0f, 1f));
+            Assert.AreEqual(view.x, corner.x, 1e-3f);
+            Assert.AreEqual(view.y, corner.y, 1e-3f);
+            // Acercar hacia el ratón: lo que había debajo sigue debajo.
+            var mouse = new Vector2(600f, 300f);
+            var under = MapMath.FromScreen(mouse, z4);
+            var center = MapMath.CenterKeeping(fit, view, 6f, under, mouse);
+            var z6 = MapMath.Zoomed(fit, view, 6f, center);
+            var back = MapMath.ToScreen(under, z6);
+            Assert.AreEqual(mouse.x, back.x, 0.5f);
+            Assert.AreEqual(mouse.y, back.y, 0.5f);
+        }
+
+        [Test]
         public void EveryGangHasAMapColor()
         {
             foreach (var g in FactionCatalog.Gangs) Assert.Greater(FactionCatalog.MapColor(g).a, 0f, g.ToString());

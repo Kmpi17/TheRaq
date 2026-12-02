@@ -11,7 +11,9 @@ namespace GTAChiraq
     public sealed partial class NpcBrain
     {
         public ShopInterior Shop { get; private set; }
-        public bool IsClerk => Shop;
+        /// <summary>Fijo en un sitio sin tienda (el perista, 2026-12-01): se porta como un dependiente.</summary>
+        public bool Stationary { get; private set; }
+        public bool IsClerk => Shop || Stationary;
         /// <summary>No lo quita la población por distancia ni cuenta en sus cupos (enemigos de una misión).</summary>
         public bool Pinned { get; set; }
         /// <summary>Manos arriba (atraco).</summary>
@@ -23,6 +25,18 @@ namespace GTAChiraq
         public void InitClerk(ShopInterior shop, Vector3 post, Vector3 facing)
         {
             Shop = shop;
+            clerkPost = post;
+            clerkFacing = facing;
+            ReleaseSpot();
+            if (agent) agent.enabled = false;
+            transform.SetPositionAndRotation(post, Quaternion.LookRotation(facing));
+            Current = State.Idle;
+        }
+
+        /// <summary>Lo planta fijo en un sitio sin tienda (el perista): mira a quien se acerca y se agacha con los tiros.</summary>
+        public void InitStationary(Vector3 post, Vector3 facing)
+        {
+            Stationary = true;
             clerkPost = post;
             clerkFacing = facing;
             ReleaseSpot();
@@ -67,9 +81,10 @@ namespace GTAChiraq
         {
             if (Current == State.Cower) return;
             // Mira al jugador si está dentro; si no, a la puerta.
-            var target = player && Shop && Shop.PlayerInside ? player.position : transform.position + clerkFacing;
+            bool close = player && (Shop ? Shop.PlayerInside : Stationary && (player.position - transform.position).sqrMagnitude < 7f * 7f);
+            var target = close ? player.position : transform.position + clerkFacing;
             Face(target, 240f);
-            if (!(player && Shop && Shop.PlayerInside)) Looking = false;
+            if (!close) Looking = false;
         }
 
         void ClerkHurt()

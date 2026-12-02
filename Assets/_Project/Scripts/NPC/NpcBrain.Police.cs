@@ -252,7 +252,7 @@ namespace GTAChiraq
                 nextSearchPick = now + Random.Range(6f, 10f);
                 var center = w.LastKnown;
                 bool near = Vector3.Distance(transform.position, center) < 12f;
-                var o = Random.insideUnitCircle * (near ? 18f : 4f);
+                var o = Random.insideUnitCircle * (near ? Mathf.Clamp(w.SearchRadiusNow * 0.5f, 18f, 35f) : 4f); // la zona crece con el tiempo
                 agent.speed = near ? walkSpeed * 1.3f : 3.4f;
                 if (NavMesh.SamplePosition(center + new Vector3(o.x, 0f, o.y), out var hit, 8f, NavMesh.AllAreas)) SetDestination(hit.position);
             }

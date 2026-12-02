@@ -23,6 +23,10 @@ namespace GTAChiraq
         public int Missions;
         /// <summary>Esquinas que han cambiado de dueño (<see cref="TurfSystem.Serialize"/>).</summary>
         public string Corners = "";
+        /// <summary>Estados de las trap houses (<see cref="TrapHouse.Serialize"/>, 2026-12-01).</summary>
+        public string TrapHouses = "";
+        /// <summary>Reputación en la calle (<see cref="StreetRep.Serialize"/>, 2026-12-01).</summary>
+        public string Reputation = "";
 
         public string Serialize()
         {
@@ -42,6 +46,8 @@ namespace GTAChiraq
             sb.Append("dia=").Append(Day).Append('\n');
             sb.Append("misiones=").Append(Missions).Append('\n');
             sb.Append("esquinas=").Append(Corners ?? "").Append('\n');
+            sb.Append("trap=").Append(TrapHouses ?? "").Append('\n');
+            sb.Append("rep=").Append(Reputation ?? "").Append('\n');
             return sb.ToString();
         }
 
@@ -69,6 +75,8 @@ namespace GTAChiraq
                     case "dia": if (int.TryParse(value, out int day)) d.Day = Mathf.Max(1, day); break;
                     case "misiones": if (int.TryParse(value, out int ms)) d.Missions = Mathf.Max(0, ms); break;
                     case "esquinas": d.Corners = value; break;
+                    case "trap": d.TrapHouses = value; break;
+                    case "rep": d.Reputation = value; break;
                 }
             }
             return any ? d : null;
@@ -130,7 +138,7 @@ namespace GTAChiraq
         /// <summary>Lo que hay ahora en el jugador y en el mundo.</summary>
         public static SaveData Capture(PlayerInventory inventory, Health health, int day)
         {
-            var d = new SaveData { Day = day, Missions = MissionRunner.Completed, Corners = TurfSystem.Serialize() };
+            var d = new SaveData { Day = day, Missions = MissionRunner.Completed, Corners = TurfSystem.Serialize(), TrapHouses = TrapHouse.Serialize(), Reputation = StreetRep.Serialize() };
             if (inventory)
             {
                 d.Money = inventory.RealMoney; // sin el truco del dinero infinito

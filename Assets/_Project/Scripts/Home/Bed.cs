@@ -65,6 +65,8 @@ namespace GTAChiraq
             LastPaidDay = data.Day;
             MissionRunner.Completed = data.Missions;
             TurfSystem.Restore(data.Corners);
+            TrapHouse.Restore(data.TrapHouses);
+            StreetRep.Restore(data.Reputation);
             player.GetComponent<PlayerInventory>()?.Restore(data);
             var health = player.GetComponent<Health>();
             if (health && data.Armor > 0f) health.AddArmor(data.Armor - health.Pool.Armor);

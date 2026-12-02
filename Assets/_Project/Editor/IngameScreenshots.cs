@@ -96,7 +96,7 @@ namespace GTAChiraq.Editor
             ("piso", "01_portal_T2", new Vector3(4f, 1.8f, -14f), new Vector3(0f, 1.4f, -5.5f)),
             ("piso", "02_vestibulo", new Vector3(-4.2f, 1.9f, -4.6f), new Vector3(3f, 1.2f, 1.4f)),
             ("piso", "03_salon", new Vector3(5.6f, 40.9f, 1.9f), new Vector3(12f, 40f, -4.5f)),
-            ("piso", "04_armario_y_caja", new Vector3(11.5f, 40.8f, -3.6f), new Vector3(6f, 40f, 2.3f)),
+            ("piso", "04_armario_y_caja", new Vector3(11.5f, 40.8f, -3.6f), new Vector3(6.4f, 40f, 0.6f)), // la caja fuerte, en la pared oeste desde el 2026-12-02
             ("piso", "05_vista_ventana_sur", new Vector3(9.3f, 40.9f, -3.2f), new Vector3(2f, 28f, -70f)),
             ("piso", "06_vista_ventana_este", new Vector3(11f, 40.9f, -1f), new Vector3(60f, 30f, 2f)),
             ("piso", "07_ventanas_desde_fuera", new Vector3(30f, 25f, -45f), new Vector3(9f, 40f, -6f)),
@@ -148,6 +148,12 @@ namespace GTAChiraq.Editor
             ("este", "10_tunel_norte", new Vector3(458f, -4.5f, 440f), new Vector3(458f, -4f, 490f)),
             ("este", "11_pared_antirruido", new Vector3(483f, 1.8f, 60f), new Vector3(497f, 2.5f, 120f)),
             ("este", "12_bulevar_este", new Vector3(322f, 2f, 388f), new Vector3(450f, 2f, 388f)),
+            ("este", "13_talud_verde", new Vector3(447f, -4.6f, 214f), new Vector3(436f, -3f, 300f)),
+            ("este", "14_talud_desde_acera", new Vector3(429f, 1.7f, 240f), new Vector3(441f, -3.5f, 285f)),
+            ("este", "15_salida_skyway", new Vector3(459f, -4.6f, 150f), new Vector3(470f, -2f, 250f)),
+            ("este", "16_skyway_aereo", new Vector3(410f, 32f, 290f), new Vector3(470f, 6f, 430f)),
+            ("este", "17_skyway_desde_bulevar", new Vector3(448f, 1.8f, 386f), new Vector3(472f, 8f, 402f)),
+            ("este", "18_skyway_obras", new Vector3(469.75f, 14.2f, 515f), new Vector3(469.75f, 13f, 600f)),
             // Hora y tiempo (WeatherSystem.Preview, ver Weathers): la misma calle a varias horas y con lluvia o nieve.
             ("tiempo", "calle", new Vector3(-10f, 2.4f, -78f), new Vector3(30f, 5f, -60f)),
             ("tiempo", "avenida", new Vector3(104.5f, 1.9f, -45f), new Vector3(110f, 6f, 30f)),
@@ -165,7 +171,70 @@ namespace GTAChiraq.Editor
             ("7_nieve_noche", 23f, 0f, 1f),
         };
 
-        public static IEnumerable<string> Elements => Views.Select(v => v.element).Distinct();
+        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Distinct();
+
+        /// <summary>
+        /// Vistas de un elemento. "trap" las saca de la escena abierta (2026-12-01): de cada casa trap, la fachada, la planta
+        /// baja desde la puerta y la de arriba; de cada piso trap, el pasillo y el piso desde la puerta reventada.
+        /// </summary>
+        static IEnumerable<(string name, Vector3 from, Vector3 to)> ViewsFor(string element)
+        {
+            if (element != "trap")
+            {
+                foreach (var v in Views.Where(v => v.element == element)) yield return (v.name, v.from, v.to);
+                yield break;
+            }
+            int i = 0;
+            foreach (var house in Object.FindObjectsByType<TrapHouse>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(h => h.Id))
+            {
+                i++;
+                string tag = $"{i:00}_{house.Id}_n{house.Tier}";
+                var c = house.Center;
+                if (house.Kind == TrapKind.House)
+                {
+                    var e = house.EntrancePosition;
+                    var inward = c - e;
+                    inward.y = 0f;
+                    inward.Normalize();
+                    var side = Vector3.Cross(Vector3.up, inward);
+                    float floorY = e.y;
+                    yield return (tag + "_1_fachada", e - inward * 7f + side * 2.5f + Vector3.up * 2.2f, e + Vector3.up * 1.6f);
+                    yield return (tag + "_2_planta_baja", e + inward * 2.2f + Vector3.up * 1.7f, new Vector3(c.x, floorY + 0.9f, c.z) + inward * 2f);
+                    yield return (tag + "_3_planta_baja_fondo", new Vector3(c.x, floorY + 1.7f, c.z) + inward * (house.Size.z / 2f - 0.9f), e + inward * 1.5f + Vector3.up * 0.9f);
+                    var upFront = new Vector3(c.x, 3f + 1.65f, c.z) - inward * (house.Size.z / 2f - 0.8f) + side * 0.6f;
+                    yield return (tag + "_4_arriba", upFront, new Vector3(c.x, 3.7f, c.z) + inward * 2.5f);
+                    yield return (tag + "_5_arriba_fondo", new Vector3(c.x, 3f + 1.65f, c.z) + inward * (house.Size.z / 2f - 0.8f), new Vector3(c.x, 3.5f, c.z) - inward * 1.5f);
+                }
+                else
+                {
+                    var root = house.transform;
+                    // La variante en espejo tiene la barra de la cocina al otro lado: las vistas del piso, también en espejo.
+                    // El piso se llama Piso_<estilo>[_Pasillo] (2026-12-02: estilos y distribución de pasillo).
+                    Transform flat = null;
+                    foreach (Transform ch in root) if (ch.name.StartsWith("Piso")) flat = ch;
+                    bool railroad = flat && flat.name.EndsWith("_Pasillo");
+                    var bar = flat ? flat.Find(railroad ? "Encimera" : "BarraCocina") : null;
+                    float sx = bar && bar.localPosition.x < 0f ? -1f : 1f;
+                    Vector3 P(float x, float y, float z) => root.TransformPoint(new Vector3(x * sx, y, z));
+                    // Medidas del piso grande (2026-12-01): pasillo x −13…13, z −1.8…1.8; piso x ±6.8, z 1.8…13.8.
+                    yield return (tag + "_1_pasillo", root.TransformPoint(new Vector3(-11f, 1.6f, 0f)), root.TransformPoint(new Vector3(3f, 1.1f, 0.6f)));
+                    yield return (tag + "_2_puerta", root.TransformPoint(new Vector3(1.4f, 1.6f, -1.2f)), root.TransformPoint(new Vector3(0f, 1.1f, 1.9f)));
+                    if (railroad)
+                    {
+                        // Pasillo central (x ±1) con los cuartos a los lados: salón y cocina delante, trastero y dormitorio, baño y jefe al fondo.
+                        yield return (tag + "_3_pasillo_interior", P(0f, 1.7f, 2.4f), P(0f, 1.0f, 13f));
+                        yield return (tag + "_4_salon", P(-1.3f, 1.8f, 6.8f), P(-5.5f, 0.7f, 3.2f));
+                        yield return (tag + "_5_cocina", P(1.4f, 1.8f, 5.8f), P(6f, 0.9f, 2.8f));
+                        yield return (tag + "_6_jefe", P(1.4f, 1.7f, 10.8f), P(5f, 0.6f, 13.4f));
+                        yield return (tag + "_7_trastero", P(-1.4f, 1.7f, 10f), P(-6f, 0.8f, 8.6f));
+                        continue;
+                    }
+                    yield return (tag + "_3_piso", P(0.3f, 1.7f, 2.6f), P(-4f, 0.8f, 9f));
+                    yield return (tag + "_4_piso_cocina", P(-5f, 1.8f, 3f), P(5f, 0.9f, 5.5f));
+                    yield return (tag + "_5_dormitorio", P(2.6f, 1.7f, 6.4f), P(5f, 0.5f, 12.5f));
+                }
+            }
+        }
 
         [MenuItem("GTAChiraq/Capturas in-game (todas)")]
         public static void CaptureMenu()
@@ -225,7 +294,7 @@ namespace GTAChiraq.Editor
                         $"Fecha: {DateTime.Now:yyyy-MM-dd HH:mm}\nCambio: {(string.IsNullOrWhiteSpace(change) ? "(sin descripción)" : change)}\n");
                     var weather = Object.FindAnyObjectByType<WeatherSystem>();
                     var states = element == "tiempo" && weather ? Weathers : new[] { ("", 12f, 0f, 0f) };
-                    foreach (var (_, name, from, to) in Views.Where(v => v.element == element))
+                    foreach (var (name, from, to) in ViewsFor(element).ToList())
                     foreach (var (suffix, hour, rain, snow) in states)
                     {
                         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from, Vector3.up));

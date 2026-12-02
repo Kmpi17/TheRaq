@@ -19,11 +19,14 @@ Tercera zona de la ampliación a 1 km (fase 3, hecha el 2026-11-30). El usuario 
 - **Trinchera** de 7 m como la del oeste (x 440…465): dos calzadas de tres carriles, mediana New Jersey, farolas de sodio en la mediana, grafitis en los muros, basura y nieve en los arcenes.
 - **Túneles** en las dos puntas: el norte bajo Prescott y el terraplén (boca en z 483.5) y el sur bajo la vía de mercancías, Dock y el muelle (boca en z −452). Por dentro, fluorescentes y fondo negro.
 - **Puentes** en todas las calles que la cruzan (Kingsley, Quinlan, Kessler, Osgood, Gantry), con pretil y malla.
-- **Enlaces** con rampas de entrada y salida (pendiente 8.5 %, tramo llano para incorporarse y estrechamiento de 15 m):
-  - **Kingsley** (salida 3): medio diamante, solo al sur del bulevar (al norte no cabe antes del túnel).
-  - **Kessler** (salida 2) y **Gantry** (salida 1): diamantes completos.
+- **Enlaces** con rampas de entrada y salida (pendiente 8.5 %, tramo llano para incorporarse y estrechamiento de 15 m). **Solo dos desde el 2026-12-01** (el usuario veía demasiadas entradas y salidas; antes había 10 rampas, ahora 6):
+  - **Kessler** (salida 2): diamante completo.
+  - **Gantry** (salida 1): medio diamante, solo al norte de la calle (salida del sentido sur y entrada al sentido norte). Al sur, la trinchera vuelve a ser estrecha.
+  - Kingsley ya no tiene enlace.
   - Donde hay rampas la trinchera se ensancha a x 430…475.
-- **Pórticos verdes** con los carteles de las salidas (KINGSLEY BLVD EXIT 3, KESSLER CT EXIT 2, GANTRY ST EXIT 1).
+- **Talud verde** (2026-12-01) entre Quinlan y Kingsley, lado oeste (x 430…441, z 208…380): en vez de muro, la trinchera baja en pendiente de césped (~32°) con árboles, maleza, cuneta abajo y aletas de hormigón junto a los puentes. Arriba, junto a la acera, una valla de malla de 2.4 m que **no se trepa ni la rompe un coche**: no se entra a la autopista por ahí. Sacado de la foto de autopista de Chicago con terraplén de césped y árboles que pasó el usuario.
+- **Viaducto HARBOR SKYWAY** (2026-12-01, nombre inventado; idea del Skyway de Chicago): ramal elevado de peaje de dos carriles que sale del carril derecho del sentido norte (salida 3). Estrechamiento en z 160…175, carril llano, rampa bajo el puente de Quinlan que sale de la trinchera en z 277, terraplén macizo con muros hasta 5 m de alto y después tablero sobre pilares (vigas cajón y cabeceros) que sube hasta 12.5 m y pasa **por encima del bulevar, de W PRESCOTT ST y del terraplén del tren de mercancías**. Farolas de sodio, carteles (HARBOR SKYWAY / TOLL ROAD CASH ONLY al entrar, ROAD CLOSED AHEAD / BRIDGE WORK arriba), nieve y basura junto a los pretiles, grafitis en los pilares de abajo. Acaba **cortado por obras** en z 572 (barreras, conos, ROAD CLOSED y límite invisible): falta un tramo y el tablero sigue al otro lado entre la niebla, con una grúa torre amarilla con baliza (hito de la zona). Solo para el jugador; el tráfico no sube.
+- **Pórticos verdes** con los carteles de las salidas (HARBOR SKYWAY EXIT 3 / KESSLER CT EXIT 2 en z 140, KESSLER CT EXIT 2 / GANTRY ST EXIT 1 en z −175).
 - **Tráfico:** el carril derecho de cada sentido y las rampas son de la red del tráfico de la ciudad (los coches entran, salen y paran en el STOP al final de la rampa de salida). Los otros dos carriles llevan coches decorativos que **frenan si hay algo delante** y tienen colisión, porque aquí el jugador sí puede bajar.
 - Los peatones no bajan (fuera de la malla de navegación).
 
@@ -41,3 +44,4 @@ Tercera zona de la ampliación a 1 km (fase 3, hecha el 2026-11-30). El usuario 
 
 ## Peticiones
 - 2026-11-30: "d, pero necesito q hagas como mas carretera q haya autopistas y tal" → zona este con autopista hundida con rampas, cinco calles nuevas y las existentes alargadas.
+- 2026-12-01: "la autopista esta bien, me gusta lo de los puentes pero me parece que tiene muchas entradas y salidas", "un desnivel de terreno verde con naturaleza y que haya una valla que no deje entrar", "un carril que pase por encima de x… un poco más de variedad" (eligió el viaducto tipo Skyway) → dos enlaces en vez de tres (sin Kingsley, Gantry a medias), talud verde con valla y viaducto HARBOR SKYWAY. Capturas: `ingame/este/v02_talud_verde_skyway_y_menos_rampas/`.

@@ -1,0 +1,176 @@
+perfil_noche_inicio.raw: 299 fotogramas, media 4,8 ms
+Percentil 99: 8,6 ms · peor: 9,3 ms
+
+## Los 5 peores fotogramas (ms) y lo que más tardó en ellos
+      9,3  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke] 3,72, GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke] 0,36, UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke] 0,33, GTAChiraq.Runtime.dll!GTAChiraq::WorldStreaming.Update() [Invoke] 0,21
+      8,9  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke] 3,71, GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke] 0,38, UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke] 0,35, GTAChiraq.Runtime.dll!GTAChiraq::VehicleEntry.Update() [Invoke] 0,22
+      8,6  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke] 3,67, GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke] 0,37, UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke] 0,35, GTAChiraq.Runtime.dll!GTAChiraq::VehicleEntry.Update() [Invoke] 0,22
+      8,5  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke] 3,66, GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke] 0,39, UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke] 0,35, GTAChiraq.Runtime.dll!GTAChiraq::WorldStreaming.Update() [Invoke] 0,20
+      8,4  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke] 3,68, UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke] 0,37, GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke] 0,34, GTAChiraq.Runtime.dll!GTAChiraq::WorldStreaming.Update() [Invoke] 0,21
+
+## Tiempo propio (ms/fotograma)
+    0,553  total   0,553  llamadas     1,6  Idle
+    0,371  total   0,375  llamadas    36,9  GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke]
+    0,295  total   0,295  llamadas     3,2  UpdateRendererBoundingVolumes
+    0,283  total   1,007  llamadas     1,0  BehaviourUpdate
+    0,280  total   0,280  llamadas     1,0  Audibility computation
+    0,237  total   0,536  llamadas     1,0  AudioManager.Update
+    0,217  total   0,217  llamadas     1,0  Profiler.FlushMemoryCounters
+    0,196  total   0,196  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::VehicleEntry.Update() [Invoke]
+    0,184  total   0,187  llamadas     1,0  EditorApplication.update: UnityEditor.LevelPlay.LevelPlayInstallMenuItem.UpdateMenuItem
+    0,145  total   1,221  llamadas    17,3  WaitForJobGroupID
+    0,132  total   0,132  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::PlayerInteractor.Update() [Invoke]
+    0,129  total   0,130  llamadas    37,0  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke]
+    0,109  total   0,112  llamadas     1,0  EditorApplication.update: UnityEditor.InAppPurchasing.InAppPurchasingInstallMenuItem.UpdateMenuItem
+    0,092  total   0,092  llamadas     1,0  EarlyUpdate.RendererNotifyInvisible
+    0,088  total   0,938  llamadas    45,7  EngineJob
+    0,084  total   0,166  llamadas    27,7  TransformChangeSystem
+    0,060  total   0,060  llamadas     0,2  AudioManager.FixedUpdate
+    0,056  total   0,072  llamadas     1,0  ParticleSystem.Update
+    0,048  total   0,060  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::PlayerAnimator.LateUpdate() [Invoke]
+    0,047  total   0,048  llamadas    39,0  GTAChiraq.Runtime.dll!GTAChiraq::HighwayCar.Update() [Invoke]
+    0,044  total   0,044  llamadas     1,0  GfxDeviceD3D11.RefreshSafeFrame
+    0,041  total   0,041  llamadas     1,0  Crowd.HeightMesh
+    0,038  total   0,080  llamadas     2,0  FlushDirty
+    0,037  total   0,523  llamadas     1,0  LateBehaviourUpdate
+    0,034  total   8,162  llamadas     2,0  UpdateScene
+    0,031  total   0,031  llamadas     1,0  ProfileHotspots
+    0,030  total   0,030  llamadas   337,0  GTAChiraq.Runtime.dll!GTAChiraq::VehicleController.Update() [Invoke]
+    0,029  total   0,061  llamadas     0,2  FixedBehaviourUpdate
+    0,026  total   0,028  llamadas    37,9  GTAChiraq.Runtime.dll!GTAChiraq::Footsteps.LateUpdate() [Invoke]
+    0,025  total   0,025  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::WeatherSystem.Update() [Invoke]
+    0,025  total   0,025  llamadas    28,0  GTAChiraq.Runtime.dll!GTAChiraq::ShopInterior.Update() [Invoke]
+    0,021  total   0,021  llamadas     0,2  PhysX.FinalizeUpdateTask
+    0,020  total   0,020  llamadas     1,2  Physics.WriteRigidbodyPoses
+    0,019  total   0,019  llamadas    57,8  ParticleSystem.Update2
+    0,018  total   0,247  llamadas     2,0  NavMeshManager
+    0,018  total   0,018  llamadas     3,3  Physics.Raycast
+    0,016  total   0,035  llamadas     3,0  ParticleSystem.EndUpdateAll
+    0,016  total   0,016  llamadas     1,0  SkinnedMeshOncePerFrameUpdate
+    0,016  total   0,016  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::CornerDealing.Update() [Invoke]
+    0,015  total   0,023  llamadas     2,6  GTAChiraq.Runtime.dll!GTAChiraq::TrafficCar.FixedUpdate() [Invoke]
+    0,014  total   0,060  llamadas     0,2  PxScene.simulate
+    0,014  total   0,016  llamadas     1,0  TestJobRunner.ExecuteStep
+    0,014  total   0,028  llamadas     1,0  UnityEngine.InputLegacyModule.dll!UnityEngine::SendMouseEvents.DoSendMouseEvents() [Invoke]
+    0,013  total   0,013  llamadas     0,5  Components.NavMeshAgent.Transform
+    0,013  total   0,020  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::ThirdPersonCamera.LateUpdate() [Invoke]
+    0,012  total   0,012  llamadas   127,0  GTAChiraq.Runtime.dll!GTAChiraq::MenuInteractable.Update() [Invoke]
+    0,012  total   0,012  llamadas     6,0  GTAChiraq.Runtime.dll!GTAChiraq::ItemPickup.Update() [Invoke]
+    0,011  total   0,043  llamadas     1,0  UnityEngine.TestRunner.dll!UnityEngine.TestTools.TestRunner::PlaymodeTestsController.WrapEnumeratorForChecks() [Coroutine: MoveNext] [Invoke]
+    0,011  total   0,011  llamadas    11,0  GTAChiraq.Runtime.dll!GTAChiraq::TrafficCar.Update() [Invoke]
+    0,011  total   0,011  llamadas     5,0  GTAChiraq.Runtime.dll!GTAChiraq::LevelCrossing.Update() [Invoke]
+    0,011  total   0,291  llamadas     1,0  Audio.FMODSystemUpdate
+    0,010  total   0,010  llamadas     0,2  Physics.UpdateRigidbodies
+    0,010  total   0,010  llamadas   247,1  GC.Alloc
+    0,010  total   0,010  llamadas     1,1  EditorConnection.CheckForIncomingConnections
+    0,010  total   0,109  llamadas     1,2  Physics.Interpolation
+    0,010  total   0,010  llamadas    41,0  GTAChiraq.Runtime.dll!GTAChiraq::Health.Update() [Invoke]
+    0,009  total   0,127  llamadas     1,2  Physics.SyncTransforms
+    0,009  total   0,009  llamadas     0,9  Crowd.Corners
+    0,009  total   0,009  llamadas     1,0  EditorApplication.update: MCPForUnity.Editor.Services.EditorStateCache.OnUpdate
+    0,009  total   0,009  llamadas    13,8  AudioSource.Update
+
+## Tiempo total (ms/fotograma), marcas de scripts y del bucle
+    8,162  llamadas     2,0  UpdateScene
+    4,124  llamadas     1,0  Application.UpdateScene
+    4,123  llamadas     1,0  UpdateSceneIfNeeded
+    1,007  llamadas     1,0  Update.ScriptRunBehaviourUpdate
+    1,007  llamadas     1,0  BehaviourUpdate
+    0,929  llamadas     1,0  PostLateUpdate.UpdateAllRenderers
+    0,882  llamadas     2,0  FinalizeUpdateRendererBoundingVolumes
+    0,881  llamadas     1,0  MeshRendererFinalizeUpdate
+    0,537  llamadas     1,0  PostLateUpdate.UpdateAudio
+    0,536  llamadas     1,0  AudioManager.Update
+    0,523  llamadas     1,0  PreLateUpdate.ScriptRunBehaviourLateUpdate
+    0,523  llamadas     1,0  LateBehaviourUpdate
+    0,375  llamadas    36,9  GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke]
+    0,347  llamadas     1,0  UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke]
+    0,295  llamadas     3,2  UpdateRendererBoundingVolumes
+    0,291  llamadas     1,0  Audio.FMODSystemUpdate
+    0,248  llamadas     1,0  PreUpdate.AIUpdate
+    0,196  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::VehicleEntry.Update() [Invoke]
+    0,187  llamadas     1,0  EditorApplication.update: UnityEditor.LevelPlay.LevelPlayInstallMenuItem.UpdateMenuItem
+    0,132  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::PlayerInteractor.Update() [Invoke]
+    0,130  llamadas    37,0  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke]
+    0,112  llamadas     1,0  EditorApplication.update: UnityEditor.InAppPurchasing.InAppPurchasingInstallMenuItem.UpdateMenuItem
+    0,108  llamadas     1,0  PreUpdate.PhysicsUpdate
+    0,105  llamadas     0,2  FixedUpdate.PhysicsFixedUpdate
+    0,092  llamadas     1,0  EarlyUpdate.RendererNotifyInvisible
+    0,072  llamadas     1,0  PreLateUpdate.ParticleSystemBeginUpdateAll
+    0,072  llamadas     1,0  ParticleSystem.Update
+    0,061  llamadas     0,2  FixedUpdate.ScriptRunBehaviourFixedUpdate
+    0,061  llamadas     0,2  FixedBehaviourUpdate
+    0,060  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::PlayerAnimator.LateUpdate() [Invoke]
+    0,060  llamadas     0,2  FixedUpdate.AudioFixedUpdate
+    0,060  llamadas     0,2  AudioManager.FixedUpdate
+    0,052  llamadas     1,0  PostLateUpdate.BatchModeUpdate
+    0,049  llamadas     3,2  CoroutinesDelayedCalls
+    0,048  llamadas     1,0  Update.ScriptRunDelayedDynamicFrameRate
+    0,048  llamadas    39,0  GTAChiraq.Runtime.dll!GTAChiraq::HighwayCar.Update() [Invoke]
+    0,043  llamadas     1,0  UnityEngine.TestRunner.dll!UnityEngine.TestTools.TestRunner::PlaymodeTestsController.WrapEnumeratorForChecks() [Coroutine: MoveNext] [Invoke]
+    0,035  llamadas     3,0  ParticleSystem.EndUpdateAll
+    0,034  llamadas     1,0  PostLateUpdate.ParticleSystemEndUpdateAll
+    0,030  llamadas   337,0  GTAChiraq.Runtime.dll!GTAChiraq::VehicleController.Update() [Invoke]
+    0,029  llamadas     1,0  PreUpdate.SendMouseEvents
+    0,028  llamadas    37,9  GTAChiraq.Runtime.dll!GTAChiraq::Footsteps.LateUpdate() [Invoke]
+    0,028  llamadas     1,0  UnityEngine.InputLegacyModule.dll!UnityEngine::SendMouseEvents.DoSendMouseEvents() [Invoke]
+    0,025  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::WeatherSystem.Update() [Invoke]
+    0,025  llamadas    28,0  GTAChiraq.Runtime.dll!GTAChiraq::ShopInterior.Update() [Invoke]
+    0,023  llamadas     2,6  GTAChiraq.Runtime.dll!GTAChiraq::TrafficCar.FixedUpdate() [Invoke]
+    0,021  llamadas     0,2  PhysX.FinalizeUpdateTask
+    0,020  llamadas     1,0  Update Lights
+    0,020  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::ThirdPersonCamera.LateUpdate() [Invoke]
+    0,019  llamadas    57,8  ParticleSystem.Update2
+    0,018  llamadas     1,0  EarlyUpdate.PollPlayerConnection
+    0,017  llamadas     1,0  Renderers.OncePerFrameUpdate
+    0,016  llamadas     1,0  SkinnedMeshOncePerFrameUpdate
+    0,016  llamadas     1,0  GTAChiraq.Runtime.dll!GTAChiraq::CornerDealing.Update() [Invoke]
+    0,015  llamadas     1,0  GI.UpdateScene
+    0,014  llamadas     1,0  GISceneManager.Update
+    0,012  llamadas   127,0  GTAChiraq.Runtime.dll!GTAChiraq::MenuInteractable.Update() [Invoke]
+    0,012  llamadas     6,0  GTAChiraq.Runtime.dll!GTAChiraq::ItemPickup.Update() [Invoke]
+    0,011  llamadas    11,0  GTAChiraq.Runtime.dll!GTAChiraq::TrafficCar.Update() [Invoke]
+    0,011  llamadas     5,0  GTAChiraq.Runtime.dll!GTAChiraq::LevelCrossing.Update() [Invoke]
+
+## Basura (KB/fotograma, la marca que la genera y las de encima)
+     17,03  Application.Tick
+     17,03  GC.Alloc
+     12,94  Application.TickSceneTracker
+     12,94  UnityEditor.CoreModule.dll!UnityEditor::EditorApplication.Internal_CallUpdateFunctions() [Invoke]
+      8,05  UpdateScene
+      6,26  EditorApplication.update: UnityEditor.LevelPlay.LevelPlayInstallMenuItem.UpdateMenuItem
+      6,11  EditorApplication.update: UnityEditor.InAppPurchasing.InAppPurchasingInstallMenuItem.UpdateMenuItem
+      4,08  Application.UpdateScene
+      4,08  UpdateSceneIfNeeded
+      3,99  PlayerLoop
+      2,08  PreLateUpdate.ScriptRunBehaviourLateUpdate
+      2,08  LateBehaviourUpdate
+      1,83  Update.ScriptRunBehaviourUpdate
+      1,83  BehaviourUpdate
+      1,49  GTAChiraq.Runtime.dll!GTAChiraq::WorldStreaming.Update() [Invoke]
+      1,30  GTAChiraq.Runtime.dll!GTAChiraq::PlayerAnimator.LateUpdate() [Invoke]
+      1,10  GetComponentNullErrorMessage
+      0,78  GTAChiraq.Runtime.dll!GTAChiraq::NpcAnimator.LateUpdate() [Invoke]
+      0,25  EditorApplication.update: MCPForUnity.Editor.Services.EditorStateCache.OnUpdate
+      0,21  EditorApplication.update: UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner.ExecuteCallback
+      0,21  TestJobRunner.ExecuteStep
+      0,10  GTAChiraq.Runtime.dll!GTAChiraq::ElevatedTrain.Update() [Invoke]
+      0,10  UnityEditor.CoreModule.dll!UnityEditor.Scripting.ScriptCompilation::EditorCompilationInterface.IsCompiling() [Invoke]
+      0,10  FlushDirty
+      0,08  CoroutinesDelayedCalls
+      0,08  Update.ScriptRunDelayedDynamicFrameRate
+      0,08  UnityEngine.TestRunner.dll!UnityEngine.TestTools.TestRunner::PlaymodeTestsController.WrapEnumeratorForChecks() [Coroutine: MoveNext] [Invoke]
+      0,08  GTAChiraq.Runtime.dll!GTAChiraq::NpcBrain.Update() [Invoke]
+      0,07  EditorApplication.update: UnityEditor.TestTools.TestRunner.CommandLineTest.Executer.ExitIfRunIsCompleted
+      0,05  PlayModeRunTask.Progress
+      0,04  EditorApplication.update: UnityEditor.PackageManager.UI.Internal.ApplicationProxy.OnUpdate
+      0,04  GTAChiraq.Runtime.dll!GTAChiraq::TurfSystem.Update() [Invoke]
+      0,04  GTAChiraq.Runtime.dll!GTAChiraq::CornerDealing.Update() [Invoke]
+      0,04  GTAChiraq.Runtime.dll!GTAChiraq::PlayerInteractor.Update() [Invoke]
+      0,04  GTAChiraq.Runtime.dll!GTAChiraq::VehicleEntry.Update() [Invoke]
+      0,01  GTAChiraq.Runtime.dll!GTAChiraq::Footsteps.LateUpdate() [Invoke]
+      0,00  MonoCompiler.Tick
+      0,00  HierarchyWindow.Tick
+      0,00  UnityEditor.CoreModule.dll!UnityEditor.Scripting.ScriptCompilation::EditorCompilationInterface.TickCompilationPipeline() [Invoke]
+      0,00  ConsoleLog.Tick
+      0,00  GTAChiraq.Runtime.dll!GTAChiraq::TrafficPopulation.Update() [Invoke]

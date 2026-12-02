@@ -9,5 +9,8 @@ namespace GTAChiraq
         public const int Vehicle = 6;
         /// <summary>"Personaje": los NPC (la cámara los atraviesa; no tapan la vista de otros NPC).</summary>
         public const int Npc = 7;
+        /// <summary>"InteriorSinSol": los interiores lejos del mapa (pisos trap). El sol no los ilumina: sin techo de edificio
+        /// encima, se colaba por los bordes de la sombra y el suelo salía a manchas.</summary>
+        public const int FarInterior = 8;
     }
 }

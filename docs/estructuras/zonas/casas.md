@@ -32,3 +32,4 @@ Casas bajas y apartamentos de 3 pisos, con calles que no forman cuadrícula y mu
   - basura en las aceras;
   - vallas de madera cerrando el barrio por el norte, el este y el sur.
 - **Casas abiertas (2026-11-29):** unas pocas casas (también en las copias y ampliaciones) tienen la puerta abierta y se entra: salón con sofá y tele, cocina con mesa, y vecinos dentro.
+- **Trap houses (2026-12-01):** algunas casas **tapiadas** en territorio de bandas rivales son trap houses de dos plantas (máx. 3 por banda): puerta ancha con rellano bajo, ventanas con mantas, grafitis, colchones, mesa de contar, cámara y puerta atrancada desde el nivel 2. Ver `Assets/_Project/Editor/Docs/trap-houses.md`.

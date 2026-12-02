@@ -5,7 +5,7 @@
 - `HealthPool`: vida y chaleco. El chaleco absorbe el 70 % (`ArmorAbsorb`) de golpes y disparos hasta gastarse; las caídas lo ignoran. Muerto no se cura. `Kill()` deja la vida a 0 (tiro en la cabeza).
 - `BodyZone` (`Head`, `Torso`, `Arm`, `Leg`; `Unknown` sin huesos o en caídas) y `DamageModel`: el daño por zonas, igual para el jugador y para todos los NPC, aliados o enemigos (ver *Vida realista por zonas*).
 - `HitZoneMath.Classify(punto, segmentos)`: la zona del segmento del cuerpo (`BodySegment`, entre dos articulaciones y con su grosor) más cercano al punto.
-- `StaminaPool`: energía.
+- `StaminaPool`: energía. Números en `StaminaMath` (2026-12-02, «más energía»): esprintar gasta 7/s (antes 12), recupera 30/s a los 0.6 s, vuelve a esprintar con el 20 %, agotado va al 80 %, escalar cuesta un 35 % menos y el esprint se apaga poco a poco por debajo del 25 % (`SprintFade`).
   - Se recupera a `RegenRate` (22/s) tras `RegenDelay` (0.9 s) sin gastar.
   - A 0 queda **agotado** (`Exhausted`: no esprinta ni puede gastar) hasta volver al 30 %.
   - `Boost(s)` multiplica la recuperación por 2.5 (bebida energética).
@@ -125,3 +125,6 @@ Cada disparo del jugador llama a `NpcAlerts.Gunshot(posición, jugador, aQuienAp
 ## Sonido por arma (2026-11-29)
 
 `ProceduralSfx.GunshotFor(weaponId)` genera (y guarda) un disparo distinto para cada arma con `GunshotSound.For(id)`: revólver grave y largo, AK corta seca, escopeta con mucho cuerpo, subfusiles cortos y agudos; la 9 mm es el de siempre. Lo usan `PlayerCombat`, `NpcBrain.Fight` y `GangCar`; todo disparo nuevo debe usarlo con su arma. `GlassClip`: cristal que se rompe (la botella de los NPC). Las armas de mano de los NPC están en `Scripts/NPC/README.md`.
+
+## El arma no atraviesa paredes (2026-12-02)
+`PlayerCombat.MeasureObstruction`: un SphereCast (radio 5 cm) desde el hombro en la dirección de la mira, del largo del brazo más el arma (sin contar el propio jugador ni lo que lleve `Health`). `WeaponObstruction` (0–1, suavizado; `CombatMath.WeaponObstruction`) recoge el arma hacia el pecho y levanta la boca hasta 70°. Con 0.6 o más (`WeaponBlocked`) **no dispara** (salvo a ciegas desde la cobertura) y el HUD lo dice; a cubierto, con más de 0.25 pide sitio (`PlayerCover.NeedsRoom`: se asoma 0.35 m más) y gira hacia la mira suave (900°/s) en vez de saltar.

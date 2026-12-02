@@ -99,6 +99,7 @@ namespace GTAChiraq.Editor
         static void BuildHousesDistrict(Transform world)
         {
             PrepareHouses();
+            ResetTrapHouses(); // PrototypeSceneBuilder.TrapHouses.cs
             housesFootprints.Clear();
             BuildHousesVariant(world, "Barrio_Casas", Vector3.zero, 0f, 1999, west: false);
             BuildHousesVariant(world, "Barrio_Casas_Oeste", HousesWestOrigin, 180f, 2001, west: true);
@@ -356,13 +357,22 @@ namespace GTAChiraq.Editor
             float landing = gable ? 0.45f : 0.6f;
             // Unas pocas casas de vecinos tienen interior y gente dentro (PrototypeSceneBuilder.Interiors.cs, 2026-11-29).
             bool open = !abandoned && OpenHouse(row, cx, s, w, hd);
-            const float houseDoorW = 1.05f;
+            // Algunas tapiadas en territorio rival son trap houses de dos plantas (PrototypeSceneBuilder.TrapHouses.cs, 2026-12-01).
+            var trap = abandoned ? TrapHouseHere(row, cx, s, w, hd) : null;
+            float houseDoorW = trap != null ? TrapDoorW : 1.05f;
+            // La trap house tiene la entrada baja y ancha: que la malla de los NPC (agente de 2 m y radio 0.5) pase por ella.
+            if (trap != null) landing = 0.3f;
             float frameW = Mathf.Max(houseDoorW + 0.3f, BayWidth(w) * WindowCoverFraction);
-            float frameTop = Mathf.Min(gable ? 2.9f : 2.78f, Mathf.Max(landing + 2.15f + 0.12f, WindowLintelTop));
-            float houseDoorH = Mathf.Min(2.15f, frameTop - 0.1f - landing);
+            float frameTop = trap != null ? (gable ? 2.9f : 2.78f) : Mathf.Min(gable ? 2.9f : 2.78f, Mathf.Max(landing + 2.15f + 0.12f, WindowLintelTop));
+            float houseDoorH = trap != null ? frameTop - 0.1f - landing : Mathf.Min(2.15f, frameTop - 0.1f - landing);
             if (open)
             {
                 root.name += "_Abierta";
+                OpenHouseShell(root, cx, w, s, hd, h, facade, doorX, landing, houseDoorW, houseDoorH);
+            }
+            else if (trap != null)
+            {
+                root.name += "_Trap";
                 OpenHouseShell(root, cx, w, s, hd, h, facade, doorX, landing, houseDoorW, houseDoorH);
             }
             else TexturedBox("Muros", root, new Vector3(cx, h / 2f, s + hd / 2f), new Vector3(w, h, hd), facade, facadeTile, sidesOnly: true);
@@ -385,12 +395,13 @@ namespace GTAChiraq.Editor
 
             // Escalinata y puerta: la piedra gris tiene la entrada más alta, con barandilla de hierro. La puerta va en el
             // vano de una esquina y su marco tapa entera la ventana de ese vano; por debajo de la imposta (2.8 m).
-            Box("Rellano", root, new Vector3(doorX, landing / 2f + 0.05f, s - 0.55f), new Vector3(1.8f, landing, 1.1f), concreteMat);
+            float landW = trap != null ? 2.4f : 1.8f, stepW = trap != null ? 2.2f : 1.4f;
+            Box("Rellano", root, new Vector3(doorX, landing / 2f + 0.05f, s - 0.55f), new Vector3(landW, landing, 1.1f), concreteMat);
             int steps = Mathf.RoundToInt(landing / 0.15f) - 1;
             for (int k = 1; k <= steps; k++)
-                Box("Escalon", root, new Vector3(doorX, (landing - 0.15f * k) / 2f + 0.05f, s - 1.1f - 0.3f * (k - 0.5f)), new Vector3(1.4f, landing - 0.15f * k, 0.3f), concreteMat);
+                Box("Escalon", root, new Vector3(doorX, (landing - 0.15f * k) / 2f + 0.05f, s - 1.1f - 0.3f * (k - 0.5f)), new Vector3(stepW, landing - 0.15f * k, 0.3f), concreteMat);
             float stairsEnd = s - 1.1f - 0.3f * steps;
-            if (!gable)
+            if (!gable && trap == null)
                 foreach (float side in new[] { -0.66f, 0.66f })
                 {
                     // Pasamanos sobre el borde de los escalones: tramo plano sobre el rellano y tramo inclinado, con postes.
@@ -401,6 +412,7 @@ namespace GTAChiraq.Editor
                     Strut("PosteBarandilla", root, new Vector3(x, LawnTop, footZ), new Vector3(x, 0.95f, footZ), 0.06f, ironMat, cylinder: true);
                 }
             if (open) HouseInterior(root, cx, w, s, hd, h, doorX, landing, houseDoorW, houseDoorH, frameW, frameTop, doorMat);
+            else if (trap != null) TrapHouseInterior(root, trap, cx, w, s, hd, h, doorX, landing, houseDoorW, houseDoorH, frameW, frameTop);
             else FacadeDoor(root, doorX, landing, s, -1f, BayWidth(w), houseDoorW, 2.15f, abandoned ? plywood : doorMat, stoneTrim, gable ? 2.9f : 2.78f);
             if (stairsEnd > 0.3f)
                 TexturedBox("Camino", root, new Vector3(doorX, 0.06f, stairsEnd / 2f), new Vector3(1.2f, 0.12f, stairsEnd), sidewalkMat, Vector2.one * ProceduralTextures.SidewalkTile, collider: false);
@@ -565,6 +577,9 @@ namespace GTAChiraq.Editor
             Box("Puerta", root, new Vector3(portalX, 1.6f, s - 0.04f), new Vector3(1.7f, 2.6f, 0.08f), darkGlass, collider: false);
             Box("Escalon", root, new Vector3(portalX, 0.15f, s - 0.6f), new Vector3(2.4f, 0.3f, 1.2f), concreteMat);
             TexturedBox("Camino", root, new Vector3(portalX, 0.06f, (s - 1.2f) / 2f), new Vector3(1.8f, 0.12f, s - 1.2f), sidewalkMat, Vector2.one * ProceduralTextures.SidewalkTile, collider: false);
+            // En algunos bloques de territorio rival, el portal lleva al pasillo de un piso trap (TrapHouses.cs, 2026-12-01).
+            var trapFlat = TrapApartmentHere(row, portalX, s);
+            if (trapFlat != null) TrapApartmentEntrance(root, trapFlat, portalX, s);
 
             // Valla baja de hierro delante, con hueco en el portal.
             var tile = new Vector2(ProceduralTextures.IronFenceWidth, 1.1f);

@@ -32,7 +32,8 @@
  almacén dentro de la curva, frigorífico x∈[140,240], estación sur del elevado z∈[-390,-330]
  Zona este, x∈[300,500]: S CORLISS AVE (x 308), S VANCE AVE (x 373), S RENFREW AVE (x 483), W QUINLAN ST
  (z 200), W OSGOOD ST (z −145); autopista hundida S KINCAID EXPWY x∈[440,465] (ancha x∈[430,475] en los
- enlaces de Kingsley, Kessler y Gantry), túneles bajo Prescott y bajo la vía/Dock; EASTGATE CENTER
+ enlaces de Kessler y Gantry norte), talud verde al oeste z∈[208,380], viaducto HARBOR SKYWAY x∈[465.5,474]
+ (sale en z 175, en alto desde z 277, sobre el bulevar, Prescott y el terraplén; cortado en z 572), túneles bajo Prescott y bajo la vía/Dock; EASTGATE CENTER
  x∈[316,428] z∈[-311,-152], nave logística z∈[-452,-326], HALVERSON PARK (lago) x∈[122,298] z∈[-310,-110];
  pared antirruido en x = 499.5
  ═══ Canal z∈[-510,-485]: puente levadizo en x = −110, puente fijo cortado en x = 110 ═══

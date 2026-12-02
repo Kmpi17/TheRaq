@@ -220,6 +220,20 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void CarDamageAccumulatesAndShows()
+        {
+            // 2026-12-02: daño progresivo. Unos cuantos golpes fuertes dejan el coche echando humo; uno leve, no.
+            Assert.AreEqual(0, CarDamageMath.SmokeLevel(CarDamageMath.DamageFrom(8f)));
+            float d = 0f;
+            for (int i = 0; i < 3; i++) d = Mathf.Min(1f, d + CarDamageMath.DamageFrom(14f));
+            Assert.GreaterOrEqual(CarDamageMath.SmokeLevel(d), 1, "tres golpes a 50 km/h: humo");
+            Assert.AreEqual(2, CarDamageMath.SmokeLevel(1f));
+            Assert.Greater(CarDamageMath.DamageFrom(28f), CarDamageMath.DamageFrom(14f));
+            Assert.Less(CarDamageMath.LampBreakSpeed, CarDamageMath.GlassBreakSpeed, "los faros se rompen antes que los cristales");
+            Assert.Greater(CarDamageMath.MaxVertexDent, CarDamageMath.DentDepth(100f), "el tope deja sumar varios golpes");
+        }
+
+        [Test]
         public void RadioCyclesStationsAndTracksChangeTempo()
         {
             Assert.AreEqual(CarRadio.Station.Block, RadioMath.Next(CarRadio.Station.YourTracks));

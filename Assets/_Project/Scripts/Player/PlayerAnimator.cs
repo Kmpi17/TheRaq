@@ -44,6 +44,8 @@ namespace GTAChiraq
         PlayerCombat combat;
         PlayerVitals vitals;
         VehicleEntry entry;
+        PlayerSearch search; // registrar (Scripts/Loot), se añade en juego
+        PlayerKick kick;     // patada a una puerta (Scripts/Interaction), se añade en juego
 
         float phase, airTime, moveBlend, jogBlend, sprintBlend;
         Vector3 moveDir = Vector3.forward; // dirección del movimiento en el espacio del cuerpo, suavizada
@@ -330,7 +332,10 @@ namespace GTAChiraq
             var swingAxis = AnimationMath.SwingAxis(moveDir);
 
             // ---------- Personalidad quieto: peso en una pierna, respirar, mirar alrededor ----------
-            bool relaxed = !dead && !climbing && !inAir && !inCover && !crouchStance && !aiming && !(combat && combat.Punching) && !(entry && entry.Forcing);
+            if (!search) search = GetComponent<PlayerSearch>();
+            if (!kick) kick = GetComponent<PlayerKick>();
+            bool searching = search && search.Searching, kicking = kick && kick.Kicking;
+            bool relaxed = !dead && !climbing && !inAir && !inCover && !crouchStance && !aiming && !(combat && combat.Punching) && !(entry && entry.Forcing) && !searching && !kicking;
             idleTime = relaxed && moveBlend < 0.1f ? idleTime + dt : 0f;
             if (t > nextWeightSwap)
             {
@@ -446,6 +451,21 @@ namespace GTAChiraq
                     lean = 34f;
                     headPitch = -8f;
                 }
+            }
+            else if (kicking)
+            {
+                // Patada frontal a una puerta (PlayerKick): la derecha recoge la rodilla y se estira de golpe, con el
+                // cuerpo echado atrás; la izquierda aguanta el peso algo flexionada.
+                PlayerKick.Pose(kick.Phase, out float kh, out float kk, out float kl);
+                swayX = 0f;
+                roll = 0f;
+                drop = -0.03f;
+                hipA = new[] { -8f, kh };
+                kneeA = new[] { 14f, kk };
+                ankleA = new[] { -4f, 18f };
+                spread = new[] { 4f, 2f };
+                lean = kl;
+                headPitch = 4f;
             }
             else if (entry && entry.Forcing && !entry.Aligning)
             {
@@ -587,7 +607,7 @@ namespace GTAChiraq
                 legsW = moveBlend;
                 // Apuntando o en cobertura, el tronco y los brazos siguen siendo los de apuntar (IK a la pistola).
                 torsoW = aiming || inCover ? 0.3f * moveBlend : moveBlend;
-                armsW = aiming || inCover || (combat && combat.Punching) || (entry && entry.Forcing) ? 0f : moveBlend;
+                armsW = aiming || inCover || (combat && combat.Punching) || (entry && entry.Forcing) || (search && search.Searching) ? 0f : moveBlend;
             }
             else if (inAir && clipJumpDown)
             {
@@ -921,6 +941,23 @@ namespace GTAChiraq
                 }
                 if (past > 0.45f || transform.position.y > climb.EdgeY + 0.1f) return false;
                 target = edge + right * (side * 0.22f);
+                return true;
+            }
+
+            // Registrando (PlayerSearch): las dos manos dentro de lo que se registra, rebuscando a destiempo.
+            if (search && search.Searching)
+            {
+                var p = search.Point;
+                var toward = p - transform.position;
+                toward.y = 0f;
+                var fwd = toward.sqrMagnitude > 0.01f ? toward.normalized : transform.forward;
+                var right = Vector3.Cross(Vector3.up, fwd).normalized;
+                float r = search.Rummage * (i == 0 ? 1f : -1f);
+                target = p + right * (side * 0.16f + r * 0.06f) + fwd * (0.05f * Mathf.Sin(t * 7f + i * 2f)) + Vector3.up * (0.04f * r);
+                // No más lejos de lo que llega el brazo desde el hombro.
+                var shoulder = transform.position + Vector3.up * (movement && movement.Crouching ? 1.0f : 1.4f) + right * (side * 0.2f);
+                var reach = target - shoulder;
+                if (reach.magnitude > 0.62f) target = shoulder + reach.normalized * 0.62f;
                 return true;
             }
 

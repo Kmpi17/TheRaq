@@ -29,7 +29,7 @@ El contenido usa su propia semilla (por tipo y posición), así que no cambia el
 ## Mapa (`PrototypeSceneBuilder.Minimap.cs`, el último paso de `Build()`)
 
 1. **Marcas fijas**: `Mapa_Home` dentro de `Ascensor_Vestibulo` (la casa, en T2) y `Mapa_Studio` dentro de `Micro_Grabacion` (el estudio, en el sótano de T1).
-2. **Foto cenital**: cámara ortográfica a 400 m mirando abajo (con el norte, +Z, arriba de la imagen), mediodía en seco (`WeatherSystem.Preview`), **sin niebla** mientras hace la foto, sin la capa del jugador (2) ni la de la gente (7). Cubre de x −310 a 310 y de z −495 a 510 (`MapMin`, `MapSize`) a 2048 píxeles de alto. Luego algo menos de color y más contraste, para que se lean los iconos encima. Se guarda en `Textures/Minimapa.png` (sin compresión de potencia de dos, con mipmaps, `Clamp`).
+2. **Foto cenital**: cámara ortográfica a 400 m mirando abajo (con el norte, +Z, arriba de la imagen), mediodía en seco (`WeatherSystem.Preview`), **sin niebla** mientras hace la foto, sin la capa del jugador (2) ni la de la gente (7). Cubre de x −310 a 510 y de z −495 a 510 (`MapMin`, `MapSize`) a 4096 píxeles de alto (desde 2026-12-02; antes 2048), con MSAA 8×, filtro trilineal y anisotrópico 4. El generador también pasa al `Minimap` las calles con nombre (`NamedStreets()`, `ConfigureStreets`) para rotularlas. Luego algo menos de color y más contraste, para que se lean los iconos encima. Se guarda en `Textures/Minimapa.png` (sin compresión de potencia de dos, con mipmaps, `Clamp`).
 3. **`Minimap`** en el jugador con la foto y el marco (`Configure(texture, MapMin, MapSize)`). Desde 2026-11-28 no hay radar (ni su shader ni su material): solo el mapa grande con M.
 
 Va después de `BuildStreaming` porque la foto tiene que ver el mundo entero ya hecho.

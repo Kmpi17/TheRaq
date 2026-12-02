@@ -229,12 +229,7 @@ namespace GTAChiraq.Editor
             float dl = doorX - doorW / 2f, dr = doorX + doorW / 2f;
 
             // Marco en trozos, jambas y la hoja abierta.
-            Box("MarcoPuerta", root, new Vector3((doorX - frameW / 2f + dl) / 2f, (landing + frameTop) / 2f, s - 0.03f), new Vector3(dl - (doorX - frameW / 2f), frameTop - landing, 0.06f), stoneTrim, collider: false);
-            Box("MarcoPuerta", root, new Vector3((dr + doorX + frameW / 2f) / 2f, (landing + frameTop) / 2f, s - 0.03f), new Vector3(doorX + frameW / 2f - dr, frameTop - landing, 0.06f), stoneTrim, collider: false);
-            Box("MarcoPuerta", root, new Vector3(doorX, (landing + doorH + frameTop) / 2f, s - 0.03f), new Vector3(frameW, frameTop - landing - doorH, 0.06f), stoneTrim, collider: false);
-            foreach (float x in new[] { dl - 0.03f, dr + 0.03f })
-                Box("Jamba", root, new Vector3(x, landing + doorH / 2f, s + 0.1f), new Vector3(0.06f, doorH, 0.32f), stoneTrim, collider: false);
-            Box("Dintel", root, new Vector3(doorX, landing + doorH + 0.03f, s + 0.1f), new Vector3(doorW + 0.12f, 0.06f, 0.32f), stoneTrim, collider: false);
+            OpenDoorFrame(root, doorX, landing, s, doorW, doorH, frameW, frameTop);
             Box("PuertaAbierta", root, new Vector3(dl + 0.05f, landing + doorH / 2f, s + 0.27f + doorW / 2f), new Vector3(0.05f, doorH - 0.02f, doorW - 0.05f), leafMat, collider: false);
 
             // Paredes con collider, suelo, techo y la planta de arriba maciza.
@@ -341,6 +336,18 @@ namespace GTAChiraq.Editor
             l.intensity = 1.4f;
             l.shadows = LightShadows.None;
             Box("Plafon", g, new Vector3(cx, ceil - 0.03f, zp - 0.4f), new Vector3(0.4f, 0.06f, 0.4f), EmissiveMat("PantallaLampara", new Color(1f, 0.85f, 0.6f), 1.2f), collider: false);
+        }
+
+        /// <summary>Marco de una puerta hueca en la fachada (z = <paramref name="s"/>): trozos alrededor, jambas y dintel.</summary>
+        static void OpenDoorFrame(Transform root, float doorX, float landing, float s, float doorW, float doorH, float frameW, float frameTop)
+        {
+            float dl = doorX - doorW / 2f, dr = doorX + doorW / 2f;
+            Box("MarcoPuerta", root, new Vector3((doorX - frameW / 2f + dl) / 2f, (landing + frameTop) / 2f, s - 0.03f), new Vector3(dl - (doorX - frameW / 2f), frameTop - landing, 0.06f), stoneTrim, collider: false);
+            Box("MarcoPuerta", root, new Vector3((dr + doorX + frameW / 2f) / 2f, (landing + frameTop) / 2f, s - 0.03f), new Vector3(doorX + frameW / 2f - dr, frameTop - landing, 0.06f), stoneTrim, collider: false);
+            Box("MarcoPuerta", root, new Vector3(doorX, (landing + doorH + frameTop) / 2f, s - 0.03f), new Vector3(frameW, frameTop - landing - doorH, 0.06f), stoneTrim, collider: false);
+            foreach (float x in new[] { dl - 0.03f, dr + 0.03f })
+                Box("Jamba", root, new Vector3(x, landing + doorH / 2f, s + 0.1f), new Vector3(0.06f, doorH, 0.32f), stoneTrim, collider: false);
+            Box("Dintel", root, new Vector3(doorX, landing + doorH + 0.03f, s + 0.1f), new Vector3(doorW + 0.12f, 0.06f, 0.32f), stoneTrim, collider: false);
         }
     }
 }

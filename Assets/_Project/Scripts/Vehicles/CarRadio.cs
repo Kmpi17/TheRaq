@@ -39,6 +39,7 @@ namespace GTAChiraq
         void Update()
         {
             bool driving = entry && entry.IsDriving;
+            source.volume = 0.45f * GameSettings.Current.RadioVolume;
             if (!driving)
             {
                 if (source.isPlaying) source.Stop();
@@ -103,6 +104,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (Time.time > labelUntil || !(entry && entry.IsDriving)) return;
             var style = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             var r = new Rect(Screen.width / 2f - 250f, 24f, 500f, 28f);

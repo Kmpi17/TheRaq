@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace GTAChiraq
 {
-    public enum ItemKind { Weapon, Ammo, Consumable, Goods }
+    public enum ItemKind { Weapon, Ammo, Consumable, Goods, Valuable }
+
+    /// <summary>Categorías del almacén (2026-12-01): cómo se agrupan los objetos al guardarlos y venderlos.</summary>
+    public enum ItemCategory { Weapons, Ammo, Supplies, Goods, Valuables }
 
     /// <summary>Definición de un objeto (lo que es, no cuántos hay). Las armas llevan también sus datos de tiro.</summary>
     public sealed class ItemDef
@@ -13,6 +16,22 @@ namespace GTAChiraq
         public ItemKind Kind;
         public int MaxStack = 1;
         public Color Color = Color.gray; // icono provisional: un recuadro de color
+        /// <summary>
+        /// Lo que vale una unidad en la calle (2026-12-01): lo que paga el mejor comprador antes de su parte. Si es 0, se
+        /// usa el precio de tienda (<see cref="ShopCatalog.ItemPrice"/>). Ver <see cref="MarketMath"/>.
+        /// </summary>
+        public int Value;
+        /// <summary>Robado: la casa de empeños pregunta de dónde sale y paga menos; el perista no pregunta.</summary>
+        public bool Stolen;
+
+        public ItemCategory Category => Kind switch
+        {
+            ItemKind.Weapon => ItemCategory.Weapons,
+            ItemKind.Ammo => ItemCategory.Ammo,
+            ItemKind.Goods => ItemCategory.Goods,
+            ItemKind.Valuable => ItemCategory.Valuables,
+            _ => ItemCategory.Supplies,
+        };
 
         // Consumibles
         public float Heal, Stamina, Armor, StaminaBoostSeconds;
@@ -57,7 +76,10 @@ namespace GTAChiraq
             CheapSmg = "subfusil_barato", MachinePistol = "subfusil_bolsillo", LongMagPistol = "pistola_cargador_largo",
             Bat = "bate", Knife = "navaja", Bottle = "botella", BrokenBottle = "botella_rota",
             // Para vender en las esquinas (2026-11-29): se compran al proveedor por el móvil (Scripts/Street).
-            Weed = "hierba", Pills = "pastillas";
+            Weed = "hierba", Pills = "pastillas",
+            // Botín (2026-12-01, trap houses y atracos): objetos de valor que solo sirven para venderlos.
+            Watch = "reloj", Jewelry = "joyas", Phone = "movil_robado", Laptop = "portatil", Console = "consola",
+            Speaker = "altavoz", Scale = "bascula", Sneakers = "zapatillas_caja", CashStack = "fajo";
 
         static readonly Dictionary<string, ItemDef> items = new();
 
@@ -162,10 +184,30 @@ namespace GTAChiraq
             Add(new ItemDef { Id = Medkit, Name = "Botiquín", Kind = ItemKind.Consumable, MaxStack = 3, Heal = 50f, Color = new Color(0.85f, 0.15f, 0.15f),
                 StopsBleeding = true, TreatsWounds = true,
                 Description = "Cura 50 de vida, para el sangrado y venda los brazos y las piernas (cojeas y tiemblas la mitad)." });
-            Add(new ItemDef { Id = Weed, Name = "Hierba", Kind = ItemKind.Goods, MaxStack = 40, Color = new Color(0.3f, 0.55f, 0.25f),
+            Add(new ItemDef { Id = Weed, Name = "Hierba", Kind = ItemKind.Goods, MaxStack = 40, Value = 25, Color = new Color(0.3f, 0.55f, 0.25f),
                 Description = "Bolsitas para vender en tus esquinas (20–30 $ cada una). La policía te la quita si te detiene." });
-            Add(new ItemDef { Id = Pills, Name = "Pastillas", Kind = ItemKind.Goods, MaxStack = 40, Color = new Color(0.85f, 0.55f, 0.8f),
+            Add(new ItemDef { Id = Pills, Name = "Pastillas", Kind = ItemKind.Goods, MaxStack = 40, Value = 50, Color = new Color(0.85f, 0.55f, 0.8f),
                 Description = "Para vender en tus esquinas (40–60 $ cada una). La policía te las quita si te detiene." });
+            // Objetos de valor (2026-12-01): ocupan sitio y no se usan; se venden al perista, en la casa de empeños o
+            // desde el almacén. Los grandes van de uno en uno, así que llenan el inventario enseguida.
+            Add(new ItemDef { Id = Watch, Name = "Reloj", Kind = ItemKind.Valuable, MaxStack = 4, Value = 160, Stolen = true,
+                Color = new Color(0.78f, 0.7f, 0.45f), Description = "Reloj de acero con pinta de caro. El perista lo paga bien." });
+            Add(new ItemDef { Id = Jewelry, Name = "Joyas de oro", Kind = ItemKind.Valuable, MaxStack = 5, Value = 240, Stolen = true,
+                Color = new Color(0.95f, 0.78f, 0.2f), Description = "Anillos y una cadena fina de oro. Pequeño y caro." });
+            Add(new ItemDef { Id = Phone, Name = "Móvil", Kind = ItemKind.Valuable, MaxStack = 4, Value = 80, Stolen = true,
+                Color = new Color(0.15f, 0.18f, 0.22f), Description = "Un móvil de los buenos, bloqueado. Para piezas o para revender." });
+            Add(new ItemDef { Id = Laptop, Name = "Portátil", Kind = ItemKind.Valuable, MaxStack = 1, Value = 320, Stolen = true,
+                Color = new Color(0.55f, 0.57f, 0.6f), Description = "Ocupa una casilla entera. Se vende bien." });
+            Add(new ItemDef { Id = Console, Name = "Consola", Kind = ItemKind.Valuable, MaxStack = 1, Value = 210, Stolen = true,
+                Color = new Color(0.1f, 0.1f, 0.12f), Description = "Consola con un mando. Ocupa una casilla entera." });
+            Add(new ItemDef { Id = Speaker, Name = "Altavoz", Kind = ItemKind.Valuable, MaxStack = 2, Value = 70, Stolen = true,
+                Color = new Color(0.25f, 0.3f, 0.45f), Description = "Altavoz portátil con graves. Poca cosa." });
+            Add(new ItemDef { Id = Scale, Name = "Báscula digital", Kind = ItemKind.Valuable, MaxStack = 3, Value = 45, Stolen = true,
+                Color = new Color(0.7f, 0.72f, 0.7f), Description = "Báscula de bolsillo de las de pesar género. Vale algo." });
+            Add(new ItemDef { Id = Sneakers, Name = "Zapatillas en caja", Kind = ItemKind.Valuable, MaxStack = 2, Value = 150, Stolen = true,
+                Color = new Color(0.85f, 0.25f, 0.2f), Description = "Un par sin estrenar, en su caja. Se revenden rápido." });
+            Add(new ItemDef { Id = CashStack, Name = "Fajo de billetes", Kind = ItemKind.Valuable, MaxStack = 10, Value = 250,
+                Color = new Color(0.35f, 0.6f, 0.3f), Description = "250 $ en billetes pequeños con una goma. Úsalo desde el inventario para contarlo y quedártelo." });
             Add(new ItemDef { Id = Bandage, Name = "Venda", Kind = ItemKind.Consumable, MaxStack = 6, Color = new Color(0.92f, 0.9f, 0.85f),
                 StopsBleeding = true, Description = "Para el sangrado. No cura." });
             Add(new ItemDef { Id = Wings, Name = "Alitas fritas", Kind = ItemKind.Consumable, MaxStack = 5, Heal = 15f, Stamina = 40f,

@@ -60,20 +60,16 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (IsOpen) DrawPanel();
         }
 
         // ---------- Ayudas para los paneles ----------
 
-        protected static GUIStyle Title => new(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
-        protected static GUIStyle Text => new(GUI.skin.label) { fontSize = 14, wordWrap = true };
+        protected static GUIStyle Title => UiTheme.TitleStyle;
+        static GUIStyle text;
+        protected static GUIStyle Text => text ??= new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, normal = { textColor = UiTheme.TextColor } };
 
-        protected static void Swatch(Rect r, Color c)
-        {
-            var old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = old;
-        }
+        protected static void Swatch(Rect r, Color c) => ItemGridGui.Swatch(r, c);
     }
 }

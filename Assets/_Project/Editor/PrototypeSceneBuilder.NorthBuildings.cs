@@ -1040,6 +1040,7 @@ namespace GTAChiraq.Editor
             {
                 float x = Range(rng, -300f, WorldEastX);
                 if (Mathf.Abs(Mathf.Abs(x) - MainRoadX) < 14f) continue;
+                if (x > SkywayX0 - 4f && x < SkywayX1 + 4f) continue; // bajo el viaducto (Skyway.cs)
                 BareTree(group, new Vector3(x, top, Range(rng, 503f, 508f)), bark, rng, Range(rng, 0.9f, 1.4f));
             }
             for (int i = 0; i < 80; i++)

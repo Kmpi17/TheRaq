@@ -1,0 +1,1 @@
+﻿Mapa con foto a 4096 px, zoom (1-6x) y nombres de calles; menú de pausa (Esc) con las opciones; el HUD no se dibuja debajo del mapa ni de la pausa.

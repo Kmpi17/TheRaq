@@ -107,6 +107,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             text ??= new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, normal = { textColor = new Color(0.9f, 0.92f, 0.95f) } };
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
             small ??= new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, normal = { textColor = new Color(0.65f, 0.7f, 0.75f) } };

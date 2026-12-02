@@ -113,6 +113,61 @@ namespace GTAChiraq.Tests
             Debug.Log(report.ToString());
         }
 
+        /// <summary>
+        /// Graba con el Profiler unos segundos en sitios típicos (a pie con gente, en coche, de noche) y guarda los
+        /// .raw en ingame/rendimiento/&lt;GTACHIRAQ_CAPTURA&gt;/perfil_*.raw. Luego <c>GTAChiraq.Editor.ProfileDump.Dump</c>
+        /// los vuelca a texto: qué se lleva el tiempo y qué genera basura, función a función.
+        /// </summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator ProfileHotspots()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            string outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "rendimiento", folder);
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            player = GameObject.FindWithTag("Player");
+            weather = Object.FindAnyObjectByType<WeatherSystem>();
+            if (weather) weather.ForceWeather(Weather.Nublado, 0f, instant: true);
+            if (weather) weather.SetHour(13f);
+            var movement = player.GetComponent<PlayerMovement>();
+            if (movement) movement.enabled = false;
+            var cc = player.GetComponent<CharacterController>();
+
+            var route = new[] { new Vector3(95f, 0.2f, -80f), new Vector3(-110f, 0.2f, -80f), new Vector3(-110f, 0.2f, 395f) };
+            var plan = new (string name, System.Func<float, Vector3> path, float hour)[]
+            {
+                ("plaza_norte", t => new Vector3(40f, 0.2f, 430f), 13f),
+                ("en_coche", t => Along(route, 8f + t * 20f), 13f),
+                ("noche_inicio", t => new Vector3(-10f, 0.2f, -71.5f), 23f),
+            };
+            foreach (var (name, path, hour) in plan)
+            {
+                if (weather) weather.SetHour(hour);
+                float warm = Time.realtimeSinceStartup + 6f;
+                Place(cc, path(0f));
+                while (Time.realtimeSinceStartup < warm) { Place(cc, path(0f)); yield return null; }
+
+                UnityEngine.Profiling.Profiler.maxUsedMemory = 512 * 1024 * 1024;
+                UnityEngine.Profiling.Profiler.logFile = Path.Combine(outDir, $"perfil_{name}");
+                UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+                UnityEngine.Profiling.Profiler.enabled = true;
+                float start = Time.time;
+                while (Time.time - start < 5f)
+                {
+                    Place(cc, path(Time.time - start));
+                    yield return null;
+                }
+                UnityEngine.Profiling.Profiler.enabled = false;
+                UnityEngine.Profiling.Profiler.enableBinaryLog = false;
+                UnityEngine.Profiling.Profiler.logFile = "";
+                yield return null;
+            }
+        }
+
         IEnumerator Segment(string name, float seconds, CharacterController cc, System.Func<float, Vector3> path)
         {
             // Un par de segundos para que la población y el tráfico se pongan al día, sin medir.

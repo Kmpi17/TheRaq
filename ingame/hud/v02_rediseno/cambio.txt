@@ -1,0 +1,1 @@
+﻿Rediseño del HUD (2026-12-02): escala con la resolución (1080 p), tarjeta del arma con balas grandes, dinero más grande, rombos de búsqueda grandes, barrio y heridas como etiquetas, avisos con varias teclas dibujadas, texto con contorno, bordes rojos con poca vida.

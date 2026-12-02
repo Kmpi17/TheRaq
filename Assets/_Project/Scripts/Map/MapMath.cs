@@ -39,5 +39,37 @@ namespace GTAChiraq
             }
             return new Rect(screen.x + (screen.width - w) / 2f, screen.y + (screen.height - h) / 2f, w, h);
         }
+
+        public const float MinZoom = 1f, MaxZoom = 6f;
+
+        /// <summary>
+        /// El mapa con zoom (2026-12-02): <paramref name="fit"/> es el mapa entero sin zoom; con <paramref name="zoom"/>
+        /// crece y se coloca para que el punto <paramref name="centerUv"/> quede en el centro de <paramref name="view"/>,
+        /// sin dejar hueco por los lados si el mapa es más grande que la vista (si cabe, centrado).
+        /// </summary>
+        public static Rect Zoomed(Rect fit, Rect view, float zoom, Vector2 centerUv)
+        {
+            zoom = Mathf.Clamp(zoom, MinZoom, MaxZoom);
+            float w = fit.width * zoom, h = fit.height * zoom;
+            float x = view.center.x - centerUv.x * w, y = view.center.y - (1f - centerUv.y) * h;
+            x = w <= view.width ? view.center.x - w / 2f : Mathf.Clamp(x, view.xMax - w, view.x);
+            y = h <= view.height ? view.center.y - h / 2f : Mathf.Clamp(y, view.yMax - h, view.y);
+            return new Rect(x, y, w, h);
+        }
+
+        /// <summary>De la pantalla a la textura dentro de <paramref name="area"/> (lo contrario de <see cref="ToScreen"/>).</summary>
+        public static Vector2 FromScreen(Vector2 screen, Rect area) => new((screen.x - area.x) / area.width, 1f - (screen.y - area.y) / area.height);
+
+        /// <summary>
+        /// El centro (en la textura) que deja el punto <paramref name="anchorUv"/> debajo de <paramref name="anchorScreen"/>
+        /// con el zoom nuevo: para acercar hacia donde está el ratón.
+        /// </summary>
+        public static Vector2 CenterKeeping(Rect fit, Rect view, float zoom, Vector2 anchorUv, Vector2 anchorScreen)
+        {
+            zoom = Mathf.Clamp(zoom, MinZoom, MaxZoom);
+            float w = fit.width * zoom, h = fit.height * zoom;
+            // x = view.cx − c.x·w y el ancla: x + a.x·w = s.x → c.x = a.x + (view.cx − s.x)/w.
+            return new Vector2(anchorUv.x + (view.center.x - anchorScreen.x) / w, anchorUv.y - (view.center.y - anchorScreen.y) / h);
+        }
     }
 }

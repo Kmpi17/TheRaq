@@ -1171,9 +1171,14 @@ QUINLAN, OSGOOD, KESSLER_HALF = 200, -145, 6
 EX_X0, EX_X1, EX_W0, EX_W1, EX_MED = 440, 465, 430, 475, 452.5
 EX_SOUTH_PORTAL, EX_NORTH_PORTAL = -452, 483.5
 RAMP_RUN, RAMP_FLAT, RAMP_TAPER = 82.35, 20, 15
-EX_RAMPS = [(381, -1), (9, 1), (-9, -1), (-311.5, 1), (-326.5, -1)]               # (borde de la calle, hacia dónde baja)
-EX_WIDE = [(381 - RAMP_RUN - RAMP_FLAT, 409, True, False), (-9 - RAMP_RUN - RAMP_FLAT, 9 + RAMP_RUN + RAMP_FLAT, True, True),
-           (-326.5 - RAMP_RUN - RAMP_FLAT, -311.5 + RAMP_RUN + RAMP_FLAT, True, True)]
+EX_RAMPS = [(9, 1), (-9, -1), (-311.5, 1)]                                         # (borde de la calle, hacia dónde baja)
+# Zonas anchas: (z0, z1, estrecha al sur, estrecha al norte, oeste, este). La última es la de la rampa del HARBOR SKYWAY (Skyway.cs).
+SKY_X0, SKY_X1, SKY_RAMP_Z, SKY_GROUND_Z, SKY_PIER_Z, SKY_END_Z = 465.5, 474, 195, 195 + RAMP_RUN, 336.2, 572
+SKY_PIERS = (350, 372, 416, 444, 472, 507, 532, 556)
+EX_WIDE = [(-9 - RAMP_RUN - RAMP_FLAT, 9 + RAMP_RUN + RAMP_FLAT, True, True, True, True),
+           (-326.5, -311.5 + RAMP_RUN + RAMP_FLAT, False, True, True, True),
+           (175, SKY_GROUND_Z, True, False, False, True)]
+EX_SLOPE = (208, 380)                                                                # talud de césped del oeste (x 430…441)
 EX_BRIDGES = [(381, 409), (192.5, 207.5), (-9, 9), (-152.5, -137.5), (-326.5, -311.5)]
 E_SPANS = [(-470, -324), (-314, -150), (-140, -6), (6, 195), (205, 384), (406, 486)]
 E_LAWNS = [(316.5, 409, 428.5, 444), (316.5, 449, 428.5, 483.5), (316.5, 207.5, 338.5, 381), (343.5, 207.5, 365.5, 381),
@@ -1227,26 +1232,37 @@ d.ellipse([px(212 - 57, -208 + 43), px(212 + 57, -208 - 43)], outline=C["path"],
 # Autopista: trinchera (estrecha y ancha), rampas, puentes, túneles.
 EX_FLOOR = (88, 88, 94)
 box(EX_X0, EX_SOUTH_PORTAL, EX_X1, EX_NORTH_PORTAL, EX_FLOOR)
-for z0_, z1_, ts, tn in EX_WIDE:
-    box(EX_W0, z0_, EX_W1, z1_, EX_FLOOR)
+def ex_wide(west, z0_, z1_):
+    return any((w[4] if west else w[5]) and w[0] - 0.01 <= z0_ and z1_ <= w[1] + 0.01 for w in EX_WIDE)
+for z0_, z1_, ts, tn, ww, we in EX_WIDE:
+    wx0, wx1 = (EX_W0 if ww else EX_X0), (EX_W1 if we else EX_X1)
+    box(wx0, z0_, wx1, z1_, EX_FLOOR)
     for edge, away, has in ((z0_, -1, ts), (z1_, 1, tn)):
         if has:
-            poly([(EX_W0, edge), (EX_X0, edge + away * RAMP_TAPER), (EX_X1, edge + away * RAMP_TAPER), (EX_W1, edge)], EX_FLOOR)
-    for x0_, x1_ in ((EX_W0, EX_W0 + 1), (EX_W1 - 1, EX_W1)):
-        box(x0_, z0_, x1_, z1_, (60, 60, 62))
+            poly([(wx0, edge), (EX_X0, edge + away * RAMP_TAPER), (EX_X1, edge + away * RAMP_TAPER), (wx1, edge)], EX_FLOOR)
+    for side, x0_, x1_ in ((ww, EX_W0, EX_W0 + 1), (we, EX_W1 - 1, EX_W1)):
+        if side:
+            box(x0_, z0_, x1_, z1_, (60, 60, 62))
+# Talud de césped del oeste: de la acera (x 430) a la calzada (x 441), más oscuro abajo, con árboles y valla arriba.
+for k in range(5):
+    box(EX_W0 + k * 11 / 5, EX_SLOPE[0], EX_W0 + (k + 1) * 11 / 5, EX_SLOPE[1], (118 - k * 9, 128 - k * 9, 86 - k * 6))
+box(EX_W0, EX_SLOPE[0], EX_W0 + 0.6, EX_SLOPE[1], (40, 40, 40))
+for z in range(214, 376, 12):
+    dot(435 + (z % 3), z, 3, C["tree"])
 for zt, dz in EX_RAMPS:                                                                # rampas (más claras arriba)
     for x0_, x1_ in ((431, 441), (464, 474)):
         for k in range(6):
             a, b = zt + dz * RAMP_RUN * k / 6, zt + dz * RAMP_RUN * (k + 1) / 6
             shade = int(150 - k * 10)
             box(x0_, min(a, b), x1_, max(a, b), (shade, shade, shade + 4))
-for x0_, x1_ in ((EX_X0, EX_X0 + 1), (EX_X1 - 1, EX_X1)):
-    box(x0_, EX_SOUTH_PORTAL, x1_, EX_NORTH_PORTAL, (60, 60, 62))
+for x0_, x1_, west in ((EX_X0, EX_X0 + 1, True), (EX_X1 - 1, EX_X1, False)):          # muros (no en el talud)
+    for a, b in ((EX_SOUTH_PORTAL, EX_SLOPE[0]), (EX_SLOPE[1], EX_NORTH_PORTAL)) if west else ((EX_SOUTH_PORTAL, EX_NORTH_PORTAL),):
+        box(x0_, a, x1_, b, (60, 60, 62))
 box(EX_MED - 0.4, EX_SOUTH_PORTAL, EX_MED + 0.4, EX_NORTH_PORTAL, (200, 200, 195))
 for z0_, z1_ in EX_BRIDGES:
-    wide = any(w[0] - 0.01 <= z0_ and z1_ <= w[1] + 0.01 for w in EX_WIDE)
-    box(EX_W0 if wide else EX_X0, z0_, EX_W1 if wide else EX_X1, z1_, (150, 148, 140), outline=(40, 40, 40), width=2)
-    box(EX_W0 if wide else EX_X0, z0_ + 1.5, EX_W1 if wide else EX_X1, z1_ - 1.5, C["asphalt"])
+    bx0, bx1 = (EX_W0 if ex_wide(True, z0_, z1_) else EX_X0), (EX_W1 if ex_wide(False, z0_, z1_) else EX_X1)
+    box(bx0, z0_, bx1, z1_, (150, 148, 140), outline=(40, 40, 40), width=2)
+    box(bx0, z0_ + 1.5, bx1, z1_ - 1.5, C["asphalt"])
 for z0_, z1_ in ((QUAY, EX_SOUTH_PORTAL), (EX_NORTH_PORTAL, Z1)):                       # túneles (techo)
     tx0_, ty0_ = px(EX_X0, z1_)
     tx1_, ty1_ = px(EX_X1, z0_)
@@ -1257,6 +1273,18 @@ for z in range(-440, 480, 40):
     if not any(a - 2 < z < b + 2 for a, b in EX_BRIDGES):
         label(EX_MED - 5.5, z, "↓", F_S, fill=(230, 230, 230), halo=False)
         label(EX_MED + 5.5, z, "↑", F_S, fill=(230, 230, 230), halo=False)
+# Viaducto HARBOR SKYWAY: rampa en la trinchera (más clara arriba), terraplén macizo y tablero sobre pilares, cortado en z 572.
+for k in range(6):
+    a = SKY_RAMP_Z + RAMP_RUN * k / 6
+    shade = int(150 - k * 10)
+    box(SKY_X0, a, SKY_X1, a + RAMP_RUN / 6, (shade, shade, shade + 4))
+box(SKY_X0, SKY_GROUND_Z, SKY_X1, SKY_PIER_Z, (150, 146, 136), outline=(40, 40, 40), width=2)
+box(SKY_X0, SKY_PIER_Z, SKY_X1, Z1, (170, 168, 160), outline=(40, 40, 40), width=2)
+box(SKY_X0 + 0.8, SKY_GROUND_Z, SKY_X1 - 0.8, Z1, (78, 78, 82))
+for z in SKY_PIERS:
+    box(SKY_X0 - 0.2, z - 1, SKY_X1 + 0.2, z + 1, (120, 118, 112))
+label(470, 300, "HARBOR" + chr(10) + "SKYWAY", F_S, fill=(255, 255, 255), halo=False)
+label(435.5, 230, "talud", F_S, fill=(255, 255, 255), halo=False)
 # Pared antirruido del borde y horizonte.
 box(EAST_WALL, Z0, X1, Z1, (150, 150, 148))
 box(EAST_WALL, QUAY, EAST_WALL + 0.8, Z1, (60, 60, 62))

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace GTAChiraq.Editor
     {
         // Lo que cubre el mapa: todo el mundo jugable con un margen (de x −300 a 300 y de z −485 a 500).
         static readonly Vector2 MapMin = new(-310f, -495f), MapSize = new(820f, 1005f); // hasta x = 510 (zona este)
-        const int MapPixelsTall = 2048;
+        const int MapPixelsTall = 4096; // 2026-12-02: el doble, para el zoom del mapa (unos 4 px por metro)
         const string MapTexturePath = Root + "/Textures/Minimapa.png";
 
         static void BuildMinimap(GameObject player)
@@ -24,6 +25,8 @@ namespace GTAChiraq.Editor
             var minimap = player.GetComponent<Minimap>();
             if (!minimap) minimap = player.AddComponent<Minimap>();
             minimap.Configure(texture, MapMin, MapSize);
+            var streets = NamedStreets();
+            minimap.ConfigureStreets(streets.Select(s => s.Name).ToArray(), streets.Select(s => s.Rect).ToArray(), streets.Select(s => s.Main).ToArray());
         }
 
         static void AddFixedBlips()
@@ -64,7 +67,7 @@ namespace GTAChiraq.Editor
             if (weather) weather.Preview(12f, 0f, 0f, cam);
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
-            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
             var readback = new Texture2D(width, height, TextureFormat.RGBA32, false);
             cam.targetTexture = target;
             try
@@ -108,9 +111,10 @@ namespace GTAChiraq.Editor
             var importer = (TextureImporter)AssetImporter.GetAtPath(MapTexturePath);
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.mipmapEnabled = true;
-            importer.filterMode = FilterMode.Bilinear;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 4;
             importer.sRGBTexture = true;
-            importer.maxTextureSize = 2048;
+            importer.maxTextureSize = 4096;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.alphaSource = TextureImporterAlphaSource.None;
             importer.npotScale = TextureImporterNPOTScale.None;

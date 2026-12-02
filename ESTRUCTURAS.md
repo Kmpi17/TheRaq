@@ -36,7 +36,7 @@ Una ficha por zona. Al lado, el archivo de `Assets/_Project/Editor/Docs/` que ex
 | Instituto | [instituto.md](docs/estructuras/zonas/instituto.md) | [instituto.md](Assets/_Project/Editor/Docs/instituto.md) |
 | Barrio norte: bulevar, diagonal, mini centro comercial, parque, terraplén (z 298…500) | [barrio-norte.md](docs/estructuras/zonas/barrio-norte.md) | [norte.md](Assets/_Project/Editor/Docs/norte.md) |
 | Polígono industrial del sur: fábrica y chimenea, desguace, almacenes, vía de mercancías, calle curva, canal y puentes (z −90…−485) | [sur-industrial.md](docs/estructuras/zonas/sur-industrial.md) | [sur.md](Assets/_Project/Editor/Docs/sur.md) |
-| Zona este y autopista S KINCAID EXPWY con rampas: Corliss, Vance, Renfrew, Quinlan, Osgood, EASTGATE CENTER, nave logística, HALVERSON PARK con lago helado, pared antirruido (x 300…500) | [este.md](docs/estructuras/zonas/este.md) | [este.md](Assets/_Project/Editor/Docs/este.md) |
+| Zona este y autopista S KINCAID EXPWY con rampas, talud verde y viaducto HARBOR SKYWAY: Corliss, Vance, Renfrew, Quinlan, Osgood, EASTGATE CENTER, nave logística, HALVERSON PARK con lago helado, pared antirruido (x 300…500) | [este.md](docs/estructuras/zonas/este.md) | [este.md](Assets/_Project/Editor/Docs/este.md) |
 
 Gente y facciones de cada zona: [NPCS.md](NPCS.md).
 

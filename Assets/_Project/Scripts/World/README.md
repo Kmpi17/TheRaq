@@ -103,3 +103,7 @@ Lo coloca el generador (`CargaPorZonas`; ver [Editor/Docs/carga-por-zonas.md](..
 ## Semáforos para peatones (2026-11-29)
 
 `TrafficLight.All` (los activos), `TrafficLight.Nearest(p, range)` y `PedestrianSignal(alongX)`: si el muñeco está en verde para quien cruza en esa dirección. Lo usan los NPC para esperar en el bordillo (`NpcBrain.Crossing.cs`).
+
+## Interiores cerrados (`IndoorVolume.cs`, 2026-12-01)
+
+Caja de un interior (las trap houses, los pisos trap y su pasillo, lejos del mapa). Con la cámara dentro de una, `WeatherSystem` apaga la lluvia y la nieve (sus partículas siguen a la cámara y se veían caer dentro). `IndoorVolume.Inside(punto)`.

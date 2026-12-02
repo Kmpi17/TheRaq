@@ -38,10 +38,21 @@ namespace GTAChiraq.Tests
             Assert.That(s.Exhausted, Is.True);
             Assert.That(s.CanSprint, Is.False);
             Assert.That(s.TrySpend(5f), Is.False);
-            s.Restore(29f);
+            s.Restore(s.Max * s.RecoverFraction - 1f);
             Assert.That(s.Exhausted, Is.True);
             s.Restore(1f);
             Assert.That(s.Exhausted, Is.False);
+        }
+
+        [Test]
+        public void StaminaLastsLongerThanBefore()
+        {
+            // 2026-12-02: más aguante. Al menos 12 s de esprint seguido y menos de 4 s para recuperarse del todo.
+            Assert.Greater(100f / StaminaMath.SprintPerSecond, 12f);
+            Assert.Less(StaminaMath.RegenDelay + 100f / StaminaMath.RegenPerSecond, 4f);
+            Assert.AreEqual(1f, StaminaMath.SprintFade(0.5f), 1e-4f);
+            Assert.Less(StaminaMath.SprintFade(0.05f), StaminaMath.SprintFade(0.2f), "se apaga poco a poco");
+            Assert.Greater(StaminaMath.SprintFade(0f), 0f);
         }
 
         [Test]

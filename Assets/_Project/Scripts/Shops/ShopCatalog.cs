@@ -112,7 +112,7 @@ namespace GTAChiraq
         }
 
         /// <summary>Lo que da la casa de empeños por una unidad de este objeto (0: no lo quiere).</summary>
-        public static int SellPrice(string id) => Mathf.Max(0, Mathf.FloorToInt(ItemPrice(id) * PawnBuyback));
+        public static int SellPrice(string id) => MarketMath.Offer(BuyerKind.Pawn, ItemCatalog.Get(id));
 
         /// <summary>Lo que vende un local, en orden de estantería.</summary>
         public static List<ShopItem> Stock(ShopStock stock)

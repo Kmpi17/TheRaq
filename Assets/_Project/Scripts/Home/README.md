@@ -33,3 +33,9 @@ Panel con la ropa que tiene el jugador, por partes: cabeza (o nada), torso, pier
 - Al morir se reaparece donde se empezó, no en casa.
 
 Tests: `Tests/EditMode/HomeTests.cs`.
+
+## Desde 2026-12-01
+
+- `SafeBox` usa la rejilla común (`Inventory/ItemGridGui.cs`) y `MenuInteractable` el estilo común (`UI/UiTheme.cs`).
+- La partida guarda también los estados de las trap houses (`trap=`) y la reputación (`rep=`); `Bed.Apply` los restaura.
+- El almacén grande del jugador (48 casillas, por categorías) está en los trasteros del vestíbulo: `Scripts/Economy/Warehouse.cs`.

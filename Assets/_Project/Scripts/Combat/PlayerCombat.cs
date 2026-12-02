@@ -70,6 +70,18 @@ namespace GTAChiraq
         public bool LastHitKilled { get; private set; }
         /// <summary>Se ve la mira: apuntando o justo después de disparar desde la cadera.</summary>
         public bool ShowCrosshair => IsAiming || Time.time < hipFireUntil;
+        /// <summary>
+        /// Cuánto hay que recoger el arma porque delante hay una pared o un obstáculo (0 libre, 1 sin nada de sitio;
+        /// 2026-12-02, petición del usuario: «el arma nunca debe atravesar paredes»). El arma se acerca al pecho y sube
+        /// el cañón; desde <see cref="ObstructedAt"/> no se puede disparar.
+        /// </summary>
+        public float WeaponObstruction { get; private set; }
+        public const float ObstructedAt = 0.6f;
+        /// <summary>No hay sitio para apuntar desde aquí (para el HUD y para no disparar).</summary>
+        public bool WeaponBlocked => WeaponRaised && WeaponObstruction >= ObstructedAt;
+        /// <summary>Lo último que tapó el arma (para depurar y tests).</summary>
+        public Collider ObstructedBy { get; private set; }
+
         /// <summary>Con el arma levantada (apuntando o justo después de disparar desde la cadera). Para la animación.</summary>
         public bool WeaponRaised => IsAiming || Time.time < hipFireUntil || BlindFiring;
         /// <summary>Puñetazo en curso: cuánto ha salido el puño (0–1, sale y vuelve), con qué mano (+1 derecha) y si es el gancho.</summary>
@@ -152,9 +164,15 @@ namespace GTAChiraq
                 movement.Aiming = IsAiming || (can && Time.time < hipFireUntil);
                 movement.AimYaw = followCamera ? followCamera.Yaw : transform.eulerAngles.y;
             }
-            if (cover) cover.Peeking = IsAiming && cover.InCover;
+            if (cover)
+            {
+                cover.Peeking = IsAiming && cover.InCover;
+                cover.NeedsRoom = cover.Peeking && WeaponObstruction > 0.25f;
+            }
             if (followCamera) followCamera.SetAiming(IsAiming);
-            if (IsAiming && cover && cover.InCover) transform.rotation = Quaternion.Euler(0f, movement.AimYaw, 0f);
+            // En cobertura, al apuntar se gira hacia la mira deprisa pero sin saltos (2026-12-02: transiciones suaves).
+            if (IsAiming && cover && cover.InCover)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, movement.AimYaw, 0f), 900f * Time.deltaTime);
 
             bloom = Mathf.MoveTowards(bloom, 0f, 6f * Time.deltaTime);
             float speed = movement ? movement.PlanarVelocity.magnitude : 0f;
@@ -343,6 +361,8 @@ namespace GTAChiraq
         void Fire(ItemDef weapon, bool blind = false)
         {
             if (Reloading || Time.time < nextShot || JamCheck(weapon)) return;
+            // Sin sitio para el arma (pegado a la pared, en medio de una cobertura alta): no sale el tiro.
+            if (!blind && WeaponObstruction >= ObstructedAt) return;
             int rounds = inventory.Magazine(weapon.Id);
             if (rounds <= 0)
             {
@@ -415,6 +435,27 @@ namespace GTAChiraq
                 reloadingId = null;
                 audioSource.PlayOneShot(clickClip, 0.7f);
             }
+        }
+
+        /// <summary>
+        /// Lo que estorba al arma levantada: del hombro hacia donde apunta, lo que mide el brazo con el arma. Devuelve 0 si
+        /// cabe y hasta 1 si la pared está pegada al hombro. Una esfera fina, una vez por fotograma solo apuntando.
+        /// </summary>
+        float MeasureObstruction(Transform gun, Vector3 pivotLocal)
+        {
+            var parent = gun.parent ? gun.parent : transform;
+            var shoulder = parent.TransformPoint(pivotLocal);
+            var dir = parent.TransformDirection(Quaternion.Euler(AimPitch, 0f, 0f) * Vector3.forward);
+            float barrel = muzzle ? Vector3.Distance(gun.position, muzzle.position) : 0.2f;
+            float need = WeaponHold.AimOffset(Hold).magnitude + barrel + 0.04f;
+            if (Physics.SphereCast(shoulder - dir * 0.05f, 0.05f, dir, out var hit, need + 0.05f, mask, QueryTriggerInteraction.Ignore)
+                && !hit.collider.transform.IsChildOf(transform) && hit.collider.GetComponentInParent<Health>() == null)
+            {
+                ObstructedBy = hit.collider;
+                return CombatMath.WeaponObstruction(hit.distance - 0.05f, need);
+            }
+            ObstructedBy = null;
+            return 0f;
         }
 
         void BulletHole(RaycastHit hit)
@@ -630,6 +671,12 @@ namespace GTAChiraq
                 gunKick = Mathf.MoveTowards(gunKick, 0f, 7f * Time.deltaTime);
                 float kick = gunKick * gunKick;
                 var aimPose = pivot + Quaternion.Euler(AimPitch, 0f, 0f) * (WeaponHold.AimOffset(Hold) + Vector3.back * (kickBack * kick));
+                // Una pared delante: el arma se recoge hacia el pecho y el cañón sube (no se mete en la geometría).
+                float block = raised && !weapon.Melee ? MeasureObstruction(t, pivot) : 0f;
+                WeaponObstruction = Mathf.MoveTowards(WeaponObstruction, block, (block > WeaponObstruction ? 12f : 5f) * Time.deltaTime);
+                float tuck = Mathf.SmoothStep(0f, 1f, WeaponObstruction);
+                if (tuck > 0.001f)
+                    aimPose = Vector3.Lerp(aimPose, pivot + Quaternion.Euler(AimPitch, 0f, 0f) * new Vector3(0.02f, 0.06f, 0.16f), tuck);
                 var idle = new Vector3(0.3f, shoulderY - 0.47f, 0.16f);
                 var pose = raised ? aimPose : idle;
                 if (Reloading) pose += Vector3.down * 0.25f;
@@ -658,7 +705,7 @@ namespace GTAChiraq
                 }
                 t.localPosition = Vector3.Lerp(t.localPosition, pose, follow);
                 // Apuntando, el cañón sigue la mira; en reposo, hacia el suelo delante, como se lleva de verdad.
-                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch - kickDeg * kick : restPitch, 0f, 0f), follow);
+                t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.Euler(raised ? AimPitch - kickDeg * kick - 70f * tuck : restPitch, 0f, 0f), follow);
             }
             PunchExtend = punching ? Mathf.Sin(Mathf.Clamp01((Time.time - punchStart) / Mathf.Max(0.01f, punchEnd - punchStart)) * Mathf.PI) : 0f;
             PunchSide = combo % 2 == 0 ? 1 : -1;

@@ -22,7 +22,15 @@ namespace GTAChiraq
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed partial class NpcBrain : MonoBehaviour
     {
-        public enum State { Idle, Walking, AtSpot, Flee, Cower, Stare, Confront, Combat, Raid, Leave, Dead, Respond, Order, Chase, Downed, Surrender, Knocked }
+        public enum State { Idle, Walking, AtSpot, Flee, Cower, Stare, Confront, Combat, Raid, Leave, Dead, Respond, Order, Chase, Downed, Surrender, Knocked, HeldUp,
+            /// <summary>Se aparta andando hacia atrás sin dejar de mirar (le apuntan, NpcBrain.Threat.cs).</summary>
+            BackOff,
+            /// <summary>Va a mirar un ruido o la última posición conocida (trap houses, NpcBrain.TrapHouse.cs).</summary>
+            Investigate,
+            /// <summary>Alerta en su puesto, con el arma fuera, sin moverse (trap houses).</summary>
+            Hold,
+            /// <summary>Se aparta de un coche que viene (NpcBrain.Vehicles.cs).</summary>
+            Evade }
 
         [SerializeField] Transform muzzle;
         [SerializeField] GameObject pistolModel;
@@ -93,6 +101,7 @@ namespace GTAChiraq
             AwakeFight();
             if (!GetComponent<StealthTakedown>()) gameObject.AddComponent<StealthTakedown>(); // F por la espalda
             if (!GetComponent<CrewRecruit>()) gameObject.AddComponent<CrewRecruit>();         // F a uno de tu bloque: a tu crew
+            if (!GetComponent<MugTarget>()) gameObject.AddComponent<MugTarget>();             // F de frente: atracarle
             if (health)
             {
                 health.Damaged += OnDamaged;
@@ -136,6 +145,8 @@ namespace GTAChiraq
             Raider = raider;
             this.raidGoal = raidGoal;
             skill = Random.Range(0f, 1f);
+            Personality = PersonalityMath.Roll(role, raider, Random.value); // NpcBrain.Threat.cs
+            ClearThreat();
             InitFight();
             nextThink = Time.time + Random.Range(0f, ThinkInterval);
             agent.speed = Role == NpcRole.Gang ? walkSpeed * 0.9f : walkSpeed * Random.Range(0.9f, 1.15f);
@@ -186,7 +197,10 @@ namespace GTAChiraq
                 Aiming = false;
                 if (agent.enabled) agent.updateRotation = true;
                 if (IsClerk) ClerkFace();
-                else if (Current is State.Stare or State.Confront && player) Face(player.position, 360f);
+                else if (Current == State.BackOff && player) FaceWhileMoving(player.position, 360f);
+                else if (Current == State.Evade) EvadeFace(); // NpcBrain.Vehicles.cs
+                else if (Current is State.Stare or State.Confront or State.HeldUp && player) Face(player.position, 360f);
+                else if (Current is State.Hold or State.Investigate) HouseFace(); // NpcBrain.TrapHouse.cs
                 else if (Current == State.AtSpot && spot) Face(transform.position + spot.FacingFrom(slot), 180f);
             }
             PunchExtend = Mathf.Sin(Mathf.Clamp01((now - punchStart) / 0.35f) * Mathf.PI);
@@ -200,6 +214,11 @@ namespace GTAChiraq
             if (IsClerk)
             {
                 ClerkThink(now);
+                return;
+            }
+            if (Current == State.HeldUp)
+            {
+                MugThink(now); // NpcBrain.Mugging.cs: atracado, con las manos arriba
                 return;
             }
             if (DodgeCars(now)) return; // NpcBrain.Vehicles.cs
@@ -220,10 +239,11 @@ namespace GTAChiraq
                 PoliceThink(now);
                 return;
             }
+            if (ThreatPerception(now)) return; // NpcBrain.Threat.cs: le apuntan
             if (StreetThink(now)) return; // NpcBrain.Street.cs: cliente de una esquina o de la crew
+            if (HouseThink(now)) return;  // NpcBrain.TrapHouse.cs: la gente de una trap house, en su puesto
             if (NpcAlerts.Heard(transform.position, 0.5f, gameObject, out var alert)) React(alert);
             if (Role == NpcRole.Gang) GangPerception(now);
-            else CivilianPerception();
             if (CrossingWait(now)) // NpcBrain.Crossing.cs: en el bordillo, esperando al verde
             {
                 ResetProgress();
@@ -332,16 +352,6 @@ namespace GTAChiraq
             return b ? (b.Role == NpcRole.Gang ? b.Faction : Faction.None) : Faction.None;
         }
 
-        void CivilianPerception()
-        {
-            if (Current is State.Flee or State.Cower or State.Leave || !player || !playerCombat) return;
-            // Le apuntan con una pistola de cerca: se asusta.
-            if (!playerCombat.IsAiming) return;
-            var toMe = transform.position - player.position;
-            if (toMe.sqrMagnitude > 15f * 15f) return;
-            if (Vector3.Angle(player.forward, toMe) < 18f) Flee(player.position);
-        }
-
         void GangPerception(float now)
         {
             if (Current is State.Combat or State.Flee or State.Dead or State.Downed or State.Surrender) return;
@@ -356,15 +366,21 @@ namespace GTAChiraq
                 if (dist < NpcMath.SightRange(daylight) && CanSee(player.position + Vector3.up * 1.3f))
                 {
                     sawPlayer = true;
-                    if (Raider || Grudge) { Engage(playerHealth); return; }
+                    if (Raider || (Grudge && CanFightPlayer(true))) { Engage(playerHealth); return; }
                     bool inOurBlock = FactionCatalog.TerritoryAt(player.position) == Faction || (dist < 12f && FactionCatalog.TerritoryAt(transform.position) == Faction);
-                    if (inOurBlock) Suspicion += NpcMath.SuspicionRate(dist, daylight) * ThinkInterval;
+                    if (inOurBlock || Grudge) Suspicion += NpcMath.SuspicionRate(dist, daylight) * PersonalityMath.SuspicionFactor(Personality) * ThinkInterval;
                     else sawPlayer = false;
                 }
             }
             if (!sawPlayer) Suspicion = Mathf.Max(0f, Suspicion - 0.35f * ThinkInterval);
 
-            if (Suspicion >= NpcMath.AttackAt) { Engage(playerHealth); return; }
+            if (Suspicion >= NpcMath.AttackAt)
+            {
+                // Sin pistola, solo los que buscan pelea van a por ti (petición del usuario, 2026-12-02: los desarmados no
+                // atacan solos); los demás se quedan en el aviso.
+                if (CanFightPlayer(Grudge)) { Engage(playerHealth); return; }
+                Suspicion = NpcMath.AttackAt - 0.05f;
+            }
             if (Suspicion >= NpcMath.ConfrontAt)
             {
                 if (Current != State.Confront)
@@ -378,7 +394,8 @@ namespace GTAChiraq
                         Owner.Toast($"Los de {FactionCatalog.Name(Faction)} te han reconocido: «tú no eres de aquí»");
                     }
                 }
-                if (player && Vector3.Distance(transform.position, player.position) > 6f) SetDestination(player.position);
+                // Los que aguantan su sitio (defensivos, cobardes) no se acercan: te miran desde donde están.
+                if (player && !PersonalityMath.HoldsGround(Personality) && Vector3.Distance(transform.position, player.position) > 6f) SetDestination(player.position);
                 else agent.ResetPath();
                 return;
             }
@@ -412,6 +429,9 @@ namespace GTAChiraq
             if (best) Engage(best);
         }
 
+        /// <summary>¿Va a por el jugador? Armado, sí; sin pistola, según su carácter (y si ya le has provocado).</summary>
+        bool CanFightPlayer(bool provoked) => Armed || PersonalityMath.UnarmedAttacks(Personality, MeleeId != null, provoked);
+
         bool PlayerOnFoot()
         {
             var cc = player ? player.GetComponent<CharacterController>() : null;
@@ -434,6 +454,9 @@ namespace GTAChiraq
             if (src && player && src.transform == player && Role == NpcRole.Gang && !HostileToPlayer && !InCrew) Grudge = true;
             if (src && player && src.transform == player && Role == NpcRole.Gang && !InCrew) NpcMemory.Remember(Faction, NpcMemory.HitSeconds);
             if (InCrew && lastHitByPlayer) return; // a los tuyos se les escapa alguno: no se enfadan
+            Provoke(); // NpcBrain.Threat.cs: aguantaba sin disparar; ya no
+            if (aimSurrender) aimSurrender = false;
+            if (House && lastHitByPlayer) House.Report(player.position, transform.position); // NpcBrain.TrapHouse.cs
             if (Current == State.Knocked) return; // tirado por un coche: ya reacciona al levantarse (NpcBrain.Vehicles.cs)
             if (IsClerk)
             {
@@ -456,7 +479,8 @@ namespace GTAChiraq
                 return;
             }
             var h = src ? src.GetComponentInParent<Health>() : null;
-            if (Armed || (h && (h.transform.position - transform.position).sqrMagnitude < 4f)) Engage(h);
+            bool closeFight = h && (h.transform.position - transform.position).sqrMagnitude < 4f && Personality != NpcPersonality.Coward;
+            if (Armed || closeFight) Engage(h);
             else Flee(src ? src.transform.position : transform.position);
         }
 
@@ -467,8 +491,10 @@ namespace GTAChiraq
             ReleaseSpot();
             Current = State.Idle;
             Suspicion = Mathf.Min(Suspicion, 0.4f);
+            ClearThreat();
             if (agent.enabled)
             {
+                agent.updateRotation = true;
                 agent.speed = Role == NpcRole.Gang ? walkSpeed * 0.9f : walkSpeed;
                 agent.ResetPath();
             }
@@ -586,6 +612,12 @@ namespace GTAChiraq
 
         void SetDestination(Vector3 p)
         {
+            // Los de una trap house no salen de ella persiguiendo (NpcBrain.TrapHouse.cs).
+            if (HouseLeashBlocks(p))
+            {
+                if (agent.enabled && agent.hasPath) agent.ResetPath();
+                return;
+            }
             if (agent.enabled && agent.isOnNavMesh) agent.SetDestination(p);
         }
 
@@ -618,7 +650,8 @@ namespace GTAChiraq
             ReleaseSpot();
             Target = target;
             Current = State.Combat;
-            lastSeenTime = Time.time;
+            // Si no lo ve (le han avisado, o ha oído la puerta), sabe dónde está, pero no apunta hasta verlo.
+            lastSeenTime = CanSee(target.transform.position + Vector3.up * 1.3f) ? Time.time : Time.time - 1.5f;
             lastSeenPos = target.transform.position;
             agent.speed = Armed ? 3.2f : runSpeed;
             if (pistolModel) pistolModel.SetActive(HasHeldWeapon);

@@ -4,6 +4,7 @@ Coche físico: `Rigidbody` (`[RequireComponent]`) con `WheelCollider` por rueda.
 
 ## Estado
 - `HasDriver`: solo con conductor se lee el input. Sin conductor las ruedas quedan frenadas con `brakeTorque`.
+- **Aparcado (`Parked`, rendimiento, 2026-12-01)**: sin conductor ni IA y quieto 1.5 s, el coche pasa a cinemático, apaga sus WheelColliders y no hace nada por fotograma (ni física, ni ruedas visuales, ni sonido). Se despierta (`Wake`) con `SetDriver(true)`, con `SetAutoInput`, con un golpe (`OnCollisionEnter`) o cuando un coche conducido pasa a menos de `WakeRadius` (14 m) más lo que recorre en un segundo (lo mira cada 0.2 s el coche conducido); no se aparca si hay uno conducido a 1.5 veces esa distancia. Con ~340 coches conducibles en la escena, simularlos todos costaba ~8 ms por fotograma y ~65 KB de basura (`WheelCollider.GetGroundHit` asigna memoria: ahora se llama una vez por rueda y paso, y las barras estabilizadoras reutilizan el resultado). Las balas no empujan a los aparcados (solo empujan cuerpos no cinemáticos). Todo lo que mueva un coche por la física sin conducirlo tiene que llamar antes a `Wake()`.
 - `SetDriver(bool)`: lo llama `VehicleEntry`.
 - `ExitPoint`: dónde aparece el jugador al bajar. Si no está asignado, es el propio transform.
 - `All`: lista estática de los coches activos (se apuntan en `OnEnable`), para que `VehicleEntry` busque el más cercano.
@@ -69,3 +70,10 @@ Va en el jugador (la añade `VehicleEntry`). Solo suena conduciendo. **N** (cruc
 
 ## Modelos (`PrototypeSceneBuilder.Cars.cs`)
 Sedán, coupé, todoterreno, furgoneta y, desde 2026-11-28, **pickup** de cabina sencilla con caja abierta (fondo oscuro y portón marcado). Salen al azar en los aparcados (12 %), en el tráfico y en la autopista.
+
+### Daño progresivo (2026-12-02)
+- `CarDamage.Damage` (0–1) acumula cada golpe (`CarDamageMath.DamageFrom`: (v − 3.5) / 55). Persiste mientras exista el coche.
+- Las abolladuras se suman pero cada vértice se hunde como mucho 30 cm (`MaxVertexDent`, guarda los vértices originales; mallas con `MarkDynamic`).
+- **Paragolpes**: se mete (hasta 16 cm) y se tuerce; con golpes de 16 m/s o más, cuelga. **Faros y pilotos** a menos de 70 cm del golpe se rompen desde 7 m/s (`BrokenLamps`, material `FaroRoto`).
+- **Humo** del capó (`Smoking`, un solo ParticleSystem por coche, se crea al hacer falta): gris desde 0.4, negro desde 0.75.
+- Al chocar con un coche del tráfico o de la autopista, también se abolla el otro (`VehicleController.DentOther`).

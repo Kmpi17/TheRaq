@@ -23,3 +23,10 @@ Las imágenes están en `img/estructures/`. `gang.png` sigue en `img/`.
 | Imagen | Qué fallaba |
 |---|---|
 | `bugEstacion.png` | Cocheras vistas desde arriba: vías que salían en ángulo recto de la escalera de agujas, sin sitio para los trenes. Se rehicieron (2026-11-16). |
+
+## Referencias de fuera (enlaces del usuario, no se guardan en el repo)
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Foto de stock «carretera Chicago» (dreamstime, 2026-12-01) | Autopista de Chicago a cielo abierto con **talud de césped** a un lado, árboles grandes en la ladera y farolas de brazo arriba: el talud verde de S KINCAID EXPWY. |
+| Noticia del Chicago Skyway (europapress, 2026-12-01; no se pudo abrir) | La idea de una autopista de peaje **elevada sobre pilares** que pasa por encima de todo: el viaducto HARBOR SKYWAY (nombre inventado). |

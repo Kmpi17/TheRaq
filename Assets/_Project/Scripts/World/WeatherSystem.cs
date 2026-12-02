@@ -167,8 +167,10 @@ namespace GTAChiraq
             if (snowInstance) snowInstance.SetColor(BaseColorId, tint + new Color(0.08f, 0.07f, 0.05f, 0f) * look.LampFactor); // copos algo anaranjados por las farolas
             if (cam) cam.backgroundColor = look.Fog;
 
-            SetRate(rainFx, Rain * rainRate);
-            SetRate(snowFx, Snow * snowRate);
+            // En un interior cerrado lejos del mapa (pisos trap, trasteros: IndoorVolume) no cae nada.
+            float open = cam && Application.isPlaying && IndoorVolume.Inside(cam.transform.position) ? 0f : 1f;
+            SetRate(rainFx, Rain * rainRate * open);
+            SetRate(snowFx, Snow * snowRate * open);
         }
 
         static void SetRate(ParticleSystem fx, float rate)

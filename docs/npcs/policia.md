@@ -61,3 +61,10 @@ Respuestas a las preguntas (todas las recomendadas):
 - [Inspección General: la base de datos de pandillas (2019)](https://www.scribd.com/document/669998246/OIG-CPD-Gang-Database-Review)
 - [Gallup: poca confianza en la policía (2019)](https://news.gallup.com/poll/257798/low-trust-police-complicates-crime-problem-chicago.aspx)
 - [NPR: asesinatos resueltos según la víctima (2019)](https://www.npr.org/local/309/2019/10/09/768552458/chicago-s-dismal-murder-solve-rate-even-worse-when-victims-are-black)
+
+## Fases (2026-12-02)
+Petición del usuario: que la policía investigue el aviso y no sepa dónde estás hasta verte. `WantedSystem.Phase` (`PolicePhase`):
+- **Investigando**: hay un aviso (testigo, detector de tiros) pero ningún agente te ha visto (`Confirmed` = false). Van 1 coche (2 desde el nivel 3, `PoliceMath.InvestigationCars`) al sitio del aviso, sin unidad táctica; sirena desde el nivel 2. El HUD lo dice («no saben que eres tú») y las estrellas salen apagadas.
+- **Persecución**: un agente te ha visto hace menos de `PoliceMath.PursuitMemorySeconds` (4 s). Sirena siempre.
+- **Búsqueda**: te han perdido. La zona crece desde la última posición conocida (`PoliceMath.SearchZone`: 30 m + 3.5 m/s, hasta el radio del nivel); los coches dan vueltas por puntos de la zona (`PickSearchPoint`, `PoliceCar.Cruise`, 11 m/s, sin bajar a nadie) y los agentes a pie buscan a la mitad del radio. Si te ven, vuelve a persecución. Las estrellas parpadean.
+- Los coches nuevos siguen saliendo fuera de la vista y a más de 60 m. La respuesta sigue escalando con el nivel (gravedad del delito).

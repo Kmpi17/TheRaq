@@ -146,7 +146,13 @@ namespace GTAChiraq.Tests
                 var both = new Interactable[] { a, b };
 
                 Assert.AreSame(a, Interactable.FindNearest(Vector3.zero, both));
-                Assert.AreSame(b, Interactable.FindNearest(new Vector3(-1f, 0f, 0f), both), "A queda fuera de su radio.");
+                b.Configure(null, "b", 4f);
+                Assert.AreSame(b, Interactable.FindNearest(new Vector3(-1.5f, 0f, 0f), both), "A queda fuera de su alcance (2.2 m como mínimo).");
+                Assert.AreSame(a, Interactable.FindNearest(new Vector3(-1f, 0f, 0f), both), "Con radio 1.5, A se alcanza igual a 2 m (MinReach).");
+                // Los dos a 1 m, uno delante y otro detrás: gana el de delante.
+                a.transform.position = new Vector3(0f, 0f, 1f);
+                b.transform.position = new Vector3(0f, 0f, -0.9f);
+                Assert.AreSame(a, Interactable.FindNearest(Vector3.zero, both, Vector3.forward), "Gana el que tienes delante.");
                 Assert.IsNull(Interactable.FindNearest(new Vector3(0f, 5f, 0f), both), "Demasiado alto.");
             }
             finally

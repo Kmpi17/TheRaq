@@ -119,6 +119,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (career == null) return;
             var box = new GUIStyle(GUI.skin.box) { fontSize = 18, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             float w = 520f, x = (Screen.width - w) / 2f, y = Screen.height - 150f;

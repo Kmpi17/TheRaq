@@ -121,5 +121,7 @@ namespace GTAChiraq
     public static class GameUi
     {
         public static bool MenuOpen;
+        /// <summary>Fotograma en el que Esc ya lo usó un menú (el de pausa): la cámara no suelta el ratón por él.</summary>
+        public static int EscapeHandledFrame = -1;
     }
 }

@@ -12,10 +12,11 @@ namespace GTAChiraq
     /// levanta dolorido (o no se levanta: el daño va con la velocidad, <see cref="NpcMath.RunOverDamage"/>). El coche
     /// sigue casi sin frenar. Si conducía el jugador, cuenta como agresión (los testigos lo oyen por
     /// <see cref="NpcAlerts.Hit"/>) y, si muere, como homicidio.</item>
-    /// <item><b>Esquivar</b>: cada vez que piensa mira los coches que van rápido hacia él
-    /// (<see cref="NpcMath.TimeToImpact"/>); si lo ve venir (<see cref="NpcMath.DodgeChance"/>) se tira a un lado (clip
-    /// <c>Goalkeeper Diving Save</c> si está horneado) y luego huye o, si es de una banda y le iban a atropellar a
-    /// propósito, va a por el conductor.</item>
+    /// <item><b>Apartarse</b> (rehecho el 2026-12-02): cada vez que piensa mira los coches que vienen
+    /// (<see cref="NpcMath.CarApproach"/>) y solo reacciona si hay riesgo de verdad (<see cref="NpcMath.Evade"/>: menos de
+    /// 28 m y 2.2 s, en su trayectoria y sin nada sólido en medio): se aparta andando, corre a un lado, se echa atrás,
+    /// se queda helado o, en el último momento, se tira (clip <c>Goalkeeper Diving Save</c>) y luego huye o, si es de
+    /// una banda y le iban a atropellar a propósito, va a por el conductor.</item>
     /// </list>
     /// Mientras está por los aires o en el suelo el estado es <see cref="State.Knocked"/>: el NavMeshAgent va apagado y
     /// se mueve a mano con gravedad.
@@ -288,39 +289,122 @@ namespace GTAChiraq
 
         // ---------- Esquivar ----------
 
-        /// <summary>Lo mira cada vez que piensa: si un coche rápido va hacia él, se tira a un lado. True si se ha tirado.</summary>
+        /// <summary>
+        /// Lo mira cada vez que piensa (2026-12-02, rehecho: antes se tiraban con el coche a 40 m). Para cada coche que
+        /// viene: cuándo pasa, a qué distancia y si hay algo sólido en medio; la decisión (<see cref="NpcMath.Evade"/>)
+        /// depende de eso, de sus reflejos y su carácter, y de lo que tarda en reaccionar (cada uno, distinto). True si
+        /// está apartándose (no piensa en otra cosa).
+        /// </summary>
         bool DodgeCars(float now)
         {
+            if (Current == State.Evade) return EvadeTick(now);
+            if (reactionTime < 0f) reactionTime = Random.Range(0.12f, 0.4f); // cada uno reacciona a su ritmo
             if (now < nextDodgeCheck || IsClerk || !agent.enabled) return false;
-            if (Current is State.Dead or State.Knocked or State.Downed or State.Surrender) return false;
+            if (Current is State.Dead or State.Knocked or State.Downed or State.Surrender or State.HeldUp) return false;
             nextDodgeCheck = now + 0.1f;
             var me = transform.position;
             foreach (var car in VehicleController.All)
             {
                 if (!car) continue;
+                var cp = car.transform.position;
+                var flat = new Vector3(cp.x - me.x, 0f, cp.z - me.z);
+                if (flat.sqrMagnitude > NpcMath.EvadeMaxDistance * NpcMath.EvadeMaxDistance) continue;
                 var v = car.Velocity;
-                if ((car.transform.position - me).sqrMagnitude > 40f * 40f) continue;
-                float t = NpcMath.TimeToImpact(me, car.transform.position, v, 2.1f, 1.3f, out var away);
-                if (float.IsInfinity(t) || t < 0.25f) continue; // demasiado tarde: le pilla
-                // Se decide una vez por coche y pasada (que no lo vuelva a tirar a los dados en el siguiente vistazo).
-                if (dodgeRolledFor == car && now - dodgeRolledAt < 2f) { if (!dodgeWillJump) continue; }
-                else
+                NpcMath.CarApproach(me, cp, v, out float t, out float miss, out var away);
+                float speed = new Vector3(v.x, 0f, v.z).magnitude;
+                var reaction = NpcMath.Evade(t, miss, flat.magnitude, speed, reactionTime, Composure, Random.value);
+                if (reaction == EvadeReaction.None) continue;
+                // Algo sólido en medio (una pared, un pilar, un muro): el coche no le va a llegar.
+                if (Physics.Linecast(cp + Vector3.up * 0.8f, me + Vector3.up * 0.8f, out var block, EvadeBlockMask, QueryTriggerInteraction.Ignore)
+                    && !block.collider.transform.IsChildOf(car.transform) && !block.collider.transform.IsChildOf(transform)) continue;
+                // Una decisión por coche y pasada; solo se cambia a tirarse si se le echa encima.
+                if (dodgeRolledFor == car && now - dodgeRolledAt < 2f && !(reaction == EvadeReaction.Dive && lastEvade != EvadeReaction.Dive)) continue;
+                dodgeRolledFor = car;
+                dodgeRolledAt = now;
+                lastEvade = reaction;
+                if (reaction == EvadeReaction.Dive)
                 {
-                    dodgeRolledFor = car;
-                    dodgeRolledAt = now;
-                    float daylight = WeatherSystem.Instance ? WeatherSystem.Instance.LastLook.Daylight : 1f;
-                    dodgeWillJump = Random.value < NpcMath.DodgeChance(skill, daylight, Current == State.AtSpot && Activity == NpcActivity.Sit);
-                    if (!dodgeWillJump) continue;
+                    Dive(car, away, now);
+                    return true;
                 }
-                Dive(car, away, now);
+                StartEvade(car, reaction, away, now);
                 return true;
             }
             return false;
         }
 
-        VehicleController dodgeRolledFor;
-        float dodgeRolledAt;
-        bool dodgeWillJump;
+        VehicleController dodgeRolledFor, evadeCar;
+        float dodgeRolledAt, reactionTime = -1f;
+        EvadeReaction lastEvade;
+        static readonly int EvadeBlockMask = ~((1 << GameLayers.IgnoreRaycast) | (1 << GameLayers.Npc) | (1 << GameLayers.Vehicle));
+
+        /// <summary>Reflejos y sangre fría (0–1): la destreza, menos si es nervioso o cobarde, y peor de noche o sentado.</summary>
+        float Composure
+        {
+            get
+            {
+                float daylight = WeatherSystem.Instance ? WeatherSystem.Instance.LastLook.Daylight : 1f;
+                float c = skill * Mathf.Lerp(0.75f, 1f, daylight);
+                if (Personality is NpcPersonality.Nervous or NpcPersonality.Coward) c -= 0.2f;
+                if (Current == State.AtSpot && Activity == NpcActivity.Sit) c -= 0.25f;
+                return Mathf.Clamp01(c);
+            }
+        }
+
+        void StartEvade(VehicleController car, EvadeReaction reaction, Vector3 away, float now)
+        {
+            evadeCar = car;
+            if (reaction == EvadeReaction.Freeze)
+            {
+                // Helado: se encoge donde está (si el coche no frena, le pilla).
+                ReleaseSpot();
+                Current = State.Evade;
+                stateUntil = now + 1.2f;
+                if (agent.enabled) agent.ResetPath();
+                return;
+            }
+            float dist = reaction switch { EvadeReaction.StepAside => 2.2f, EvadeReaction.RunAside => 3.8f, _ => 1.6f };
+            float speed = reaction switch { EvadeReaction.StepAside => walkSpeed * 1.4f, EvadeReaction.RunAside => runSpeed, _ => walkSpeed };
+            // Hacia el lado contrario a la línea del coche; si por ahí no hay sitio, hacia atrás (contra el coche, no).
+            var back = -new Vector3(car.Velocity.x, 0f, car.Velocity.z).normalized;
+            Vector3? goal = null;
+            foreach (var dir in new[] { away, (away + back * 0.6f).normalized, (away - back * 0.6f).normalized })
+                if (NavMesh.SamplePosition(transform.position + dir * dist, out var hit, 1f, NavMesh.AllAreas)
+                    && !NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas))
+                {
+                    goal = hit.position;
+                    break;
+                }
+            if (!goal.HasValue) return;
+            ReleaseSpot();
+            Current = State.Evade;
+            stateUntil = now + 1.8f;
+            agent.speed = speed;
+            agent.updateRotation = reaction != EvadeReaction.BackOff;
+            SetDestination(goal.Value);
+            // Arranca ya (el agente acelera despacio y un paso al lado tiene que ser inmediato).
+            var push = goal.Value - transform.position;
+            push.y = 0f;
+            if (push.sqrMagnitude > 0.01f) agent.velocity = push.normalized * speed * 0.8f;
+        }
+
+        /// <summary>En Update: al echarse atrás, sin perder de vista el coche.</summary>
+        void EvadeFace()
+        {
+            if (evadeCar && lastEvade == EvadeReaction.BackOff) FaceWhileMoving(evadeCar.transform.position, 540f);
+        }
+
+        /// <summary>Apartándose: hasta que llega o pasa el coche; luego sigue con lo suyo (o se queda mirando).</summary>
+        bool EvadeTick(float now)
+        {
+            if (now < stateUntil && !(Arrived() && lastEvade != EvadeReaction.Freeze && now > stateUntil - 1.2f)) return true;
+            if (agent.enabled) agent.updateRotation = true;
+            evadeCar = null;
+            // Se ha llevado un buen susto: los civiles se van; los demás vuelven a lo suyo.
+            if (Role == NpcRole.Civilian && lastEvade is EvadeReaction.RunAside or EvadeReaction.Freeze && Random.value < 0.4f) Leave();
+            else GoIdle();
+            return false;
+        }
 
         void Dive(VehicleController car, Vector3 away, float now)
         {

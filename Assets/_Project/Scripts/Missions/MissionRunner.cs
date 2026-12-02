@@ -214,6 +214,7 @@ namespace GTAChiraq
 
         void OnGUI()
         {
+            UiTheme.Use();
             if (!Active && Time.time >= bannerUntil) return;
             style ??= new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.UpperCenter, wordWrap = true, normal = { textColor = new Color(1f, 0.85f, 0.35f) } };
             small ??= new GUIStyle(style) { fontSize = 16, normal = { textColor = Color.white } };

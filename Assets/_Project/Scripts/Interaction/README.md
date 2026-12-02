@@ -43,3 +43,11 @@ Cosas que se usan con F a pie, aparte de los coches (ascensor, armario, caja fue
 - `Interactable` (abstracta): `Radius`, `Prompt` (texto del aviso) e `Interact(player)`. Se apuntan en `Interactable.All`. `FindNearest(from, candidates)` da el más cercano dentro de su radio, en horizontal y a menos de 2 m de altura (es pura, se testea sin escena).
 - `PlayerInteractor` (en el jugador): cada fotograma, a pie y sin menú, elige `Focused` (el HUD enseña su `Prompt`) y lo usa con F. `Teleport(destino)`: fundido a negro (0.35 s), mueve al jugador, gira la cámara (`ThirdPersonCamera.SetYaw`), 0.5 s en negro y vuelve la imagen; mientras, `PlayerMovement.Locked`.
 - **Prioridad de F**: con un `Interactable` a mano, mientras se viaja o en el fotograma en que se usó (`UsedFrame`) o se cerró un panel (`MenuInteractable.LastClosedFrame`), `VehicleEntry` no hace nada.
+
+## Patada (`PlayerKick.cs`, 2026-12-01)
+
+En el jugador (lo añade `BreachDoor` la primera vez): `Kick(dirección, alImpactar)` bloquea el movimiento 0.8 s, pone de pie y llama a `alImpactar` a los 0.36 s. `PlayerKick.Pose` da la pierna derecha (cadera, rodilla e inclinación) para `PlayerAnimator`. No hay clip de patada en `Assets/animations`: es procedural.
+
+
+## Alcance de F (2026-12-01)
+Petición del usuario: costaba encontrar dónde pulsar F. `Interactable.UseReach` da a todo lo fijo (puertas, mostradores, ascensores, sitios que registrar, cuerpos) un alcance mínimo de `MinReach` (2.2 m) aunque su `radius` sea menor; lo que va pegado a un NPC (`StealthTakedown`, `MugTarget`) lo sobreescribe con su radio justo. `FindNearest(from, candidates, forward)` prefiere lo que tienes delante: lo de detrás cuenta como si estuviera al doble de distancia.

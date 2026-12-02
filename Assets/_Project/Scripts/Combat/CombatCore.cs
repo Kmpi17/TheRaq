@@ -99,9 +99,11 @@ namespace GTAChiraq
     public sealed class StaminaPool
     {
         public float Max { get; }
-        public float RegenRate = 22f;
-        public float RegenDelay = 0.9f;
-        public float RecoverFraction = 0.3f;
+        // Más aguante (2026-12-02, petición del usuario: «pierde capacidad para continuar demasiado rápido»): antes 22/s
+        // tras 0.9 s y agotado hasta el 30 %.
+        public float RegenRate = StaminaMath.RegenPerSecond;
+        public float RegenDelay = StaminaMath.RegenDelay;
+        public float RecoverFraction = StaminaMath.RecoverFraction;
         public float BoostMultiplier = 2.5f;
 
         public float Current { get; private set; }
@@ -153,9 +155,43 @@ namespace GTAChiraq
         }
     }
 
+    /// <summary>
+    /// Números de la energía del jugador (2026-12-02: más aguante). Esprintar gasta <see cref="SprintPerSecond"/> por
+    /// segundo de 100: unos 14 s seguidos (antes 8). Se recupera a <see cref="RegenPerSecond"/>/s tras
+    /// <see cref="RegenDelay"/> s; agotado, se vuelve a esprintar al llegar a <see cref="RecoverFraction"/>.
+    /// </summary>
+    public static class StaminaMath
+    {
+        public const float SprintPerSecond = 7f;
+        public const float RegenPerSecond = 30f;
+        public const float RegenDelay = 0.6f;
+        public const float RecoverFraction = 0.2f;
+        /// <summary>Agotado va trotando a esta parte de la velocidad de correr.</summary>
+        public const float ExhaustedSpeed = 0.8f;
+        /// <summary>Escalar o saltar cuesta esta parte de lo que costaba antes.</summary>
+        public const float ClimbCostFactor = 0.65f;
+
+        /// <summary>
+        /// Cuánto esprint queda (0 = correr normal, 1 = esprint entero) con <paramref name="fraction"/> de energía: por
+        /// encima del 25 %, todo; por debajo se va apagando hasta un 40 %, para no pasar de golpe a jadear.
+        /// </summary>
+        public static float SprintFade(float fraction) => Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(fraction / 0.25f));
+    }
+
     /// <summary>Cálculos de combate (puros).</summary>
     public static class CombatMath
     {
+        /// <summary>
+        /// Cuánto hay que recoger el arma (0–1) con la pared a <paramref name="free"/> m del hombro cuando el brazo con el
+        /// arma mide <paramref name="need"/> m. Con un 15 % de margen no se nota; sin sitio para la mitad, ya no se dispara
+        /// (<see cref="PlayerCombat.ObstructedAt"/>).
+        /// </summary>
+        public static float WeaponObstruction(float free, float need)
+        {
+            if (need <= 0f) return 0f;
+            return Mathf.Clamp01((need * 1.0f - free) / (need * 0.85f));
+        }
+
         /// <summary>
         /// Dispersión de un disparo en grados: la base del arma más el retroceso acumulado (bloom) y lo que se mueve
         /// el tirador. Sin apuntar (desde la cadera) es 2.5 veces mayor; agachado, un 30 % menor.

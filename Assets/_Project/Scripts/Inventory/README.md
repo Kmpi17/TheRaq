@@ -53,3 +53,10 @@ Tiendas: se compra y se vende en los mostradores de los locales (`Scripts/Shops/
 ## Género para vender (2026-11-29)
 
 `ItemKind.Goods`: `ItemCatalog.Weed` (hierba) y `ItemCatalog.Pills` (pastillas), de 40 en 40. Se compran al proveedor por el móvil y se venden en tus esquinas (`Scripts/Street/README.md`); usarlas desde el inventario solo da una pista. La policía te las quita si te detiene.
+
+## Objetos de valor y categorías (2026-12-01)
+
+- `ItemKind.Valuable` y `ItemCategory` (armas, munición, suministros, mercancía, objetos de valor): la categoría sale del tipo (`ItemDef.Category`) y la usan el almacén y el perista.
+- `ItemDef.Value` (valor base en $) y `ItemDef.Stolen` (robado: la casa de empeños paga menos). Objetos nuevos: reloj, joyas, móvil robado, portátil, consola, altavoz, báscula, caja de zapatillas y **fajo de billetes** (al usarlo se suma al dinero; no se vende).
+- Usar un objeto de valor solo dice dónde venderlo.
+- `ItemGridGui.cs`: la rejilla de casillas de los paneles (caja fuerte, almacén, botín), con su muestra de color por objeto.

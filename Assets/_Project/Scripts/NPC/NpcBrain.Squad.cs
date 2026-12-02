@@ -57,10 +57,16 @@ namespace GTAChiraq
             float now = Time.time;
             if (Role != NpcRole.Gang || !target || now - lastShout < 4f) return;
             lastShout = now;
+            // En una trap house el aviso es para la casa: cada uno hace lo suyo (NpcBrain.TrapHouse.cs), no van todos.
+            if (House)
+            {
+                House.Report(target.transform.position, transform.position);
+                return;
+            }
             var me = transform.position;
             foreach (var b in everyone)
             {
-                if (!b || b == this || b.Role != NpcRole.Gang || b.Dead || b.Current == State.Combat) continue;
+                if (!b || b == this || b.Role != NpcRole.Gang || b.Dead || b.Current == State.Combat || b.House) continue;
                 if (FactionCatalog.Relation(Faction, b.Faction) != FactionRelation.Ally && b.Faction != Faction) continue;
                 if ((b.transform.position - me).sqrMagnitude > SquadMath.ShoutRadius * SquadMath.ShoutRadius) continue;
                 if (!b.Armed && b.Morale < 0.5f) continue;
@@ -204,6 +210,10 @@ namespace GTAChiraq
                         Grudge = true;
                         Engage(playerHealth);
                         Shout(playerHealth);
+                    }
+                    else if (ours && House)
+                    {
+                        House.Noise(p, false); // en la casa: uno o dos van a mirar
                     }
                     else if (ours)
                     {

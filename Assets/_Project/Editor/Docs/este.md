@@ -1,4 +1,4 @@
-# Zona este y autopista S KINCAID EXPWY: `PrototypeSceneBuilder.East.cs`, `.EastBuildings.cs` y `.Expressway.cs`
+# Zona este y autopista S KINCAID EXPWY: `PrototypeSceneBuilder.East.cs`, `.EastBuildings.cs`, `.Expressway.cs` y `.Skyway.cs`
 `BuildEastBand(world)` (objeto `Zona_Este`) y `BuildExpressway(world)` (objeto `Autopista_Este`) se llaman justo después de `BuildSouthBand`, porque usan los materiales de casas, negocios, norte, sur y la autopista del oeste. Coordenadas del mundo. Ficha de la zona: [este.md](../../../../docs/estructuras/zonas/este.md).
 
 ## Trazado (`East.cs`)
@@ -17,8 +17,9 @@
 
 ## Autopista (`Expressway.cs`)
 - **Sección:** la de la autopista del oeste (`HighwayDepth`, `HighwayWall`, `HighwayMedianWidth`, `HighwayCarriageway`, materiales `MuroContencion` y `Autopista`). Trinchera estrecha `ExpwyX0`…`ExpwyX1` (440…465), ancha `ExpwyWideX0`…`ExpwyWideX1` (430…475).
-- **Tablas:** `ExpwyRamps` (calle, borde `zTop`, sentido de bajada `dir`, z del carril de la calle), `ExpwyWideZones` (con o sin estrechamiento a cada lado), `ExpwyBridges`. Regla de las rampas: al oeste va la calzada hacia el sur y al este la de hacia el norte, así que una rampa que baja hacia +Z es de salida al oeste y de entrada al este (`ExpwyRampIsOff`).
-- **Suelo:** `ExpresswayGroundHoles()` son los huecos del "Suelo" de `BuildStreets` (la trinchera entera, también bajo los techos de los túneles, y las zonas anchas con sus estrechamientos).
+- **Tablas:** `ExpwyRamps` (calle, borde `zTop`, sentido de bajada `dir`, z del carril de la calle; desde 2026-12-01 solo Kessler y la mitad norte de Gantry), `ExpwyWideZones` (las de las rampas, con o sin estrechamiento a cada lado), `ExpwyBridges`, `ExpwyGreenSlope` (z del talud). Regla de las rampas: al oeste va la calzada hacia el sur y al este la de hacia el norte, así que una rampa que baja hacia +Z es de salida al oeste y de entrada al este (`ExpwyRampIsOff`).
+- **Por lados:** `ExpwyWideAll()` da todas las zonas anchas con el lado que se ensancha (las de rampas, los dos; la de la rampa del viaducto, solo el este). Todo lo que depende de la anchura va por lado: `ExpwyIsWide(west, z0, z1)`, `ExpwyOuterX`, `ExpwyNarrowStretches(west, …)` (al oeste también quita el talud, que no lleva muro, pretil ni césped llano) y `ExpwyWideStretches(west)`. Un lado sin estrechamiento acaba en `Escalon` (Gantry al sur, bajo el tablero; la rampa del viaducto, donde sale a la superficie). Los pretiles de los puentes cubren la parte ancha solo si al otro lado sigue el hueco.
+- **Suelo:** `ExpresswayGroundHoles()` son los huecos del "Suelo" de `BuildStreets` (la trinchera entera, también bajo los techos de los túneles, las zonas anchas con sus estrechamientos y el talud).
 - **Rampas** (`BuildExpresswayRamps`): cuña de hormigón girada con `Quaternion.LookRotation` (pendiente 7 / 82.35 = 8.5 %), asfalto encima, pretil del lado de la calzada y rayas. Después, `RampFlat` (20 m) de suelo llano y `RampTaper` (15 m) de estrechamiento: un `Prism` en diagonal que tapa la cuña.
 - **Puentes** (`BuildExpresswayBridges`): tablero de `HighwayDeck`, vigas, pila en la mediana y pretiles con malla solo donde no llega una rampa. **Túneles** (`ExpresswayTunnel`): techo (sustituye al suelo), dintel, fluorescentes, luz y fondo negro. **Bordes** (`BuildExpresswayEdges`): pretil y malla en los muros al aire, también en diagonal.
 - **Detalle** (`BuildExpresswayFurniture`): farolas en la mediana con `NightLight`, pórticos con `SignMat`/`SignQuad`, grafitis, basura, nieve y manchas.
@@ -31,3 +32,11 @@
 - Bulevar (`BuildBoulevard`): mediana nueva x 316.5…428.5 y cruces en Corliss y de 428.5 a Renfrew. Terraplén norte, vía, grava y horizonte norte hasta x 510.
 - Vía de mercancías: pasos a nivel en Corliss y Renfrew (`FreightCrossings`), lecho hasta `WorldEastX` + 12 y el tren hasta `WorldEastX` + 10. Canal, muro, barandilla y pared invisible hasta el borde.
 - Mapa grande: `MapSize` (820, 1005). Capturas: elemento `este`.
+
+## Talud verde y viaducto (`Skyway.cs`, 2026-12-01)
+Los llama `BuildExpressway` después del detalle.
+- **`BuildExpresswayGreenSlope`:** en `ExpwyGreenSlope` (z 208…380), lado oeste. Losa de `CespedSeco` girada sobre Z de x 430 (y 0) a x 441 (y −7), cuneta al pie, aletas de `MuroContencion` en las puntas con pretil y malla, y arriba bordillo con `FenceSegment` de 2.4 m `breakable: false` + `NoClimb` y un `ColliderBox` `LimiteTalud`. Árboles (`DistrictTree`, a la altura de la ladera), maleza, bolsas y nieve al pie.
+- **`BuildSkyway`:** calzada `SkywayX0`…`SkywayX1` (465.5…474). La zona ancha del este va de `SkywayDivergeZ` (175, con estrechamiento al sur) a `SkywayGroundZ` (277.35). Perfil en `SkywayY(z)`: rampa al 8.5 % desde `SkywayRampZ` (195, y −7) hasta `SkywayTopY` (12.5, en z 424.4) y llano hasta `SkywayEndZ` (572). Cada pieza se pone con `SkywayAlong` (caja alineada con un tramo de pendiente constante): `Cuna` en la trinchera, `Macizo` (terraplén con muros) hasta y 5 (`SkywayPierZ`), y después `Tablero` y dos `VigaCajon` sobre `SkywayPiers` (`SkywayPier`: pilar y cabecero; evitan el bulevar, Prescott y las vías del terraplén). Calzada `CalleSkyway` (`ProceduralTextures.Road` de un sentido), pretiles, farolas con `NightLight` cada 32 m, pórticos de carteles, nieve, aceite y bolsas arriba, grafitis en los pilares bajos.
+- **`BuildSkywayWorks`:** barreras con tablas a franjas, conos y ROAD CLOSED en `SkywayEndZ`, `LimiteMundo` detrás, armaduras al aire en el borde (`SkywayGapZ0`), el tablero lejano sin colisión de `SkywayGapZ1` a `SkywayFarZ` con `SkywayFarPiers`, y una grúa torre con baliza roja (`NightLight`).
+- No va en la red del tráfico (es un callejón sin salida para el jugador). `BuildEmbankment` (NorthBuildings.cs) no pone árboles bajo el viaducto.
+- `FenceSegment` (StreetProps.cs) devuelve el panel y acepta `breakable: false`.
