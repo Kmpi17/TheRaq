@@ -1,4 +1,4 @@
-# Vehicles: `VehicleController.cs`, `VehicleLock.cs`, `CarDamage.cs` y `CarRadio.cs`
+# Vehicles: `VehicleController.cs`, `VehicleLock.cs`, `CarDoor.cs`, `CarDamage.cs` y `CarRadio.cs`
 
 Coche físico: `Rigidbody` (`[RequireComponent]`) con `WheelCollider` por rueda.
 
@@ -77,3 +77,7 @@ Sedán, coupé, todoterreno, furgoneta y, desde 2026-11-28, **pickup** de cabina
 - **Paragolpes**: se mete (hasta 16 cm) y se tuerce; con golpes de 16 m/s o más, cuelga. **Faros y pilotos** a menos de 70 cm del golpe se rompen desde 7 m/s (`BrokenLamps`, material `FaroRoto`).
 - **Humo** del capó (`Smoking`, un solo ParticleSystem por coche, se crea al hacer falta): gris desde 0.4, negro desde 0.75.
 - Al chocar con un coche del tráfico o de la autopista, también se abolla el otro (`VehicleController.DentOther`).
+
+## `CarDoor.cs` (puerta del conductor, 2026-12-03)
+La puerta del conductor de cada coche que se conduce (la pone `MakeDrivable`): la hoja `PuertaConductor` del modelo, que gira sobre la bisagra de delante (`Open01` de 0 a 1, `OpenAngle` 68°; suena el clac al abrirse), y las medidas de ese lado en el espacio del coche (chapa, juntas, cintura, suelo, asiento). Da en el mundo: `HandleWorld` (tirador), `LockWorld` (cerradura), `InnerPullWorld` y `OuterPushWorld` (de dónde se tira o se empuja para cerrar), `StandToOpen`, `StandAside`, `StandInOpening`, `StandToClose`, `SeatRoot`, `SeatHip`, `SeatHeight`, `WheelCenter`, `Corner(delante, lado)`, `Outward` y `Forward`. `OnLeaf(punto)` lleva un punto de la hoja cerrada a donde esté ahora. La mueve `VehicleEntry` fotograma a fotograma; `Pulse()` la abre y la cierra sola (los agentes de `PoliceCar` y la banda de `GangCar` al bajar o subir). Solo tiene `Update` mientras hace `Pulse` (hay cientos de coches). Sin generador (coches de prueba), `CarDoor.For(coche)` la crea y estima las medidas con las cajas de colisión y las ruedas, sin hoja. `VehicleController.SetDriver(con, doorSound)` y `PlayDoorSound()`: el portazo suena al cerrar la puerta, no al empezar a bajar.
+

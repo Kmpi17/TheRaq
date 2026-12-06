@@ -200,33 +200,20 @@ namespace GTAChiraq.Tests
         }
 
         /// <summary>
-        /// Coches (2026-11-30): saltar por encima de un coche aparcado (Espacio delante del lateral) y forzar su puerta
-        /// (F mantenido: se coloca frente a la puerta y forcejea a tirones). <c>-testFilter ...RecordCars</c>.
+        /// Coches (2026-11-30; rehecho el 2026-12-03 con la puerta de verdad): saltar por encima de un coche aparcado y,
+        /// desde el lado del copiloto con F mantenido, rodearlo hasta la puerta del conductor, forzar la cerradura, abrir,
+        /// sentarse y cerrar; luego bajar (F). Usa un coche aparcado de la escena (con su <see cref="CarDoor"/>), copiado al
+        /// plató. <c>-testFilter ...RecordCars</c>.
         /// </summary>
         [UnityTest]
         public IEnumerator RecordCars()
         {
             yield return Begin();
             Equip(null);
-            // Sedán aparcado de lado (el lateral izquierdo, el del conductor, mirando al jugador), cerrado.
-            var car = TestCars.Sedan(Stage + new Vector3(-4f, 0.02f, -2f), out var root);
-            root.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
-            car.SetDriver(false);
-            root.GetComponent<Rigidbody>().isKinematic = true;
-            root.layer = GameLayers.Vehicle;
-            root.AddComponent<SolidVisual>();
-            var shell = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Object.Destroy(shell.GetComponent<Collider>());
-            shell.transform.SetParent(root.transform, false);
-            shell.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-            shell.transform.localScale = new Vector3(1.9f, 0.9f, 4.6f);
-            shell.GetComponent<Renderer>().material.color = new Color(0.25f, 0.3f, 0.45f);
-            var exit = new GameObject("Salida").transform;
-            exit.SetParent(root.transform, false);
-            exit.localPosition = new Vector3(-1.4f, 0f, 0.3f);
-            typeof(VehicleController).GetField("exitPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                ?.SetValue(car, exit);
-            var carLock = root.AddComponent<VehicleLock>();
+            // Sedán aparcado de lado (el lateral izquierdo, el del conductor, mirando a −Z), cerrado.
+            var root = CopySceneCar(Stage + new Vector3(-4f, 0f, -2f), -90f);
+            var car = root.GetComponent<VehicleController>();
+            if (!root.TryGetComponent(out VehicleLock carLock)) carLock = root.AddComponent<VehicleLock>();
             carLock.Configure(true, 2.5f, 0f);
             carShots = true;
             yield return null;
@@ -240,17 +227,166 @@ namespace GTAChiraq.Tests
             yield return Record("saltar_coche", 12, 0.07f);
             yield return Place(new Vector3(-2.9f, 0f, -6.5f));
 
-            // Forzar la puerta: F mantenido desde un lado (se coloca solo frente a ella).
-            yield return Place(new Vector3(-4.8f, 0f, -4.6f));
-            Down(keyboard.fKey);
-            yield return Wait(0.5f);
+            // Forzar desde el otro lado: F mantenido; rodea el coche, fuerza, abre, se sienta y cierra.
             var entry = player.GetComponent<VehicleEntry>();
-            Debug.Log($"[Grabador] forzar: forzando {entry.Forcing} tirador {entry.ForceHandle - Stage} normal {entry.ForceNormal} jugador {player.transform.position - Stage}");
-            yield return Record("forzar", 14, 0.12f);
+            yield return Place(new Vector3(-4.6f, 0f, 0.7f));
+            Down(keyboard.fKey);
+            yield return Record("forzar_rodear", 14, 0.25f);
+            Debug.Log($"[Grabador] forzar: etapa {entry.Current} forzando {entry.Forcing} cerradura {entry.ForceHandle - Stage} jugador {player.transform.position - Stage}");
+            yield return Record("forzar", 12, 0.2f);
+            Debug.Log($"[Grabador] subir: etapa {entry.Current} puerta {(entry.Door ? entry.Door.Open01 : -1f):0.00} jugador {player.transform.position - Stage}");
+            yield return Record("subir", 20, 0.12f);
             Up(keyboard.fKey);
-            yield return Wait(0.3f);
+            yield return Wait(0.8f);
+            Debug.Log($"[Grabador] conduciendo {entry.IsDriving} etapa {entry.Current}");
+
+            // Bajar: F.
+            Down(keyboard.fKey);
+            yield return null;
+            Up(keyboard.fKey);
+            yield return Record("bajar", 18, 0.12f);
+            Debug.Log($"[Grabador] bajado: etapa {entry.Current} conduciendo {entry.IsDriving} jugador {player.transform.position - Stage} cápsula {controller.enabled}");
+            yield return Wait(0.5f);
+
+            // Subir sin forzar (ya es suyo), desde delante del coche: F una vez.
+            yield return Place(new Vector3(-7.4f, 0f, -3.2f));
+            Down(keyboard.fKey);
+            yield return null;
+            Up(keyboard.fKey);
+            yield return Record("subir_abierto", 22, 0.12f);
             carShots = false;
+            if (entry.IsDriving) entry.ExitVehicle();
             Object.Destroy(root);
+        }
+
+        /// <summary>
+        /// Copia al plató un coche aparcado de la escena (con su puerta, <see cref="CarDoor"/>), quieto, con el suelo del
+        /// coche a ras del plató y girado <paramref name="yaw"/>. Si la escena no tiene, el sedán de prueba.
+        /// </summary>
+        GameObject CopySceneCar(Vector3 at, float yaw)
+        {
+            CarDoor source = null;
+            foreach (var d in Object.FindObjectsByType<CarDoor>(FindObjectsSortMode.None))
+                if (d.HasLeaf && d.GetComponent<VehicleLock>() && (!source || string.CompareOrdinal(d.transform.position.ToString(), source.transform.position.ToString()) < 0))
+                    source = d;
+            GameObject root;
+            if (source)
+            {
+                root = Object.Instantiate(source.gameObject);
+                root.name = "CocheGrabador";
+                root.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                var door = root.GetComponent<CarDoor>();
+                root.transform.position += Vector3.up * (at.y - door.FloorWorldY);
+            }
+            else
+            {
+                TestCars.Sedan(at + Vector3.up * 0.105f, out root);
+                root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                root.GetComponent<VehicleController>().SetDriver(false);
+                root.layer = GameLayers.Vehicle;
+                root.AddComponent<SolidVisual>();
+                var shell = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.Destroy(shell.GetComponent<Collider>());
+                shell.transform.SetParent(root.transform, false);
+                shell.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+                shell.transform.localScale = new Vector3(1.9f, 0.9f, 4.6f);
+            }
+            var body = root.GetComponent<Rigidbody>();
+            if (body) body.isKinematic = true;
+            Physics.SyncTransforms();
+            Debug.Log($"[Grabador] coche: {(source ? "de la escena" : "de prueba")} puerta {(root.GetComponent<CarDoor>() ? root.GetComponent<CarDoor>().HasLeaf : false)}");
+            return root;
+        }
+
+        /// <summary>
+        /// Puertas con bisagras (2026-12-03): en una trap house de nivel 1 de la escena, abrir con F desde fuera, entrar
+        /// andando (se cierra detrás) y abrir desde dentro; luego patear la puerta de una de nivel 2–3 (gira de golpe sobre
+        /// las bisagras). <c>-testFilter ...RecordDoors</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordDoors()
+        {
+            yield return Begin();
+            Equip(null);
+            var pop = NpcPopulation.Instance;
+            if (pop) pop.enabled = false;
+            // Sin gente en las trap houses: los de dentro (armados en las de nivel alto) salen a ver la puerta y matan al
+            // jugador antes de grabar la patada. Las casas dejan de sacar gente.
+            foreach (var house in TrapHouse.All.ToArray())
+            {
+                foreach (var occupant in house.Occupants)
+                    if (occupant) Object.Destroy(occupant.gameObject);
+                house.enabled = false;
+            }
+            foreach (var npc in Object.FindObjectsByType<NpcBrain>(FindObjectsSortMode.None)) Object.Destroy(npc.gameObject);
+            yield return null;
+            var hinged = Object.FindObjectsByType<HingedDoor>(FindObjectsSortMode.None);
+            Assert.Greater(hinged.Length, 0, "No hay puertas con bisagras en la escena.");
+            System.Array.Sort(hinged, (a, b) => string.CompareOrdinal(a.transform.position.ToString(), b.transform.position.ToString()));
+            var door = hinged[0];
+            var inward = door.transform.TransformDirection(Vector3.forward); // el nodo de la puerta mira hacia dentro
+            var outside = door.DoorwayCenter - inward * 1.6f;
+            yield return PlaceAt(outside, inward);
+            Down(keyboard.fKey);
+            yield return null;
+            Up(keyboard.fKey);
+            yield return Record("puerta_abrir", 10, 0.06f);
+            Debug.Log($"[Grabador] puerta: abierta {door.Open01:0.00} jugador {player.transform.position - door.DoorwayCenter}");
+            Down(keyboard.wKey);
+            yield return Record("puerta_entrar", 10, 0.12f);
+            Up(keyboard.wKey);
+            yield return Record("puerta_cierra_sola", 12, 0.12f);
+            Debug.Log($"[Grabador] puerta tras entrar: abierta {door.Open01:0.00}");
+            // Desde dentro: se aparta del barrido al abrir.
+            yield return PlaceAt(door.DoorwayCenter + inward * 0.9f, -inward);
+            Down(keyboard.fKey);
+            yield return null;
+            Up(keyboard.fKey);
+            yield return Record("puerta_abrir_dentro", 10, 0.06f);
+
+            var breach = Object.FindObjectsByType<BreachDoor>(FindObjectsSortMode.None);
+            if (breach.Length > 0)
+            {
+                System.Array.Sort(breach, (a, b) => string.CompareOrdinal(a.transform.position.ToString(), b.transform.position.ToString()));
+                var kick = breach[0];
+                // Los de dentro (armados en las de nivel alto) matarían al jugador antes de ver la puerta: fuera.
+                // Delante del vano: 1.3 m hacia fuera del centro de la hoja, sobre el suelo (escalón, rellano o acera).
+                var hingePos = kick.Hinge.position;
+                var leafNode = kick.Hinge.Find("Hoja");
+                var center = leafNode ? leafNode.position : hingePos; // el centro de la hoja (cerrada)
+                var front = center + kick.Outward * 1.3f;
+                if (Physics.Raycast(front + Vector3.up * 1.2f, Vector3.down, out var floor, 4f, ~(1 << 2), QueryTriggerInteraction.Ignore)) front = floor.point + Vector3.up * 0.05f;
+                Debug.Log($"[Grabador] patada: puerta {kick.transform.position} bisagra {hingePos} fuera {kick.Outward} jugador en {front} suelo {floor.collider?.name}");
+                yield return PlaceAt(front, -kick.Outward);
+                for (int i = 0; i < kick.KicksNeeded && !kick.Broken; i++)
+                {
+                    Down(keyboard.fKey);
+                    yield return null;
+                    Up(keyboard.fKey);
+                    yield return Record($"patada_{i}", 14, 0.06f);
+                }
+                Time.timeScale = 1f;
+                Debug.Log($"[Grabador] patada: rota {kick.Broken} giro {kick.Hinge.localEulerAngles}");
+            }
+        }
+
+        /// <summary>Pone al jugador en <paramref name="at"/> (mundo) mirando a <paramref name="facing"/>, con la cámara detrás.</summary>
+        IEnumerator PlaceAt(Vector3 at, Vector3 facing)
+        {
+            foreach (var key in new ButtonControl[] { keyboard.wKey, keyboard.fKey })
+                if (key.isPressed)
+                {
+                    Up(key);
+                    yield return null;
+                }
+            facing.y = 0f;
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(at + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
+            controller.enabled = true;
+            var movement = player.GetComponent<PlayerMovement>();
+            if (movement) movement.ResetMotion();
+            if (followCamera) followCamera.SetYaw(player.transform.eulerAngles.y);
+            yield return Wait(0.6f);
         }
 
         /// <summary>

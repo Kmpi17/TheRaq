@@ -10,7 +10,7 @@ Este archivo es solo el **índice**; el contenido está separado por tema en [`d
 
 | Archivo | Qué tiene |
 |---|---|
-| [peticiones.md](docs/npcs/peticiones.md) | Lo que pide el usuario sobre los NPC (con fecha). Se añade aquí cada petición nueva |
+| [peticiones.md](docs/npcs/peticiones.md) | Lo que pide el usuario sobre los NPC, el personaje y las animaciones (con fecha), partido por fechas en `docs/npcs/peticiones/`. Cada petición nueva va al último archivo |
 | [investigacion.md](docs/npcs/investigacion.md) | Qué dice la realidad (comportamiento, mercados al aire libre…) y fuentes |
 | [diseno.md](docs/npcs/diseno.md) | Cómo se hace: población, aparición, sitios, utilidad, incursiones, tiendas, reacciones y orden de trabajo |
 | [facciones.md](docs/npcs/facciones.md) | Facciones, territorios, alianzas, colores y esquinas habituales |

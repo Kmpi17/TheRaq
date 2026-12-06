@@ -69,8 +69,9 @@ namespace GTAChiraq.Editor
 
         static Material[] carBodyPaints;
         static Material carPlayerPaint, carGlass, carChrome, carPlastic, carTire, carWell, carRimGrey, carHeadlight, carHeadlightOn,
-            carTaillight, carPlate, carPrimer, carRust, carSnow, carBagPlastic;
+            carTaillight, carPlate, carPrimer, carRust, carSnow, carBagPlastic, carSeat;
         static readonly Dictionary<CarStyle, (Mesh body, Mesh cabin)> carMeshes = new();
+        static readonly Dictionary<string, Mesh> driverWindowMeshes = new();
 
         /// <summary>Materiales de los coches. Se llama al principio de Build(): los usan todas las zonas.</summary>
         static void PrepareCars()
@@ -110,7 +111,9 @@ namespace GTAChiraq.Editor
             carRust = Mat("PinturaOxido", new Color(0.38f, 0.2f, 0.12f));
             carSnow = Glossy("NieveCoche", new Color(0.88f, 0.9f, 0.93f), 0.3f);
             carBagPlastic = Glossy("PlasticoVentana", new Color(0.15f, 0.15f, 0.16f), 0.6f);
+            carSeat = Mat("AsientoCoche", new Color(0.16f, 0.14f, 0.12f));
             carMeshes.Clear();
+            driverWindowMeshes.Clear();
             parkedCars.Clear();
         }
 
@@ -190,6 +193,13 @@ namespace GTAChiraq.Editor
 
             vehicle.Configure(wheels.ToArray(), exit);
             EditorUtility.SetDirty(vehicle);
+
+            // La puerta del conductor (CarDoor): en el espacio del coche, con el suelo del modelo en groundY.
+            var (zf, zr) = DriverDoorSeams(spec);
+            float hwCar = spec.Width / 2f;
+            var seat = new Vector3(-(hwCar - 0.48f), groundY + spec.Clearance + 0.36f, SeatZ(zf, zr));
+            car.AddComponent<CarDoor>().Configure(model.Find(DriverDoorName), DriverDoorAngle, -(hwCar + 0.004f), zf - 0.01f, zr, groundY + spec.Belt,
+                groundY, spec.Length / 2f, seat);
             SetLayerRecursively(car, GameLayers.Vehicle);
             return car;
         }
@@ -243,10 +253,14 @@ namespace GTAChiraq.Editor
             bool InWell(float z) => Mathf.Abs(z - wf) < archHalf || Mathf.Abs(z - wr) < archHalf;
             var trim = s.Chrome ? carChrome : carPlastic;
 
+            // Vano de la puerta del conductor (2026-12-03): la carrocería y el habitáculo llevan ahí un hueco de verdad, para
+            // que con la puerta abierta se vea dentro al que se sienta (antes era una placa oscura por fuera que lo tapaba).
+            var opening = DriverDoorOpening(s);
+
             // Carrocería (malla con el perfil del capó y el maletero) y habitáculo (cristales; el techo en el color de la pintura).
             if (!carMeshes.TryGetValue(style, out var meshes))
             {
-                meshes = BuildCarMeshes(style, s, archTop, CabinHalfWidth);
+                meshes = BuildCarMeshes(style, s, archTop, CabinHalfWidth, opening);
                 carMeshes[style] = meshes;
             }
             MeshPart("Carroceria", root, meshes.body, paint);
@@ -259,7 +273,16 @@ namespace GTAChiraq.Editor
                     Box("Faldon", root, new Vector3(0f, (clr + archTop) / 2f, (z0 + z1) / 2f), new Vector3(s.Width, archTop - clr, z1 - z0), paint, collider: false);
             }
             Skirt(-hl, wr - archHalf);
-            Skirt(wr + archHalf, wf - archHalf);
+            if (opening.has)
+            {
+                // Entre las ruedas, en el vano de la puerta: a la izquierda solo el umbral; el resto, entero (es el fondo del interior).
+                Skirt(wr + archHalf, opening.zLow);
+                Skirt(opening.zf, wf - archHalf);
+                float dz = opening.zf - opening.zLow, inner = DoorInteriorDepth;
+                Box("Faldon", root, new Vector3(inner / 2f, (clr + archTop) / 2f, (opening.zLow + opening.zf) / 2f), new Vector3(s.Width - inner, archTop - clr, dz), paint, collider: false);
+                Box("Faldon", root, new Vector3(-hw + inner / 2f, (clr + opening.yb) / 2f, (opening.zLow + opening.zf) / 2f), new Vector3(inner, opening.yb - clr, dz), paint, collider: false);
+            }
+            else Skirt(wr + archHalf, wf - archHalf);
             Skirt(wf + archHalf, hl);
             foreach (float wz in new[] { wf, wr })
                 Box("PasoRueda", root, new Vector3(0f, (clr + archTop) / 2f + 0.02f, wz), new Vector3(s.Width - 0.06f, archTop - clr - 0.04f, archHalf * 2f - 0.02f), carWell, collider: false);
@@ -278,11 +301,21 @@ namespace GTAChiraq.Editor
             Pillar(s.CabinFrontBase - 0.03f, s.CabinFrontTop + 0.02f);
             Pillar(s.CabinRearBase + 0.03f, s.CabinRearTop - 0.02f);
             foreach (float z in s.Pillars) Pillar(z, z - 0.04f);
+            // Una tira a lo largo del lateral; en el lado del conductor, cortada en el vano de la puerta (la puerta lleva la suya).
+            void Strip(string what, float side, float x, float y, float z0, float z1, Vector2 size, Material m)
+            {
+                if (side < 0f && opening.has)
+                {
+                    float a = Mathf.Min(z1, opening.zLow - 0.01f), b = Mathf.Max(z0, opening.zf + 0.01f);
+                    if (a - z0 > 0.02f) Box(what, root, new Vector3(x, y, (z0 + a) / 2f), new Vector3(size.x, size.y, a - z0), m, collider: false);
+                    if (z1 - b > 0.02f) Box(what, root, new Vector3(x, y, (b + z1) / 2f), new Vector3(size.x, size.y, z1 - b), m, collider: false);
+                }
+                else Box(what, root, new Vector3(x, y, (z0 + z1) / 2f), new Vector3(size.x, size.y, z1 - z0), m, collider: false);
+            }
             foreach (float side in new[] { -1f, 1f })
             {
-                Box("MolduraCintura", root, new Vector3(side * (CabinHalfWidth(s.Belt) + 0.012f), s.Belt + 0.01f, (s.CabinFrontBase + s.CabinRearBase) / 2f),
-                    new Vector3(0.02f, 0.03f, s.CabinFrontBase - s.CabinRearBase), trim, collider: false);
-                Box("MolduraLateral", root, new Vector3(side * (hw + 0.01f), archTop + 0.06f, 0f), new Vector3(0.02f, 0.05f, s.Length - 0.6f), carPlastic, collider: false);
+                Strip("MolduraCintura", side, side * (CabinHalfWidth(s.Belt) + 0.012f), s.Belt + 0.01f, s.CabinRearBase, s.CabinFrontBase, new Vector2(0.02f, 0.03f), trim);
+                Strip("MolduraLateral", side, side * (hw + 0.01f), archTop + 0.06f, -(s.Length - 0.6f) / 2f, (s.Length - 0.6f) / 2f, new Vector2(0.02f, 0.05f), carPlastic);
                 Box("Retrovisor", root, new Vector3(side * (hw + 0.1f), s.Belt + 0.08f, s.CabinFrontBase - 0.15f), new Vector3(0.18f, 0.12f, 0.1f), paint, collider: false);
             }
 
@@ -297,9 +330,11 @@ namespace GTAChiraq.Editor
                     float y0 = InWell(z) ? archTop + 0.02f : clr + 0.06f, y1 = s.Belt - 0.04f;
                     Box("Junta", root, new Vector3(side * (hw + 0.004f), (y0 + y1) / 2f, z), new Vector3(0.012f, y1 - y0, 0.025f), carWell, collider: false);
                 }
-                for (int i = 0; i + 1 < seams.Count; i++)
+                // El de la puerta del conductor va en la propia puerta (DriverDoor).
+                for (int i = side < 0f ? 1 : 0; i + 1 < seams.Count; i++)
                     Box("Tirador", root, new Vector3(side * (hw + 0.01f), s.Belt - 0.12f, seams[i + 1] + 0.22f), new Vector3(0.02f, 0.04f, 0.2f), trim, collider: false);
             }
+            if (seams.Count >= 2) DriverDoor(root, s, paint, trim, seams[0], seams[1], archTop, archHalf, wr, CabinHalfWidth);
 
             // Delante: paragolpes, calandra, faros y matrícula (en blanco).
             bool boxy = style == CarStyle.Suv || style == CarStyle.Van || style == CarStyle.Pickup;
@@ -347,19 +382,30 @@ namespace GTAChiraq.Editor
                     for (int i = 0; i < 1 + rng.Next(3); i++)
                     {
                         float side = rng.Next(2) == 0 ? -1f : 1f, wz = rng.Next(2) == 0 ? wf : wr;
-                        Box("Oxido", root, new Vector3(side * (hw + 0.005f), Range(rng, clr + 0.12f, archTop - 0.1f), wz + (rng.Next(2) == 0 ? -1f : 1f) * (archHalf + Range(rng, 0.15f, 0.35f))),
-                            new Vector3(0.012f, Range(rng, 0.12f, 0.26f), Range(rng, 0.25f, 0.5f)), carRust, collider: false);
+                        var at = new Vector3(side * (hw + 0.005f), Range(rng, clr + 0.12f, archTop - 0.1f), wz + (rng.Next(2) == 0 ? -1f : 1f) * (archHalf + Range(rng, 0.15f, 0.35f)));
+                        var size = new Vector3(0.012f, Range(rng, 0.12f, 0.26f), Range(rng, 0.25f, 0.5f));
+                        // En la puerta del conductor va pegado a ella (si no, quedaría flotando en el vano al abrirla).
+                        var doorLeaf = side < 0f && opening.has && at.z > opening.zLow - 0.2f && at.z < opening.zf + 0.2f ? root.Find(DriverDoorName) : null;
+                        if (doorLeaf) Box("Oxido", doorLeaf, new Vector3(-0.037f, at.y, at.z - doorLeaf.localPosition.z), size, carRust, collider: false);
+                        else Box("Oxido", root, at, size, carRust, collider: false);
                     }
                 if (seams.Count >= 2 && rng.NextDouble() < 0.1)
                 {
                     float side = rng.Next(2) == 0 ? -1f : 1f, z0 = seams[0], z1 = seams[1];
-                    Box("PuertaImprimacion", root, new Vector3(side * (hw + 0.006f), (clr + s.Belt) / 2f, (z0 + z1) / 2f),
-                        new Vector3(0.01f, s.Belt - clr - 0.18f, z0 - z1 - 0.03f), carPrimer, collider: false);
+                    // La del conductor va pegada a la puerta (gira con ella).
+                    var door = side < 0f ? root.Find(DriverDoorName) : null;
+                    if (door)
+                        Box("PuertaImprimacion", door, new Vector3(-0.037f, (clr + s.Belt) / 2f, (z0 + z1) / 2f - z0),
+                            new Vector3(0.01f, s.Belt - clr - 0.18f, z0 - z1 - 0.03f), carPrimer, collider: false);
+                    else
+                        Box("PuertaImprimacion", root, new Vector3(side * (hw + 0.006f), (clr + s.Belt) / 2f, (z0 + z1) / 2f),
+                            new Vector3(0.01f, s.Belt - clr - 0.18f, z0 - z1 - 0.03f), carPrimer, collider: false);
                 }
                 if (rng.NextDouble() < 0.06)
                 {
-                    float side = rng.Next(2) == 0 ? -1f : 1f, y = (s.Belt + s.Roof) / 2f;
-                    Box("PlasticoVentana", root, new Vector3(side * (CabinHalfWidth(y) + 0.015f), y, Mathf.Lerp(s.CabinRearBase, s.CabinFrontBase, 0.3f)),
+                    float side = rng.Next(2) == 0 ? -1f : 1f, y = (s.Belt + s.Roof) / 2f, pz = Mathf.Lerp(s.CabinRearBase, s.CabinFrontBase, 0.3f);
+                    if (opening.has && pz > opening.zr - 0.3f) side = 1f; // la ventanilla del conductor va en su puerta
+                    Box("PlasticoVentana", root, new Vector3(side * (CabinHalfWidth(y) + 0.015f), y, pz),
                         new Vector3(0.01f, (s.Roof - s.Belt) * 0.7f, 0.6f), carBagPlastic, collider: false);
                 }
             }
@@ -374,6 +420,114 @@ namespace GTAChiraq.Editor
                 cabin.size = new Vector3(s.Width - 0.2f, s.Roof - s.Belt, s.CabinFrontBase - s.CabinRearBase);
             }
             return root;
+        }
+
+        const string DriverDoorName = "PuertaConductor";
+        /// <summary>Grados que se abre la puerta del conductor.</summary>
+        const float DriverDoorAngle = 68f;
+
+        /// <summary>
+        /// Puerta del conductor como pieza aparte (2026-12-03): un pivote en la bisagra (junta delantera, lado izquierdo)
+        /// con la chapa (encima de la carrocería, 3 cm), la moldura, el tirador, la cerradura y la ventanilla (trapecio
+        /// entre el montante y la junta de atrás). Detrás, pegado a la carrocería, el hueco oscuro con el lateral del
+        /// asiento, que solo se ve con la puerta abierta. La mueve <see cref="CarDoor"/>.
+        /// </summary>
+        static void DriverDoor(Transform root, CarSpec s, Material paint, Material trim, float zf, float zr, float archTop, float archHalf, float wr,
+            System.Func<float, float> cabinHalfWidth)
+        {
+            float hw = s.Width / 2f, clr = s.Clearance;
+            var hinge = new GameObject(DriverDoorName).transform;
+            hinge.SetParent(root, false);
+            hinge.localPosition = new Vector3(-(hw + 0.004f), 0f, zf - 0.01f);
+            float len = zf - zr - 0.02f;
+            // Por detrás del paso de rueda trasero (cupé) la chapa empieza por encima del arco.
+            float zLow = Mathf.Max(zr + 0.01f, wr + archHalf + 0.02f);
+            float yb = clr + 0.08f;
+            Box("ChapaPuerta", hinge, new Vector3(-0.018f, (yb + s.Belt) / 2f, (zLow - zf) / 2f), new Vector3(0.03f, s.Belt - yb, zf - zLow), paint, collider: false);
+            if (zLow > zr + 0.02f)
+                Box("ChapaPuerta", hinge, new Vector3(-0.018f, (archTop + 0.04f + s.Belt) / 2f, (zr + zLow) / 2f - zf), new Vector3(0.03f, s.Belt - archTop - 0.04f, zLow - zr), paint, collider: false);
+            Box("MolduraPuerta", hinge, new Vector3(-0.036f, archTop + 0.06f, -len / 2f), new Vector3(0.012f, 0.05f, len - 0.04f), carPlastic, collider: false);
+            Box("Tirador", hinge, new Vector3(-0.04f, s.Belt - 0.12f, zr + 0.2f - zf), new Vector3(0.02f, 0.04f, 0.2f), trim, collider: false);
+            Box("Cerradura", hinge, new Vector3(-0.038f, s.Belt - 0.13f, zr + 0.36f - zf), new Vector3(0.014f, 0.03f, 0.03f), carChrome, collider: false);
+            // Ventanilla: del borde de la cintura a casi el techo, entre el montante delantero y la junta de atrás.
+            float y0 = s.Belt + 0.02f, y1 = s.Roof - 0.07f;
+            float FrontAt(float y) => Mathf.Lerp(s.CabinFrontBase, s.CabinFrontTop, Mathf.InverseLerp(s.Belt, s.Roof, y)) - 0.05f;
+            float RearAt(float y) => Mathf.Lerp(s.CabinRearBase, s.CabinRearTop, Mathf.InverseLerp(s.Belt, s.Roof, y)) + 0.05f;
+            float f0 = Mathf.Min(zf - 0.03f, FrontAt(y0)), f1 = Mathf.Min(zf - 0.03f, FrontAt(y1));
+            float r0 = Mathf.Max(zr + 0.03f, RearAt(y0)), r1 = Mathf.Max(zr + 0.03f, RearAt(y1));
+            if (f0 > r0 + 0.1f && f1 > r1 + 0.05f)
+            {
+                // En el espacio del pivote: x es lo que el cristal está más dentro que la chapa.
+                float x0 = -(cabinHalfWidth(y0) + 0.016f) + hw + 0.004f, x1 = -(cabinHalfWidth(y1) + 0.016f) + hw + 0.004f;
+                var quad = new[]
+                {
+                    new Vector3(x0, y0, r0 - zf), new Vector3(x0, y0, f0 - zf), new Vector3(x1, y1, f1 - zf), new Vector3(x1, y1, r1 - zf),
+                };
+                // Una malla por modelo (las medidas dependen solo de él).
+                string key = $"{s.Length}_{s.Width}_{s.Belt}_{s.Roof}_{zf}";
+                if (!driverWindowMeshes.TryGetValue(key, out var mesh) || !mesh)
+                {
+                    mesh = new Mesh { name = "VentanillaConductor" };
+                    mesh.SetVertices(new[] { quad[0], quad[1], quad[2], quad[3], quad[0], quad[1], quad[2], quad[3] });
+                    mesh.SetTriangles(new[] { 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7 }, 0);
+                    mesh.RecalculateNormals();
+                    mesh.RecalculateBounds();
+                    driverWindowMeshes[key] = mesh;
+                }
+                MeshPart("Ventanilla", hinge, mesh, carGlass);
+                // Marco de la ventanilla arriba y detrás (pintura).
+                Strut("MarcoVentanilla", hinge, new Vector3(x1, y1 + 0.02f, r1 - zf), new Vector3(x1, y1 + 0.02f, f1 - zf), 0.03f, paint);
+                Strut("MarcoVentanilla", hinge, new Vector3(x0, y0, r0 - zf - 0.015f), new Vector3(x1, y1 + 0.02f, r1 - zf - 0.015f), 0.03f, paint);
+            }
+            // Detrás, el interior que se ve por el vano (la carrocería y el habitáculo tienen ahí un hueco): suelo, paneles
+            // oscuros delante, detrás y al fondo, el techo por dentro, el asiento y el volante. Tapado por la puerta cerrada.
+            float inner = DoorInteriorDepth, dz = zf - zLow, xc = -hw + inner / 2f, zc = (zLow + zf) / 2f;
+            Box("SueloInterior", root, new Vector3(xc, yb + 0.01f, zc), new Vector3(inner, 0.02f, dz), carWell, collider: false);
+            Box("FondoInterior", root, new Vector3(-hw + inner + 0.01f, (yb + s.Belt) / 2f, zc), new Vector3(0.02f, s.Belt - yb, dz), carWell, collider: false);
+            Box("PanelInterior", root, new Vector3(xc, (yb + s.Belt) / 2f, zf + 0.01f), new Vector3(inner, s.Belt - yb, 0.02f), carWell, collider: false);
+            Box("PanelInterior", root, new Vector3(xc, (yb + s.Belt) / 2f, zLow - 0.01f), new Vector3(inner, s.Belt - yb, 0.02f), carWell, collider: false);
+            Box("TechoInterior", root, new Vector3(-hw + 0.2f + (inner - 0.2f) / 2f, s.Roof - 0.03f, (zr + zf) / 2f), new Vector3(inner - 0.2f, 0.02f, zf - zr), carSeat, collider: false);
+            // La carrocería es maciza: su cara de arriba (la cintura) se vería blanca por la ventanilla abierta. Encima, el
+            // interior oscuro (asientos, consola y salpicadero) de lado a lado bajo los cristales.
+            Box("InteriorCintura", root, new Vector3(0f, s.Belt + 0.012f, (s.CabinFrontBase + s.CabinRearBase) / 2f),
+                new Vector3(2f * cabinHalfWidth(s.Belt) - 0.04f, 0.02f, s.CabinFrontBase - s.CabinRearBase - 0.06f), carSeat, collider: false);
+            float seatZ = SeatZ(zf, zr), seatX = -(hw - 0.48f);
+            Box("Asiento", root, new Vector3(seatX, clr + 0.22f, seatZ + 0.05f), new Vector3(0.5f, 0.12f, 0.52f), carSeat, collider: false);
+            var back = Box("Respaldo", root, new Vector3(seatX, clr + 0.56f, seatZ - 0.25f), new Vector3(0.5f, 0.62f, 0.12f), carSeat, collider: false);
+            back.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+            var wheel = Primitive(PrimitiveType.Cylinder, "Volante", root, new Vector3(seatX, clr + 0.76f, seatZ + 0.5f), new Vector3(0.36f, 0.015f, 0.36f), carPlastic, keepCollider: false);
+            wheel.transform.localRotation = Quaternion.Euler(65f, 0f, 0f);
+            Box("Umbral", root, new Vector3(-(hw - 0.02f), yb + 0.01f, zc), new Vector3(0.06f, 0.03f, dz - 0.04f), carChrome, collider: false);
+        }
+
+        /// <summary>Hondo del interior que se ve por el vano de la puerta del conductor (desde la chapa hacia dentro).</summary>
+        const float DoorInteriorDepth = 0.95f;
+
+        /// <summary>
+        /// El vano de la puerta del conductor del modelo: juntas delantera y trasera, dónde empieza la chapa por abajo
+        /// (detrás del paso de rueda en el cupé) y la altura del umbral. <c>has</c> es falso si el modelo no tiene puerta aparte.
+        /// </summary>
+        static (bool has, float zf, float zr, float zLow, float yb) DriverDoorOpening(CarSpec s)
+        {
+            var seams = new List<float> { float.IsNaN(s.FrontSeam) ? s.Wheelbase / 2f - (s.WheelRadius + 0.1f) - 0.04f : s.FrontSeam };
+            seams.AddRange(s.DoorSeams);
+            if (seams.Count < 2) return (false, 0f, 0f, 0f, 0f);
+            var (zf, zr) = DriverDoorSeams(s);
+            float zLow = Mathf.Max(zr + 0.01f, -s.Wheelbase / 2f + s.WheelRadius + 0.1f + 0.02f);
+            return (true, zf, zr, zLow, s.Clearance + 0.08f);
+        }
+
+        /// <summary>Dónde va la cadera del conductor a lo largo del coche: 1 m detrás de la junta delantera de la puerta.</summary>
+        static float SeatZ(float zf, float zr) => Mathf.Clamp(zf - 1.0f, zr + 0.1f, zf - 0.4f);
+
+        /// <summary>Juntas de la puerta del conductor (delante, detrás), como las calcula <see cref="CarModel"/>.</summary>
+        static (float front, float rear) DriverDoorSeams(CarSpec s)
+        {
+            float archHalf = s.WheelRadius + 0.1f, wf = s.Wheelbase / 2f;
+            var seams = new List<float> { float.IsNaN(s.FrontSeam) ? wf - archHalf - 0.04f : s.FrontSeam };
+            seams.AddRange(s.DoorSeams);
+            seams.Sort((a, b) => b.CompareTo(a));
+            return seams.Count >= 2 ? (seams[0], seams[1]) : (seams[0], seams[0] - 1.1f);
         }
 
         static Material PickRim(CarStyle style, System.Random rng)
@@ -408,7 +562,8 @@ namespace GTAChiraq.Editor
         }
 
         /// <summary>Mallas de un modelo: la carrocería (perfil de capó y maletero) y el habitáculo (cristales + techo).</summary>
-        static (Mesh body, Mesh cabin) BuildCarMeshes(CarStyle style, CarSpec s, float archTop, System.Func<float, float> cabinHalfWidth)
+        static (Mesh body, Mesh cabin) BuildCarMeshes(CarStyle style, CarSpec s, float archTop, System.Func<float, float> cabinHalfWidth,
+            (bool has, float zf, float zr, float zLow, float yb) door)
         {
             float hl = s.Length / 2f, hw = s.Width / 2f;
             var body = new List<Vector2> { new(-hl, archTop) };
@@ -424,14 +579,17 @@ namespace GTAChiraq.Editor
             body.Add(new Vector2(hl - 0.3f, s.HoodFront));
             body.Add(new Vector2(hl, s.HoodFront - 0.06f));
             body.Add(new Vector2(hl, archTop));
-            var bodyMesh = ProfileMesh($"Carroceria_{style}", body, _ => hw, new int[body.Count], 0, 1);
+            // Hueco en el lateral izquierdo: en la carrocería, el vano de la chapa de la puerta; en el habitáculo, el de la ventanilla.
+            Vector4? bodyHole = door.has ? new Vector4(door.zLow, door.zf, door.yb, s.Belt) : null;
+            Vector4? cabinHole = door.has ? new Vector4(door.zr + 0.02f, door.zf - 0.02f, s.Belt - 1f, s.Roof + 1f) : null;
+            var bodyMesh = ProfileMesh($"Carroceria_{style}", body, _ => hw, new int[body.Count], 0, 1, bodyHole);
 
             // Habitáculo: luna trasera, techo, parabrisas y base (oculta). Submalla 0 = cristal, 1 = pintura.
             var cabin = new List<Vector2>
             {
                 new(s.CabinRearBase, s.Belt), new(s.CabinRearTop, s.Roof), new(s.CabinFrontTop, s.Roof), new(s.CabinFrontBase, s.Belt),
             };
-            var cabinMesh = ProfileMesh($"Habitaculo_{style}", cabin, cabinHalfWidth, new[] { 0, 1, 0, 1 }, 0, 2);
+            var cabinMesh = ProfileMesh($"Habitaculo_{style}", cabin, cabinHalfWidth, new[] { 0, 1, 0, 1 }, 0, 2, cabinHole);
             return (bodyMesh, cabinMesh);
         }
 
@@ -440,7 +598,8 @@ namespace GTAChiraq.Editor
         /// Cada tramo del perfil es una banda con su submalla; los dos laterales usan <paramref name="capSub"/>.
         /// Vértices sin compartir (sombreado plano, aire PS2) y caras orientadas hacia fuera desde el centro.
         /// </summary>
-        static Mesh ProfileMesh(string name, List<Vector2> profile, System.Func<float, float> halfWidth, int[] bandSub, int capSub, int subCount)
+        static Mesh ProfileMesh(string name, List<Vector2> profile, System.Func<float, float> halfWidth, int[] bandSub, int capSub, int subCount,
+            Vector4? leftHole = null)
         {
             var vertices = new List<Vector3>();
             var subs = new List<int>[subCount];
@@ -476,6 +635,22 @@ namespace GTAChiraq.Editor
             }
             foreach (float side in new[] { -1f, 1f })
             {
+                if (side < 0f && leftHole is Vector4 h)
+                {
+                    // El lateral con un hueco rectangular (z de h.x a h.y, altura de h.z a h.w): el perfil es convexo, así
+                    // que se parte en cuatro trozos convexos (delante, detrás, debajo y encima del hueco) y se abanica cada uno.
+                    var pieces = new[]
+                    {
+                        ClipHalf(profile, 0, h.y, true),
+                        ClipHalf(profile, 0, h.x, false),
+                        ClipHalf(ClipHalf(ClipHalf(profile, 0, h.x, true), 0, h.y, false), 1, h.z, false),
+                        ClipHalf(ClipHalf(ClipHalf(profile, 0, h.x, true), 0, h.y, false), 1, h.w, true),
+                    };
+                    foreach (var piece in pieces)
+                        for (int i = 1; i + 1 < piece.Count; i++)
+                            Tri(capSub, At(piece[0], side), At(piece[i], side), At(piece[i + 1], side));
+                    continue;
+                }
                 var cap = new Vector3(side * halfWidth(c.y), c.y, c.x);
                 for (int i = 0; i < n; i++)
                     Tri(capSub, cap, At(profile[i], side), At(profile[(i + 1) % n], side));
@@ -488,6 +663,30 @@ namespace GTAChiraq.Editor
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>
+        /// Recorta un polígono convexo (z, y) por un semiplano (Sutherland–Hodgman): se queda con lo que tiene la coordenada
+        /// <paramref name="axis"/> (0 = z, 1 = y) por encima (<paramref name="keepAbove"/>) o por debajo de <paramref name="value"/>.
+        /// </summary>
+        static List<Vector2> ClipHalf(List<Vector2> poly, int axis, float value, bool keepAbove)
+        {
+            var result = new List<Vector2>();
+            int n = poly.Count;
+            bool Inside(Vector2 p) => keepAbove ? p[axis] >= value : p[axis] <= value;
+            for (int i = 0; i < n; i++)
+            {
+                var a = poly[i];
+                var b = poly[(i + 1) % n];
+                bool ina = Inside(a), inb = Inside(b);
+                if (ina) result.Add(a);
+                if (ina != inb)
+                {
+                    float t = (value - a[axis]) / (b[axis] - a[axis]);
+                    result.Add(Vector2.Lerp(a, b, t));
+                }
+            }
+            return result;
         }
 
         static GameObject MeshPart(string name, Transform parent, Mesh mesh, params Material[] materials)

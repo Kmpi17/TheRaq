@@ -131,15 +131,18 @@ namespace GTAChiraq
                     UiTheme.Outlined(new Rect(cx - 20, cy - 20, 40, 40), "×", new GUIStyle(big) { fontSize = 30 }, combat.LastHitKilled ? new Color(1f, 0.2f, 0.2f) : Color.white);
             }
             if (combat && combat.Reloading) Bar(new Rect(sw / 2 - 40, sh / 2 + 30, 80, 6), combat.ReloadProgress, Color.white);
+            // Subiendo o bajando del coche no hay avisos (salvo forzando: la barra, también de camino a la puerta).
+            if (entry && entry.Boarding && !entry.Forcing && !entry.Aligning) return;
             if (controller && !controller.enabled) return; // en el coche no hay avisos
 
             // Avisos.
             string hint = null;
-            if (entry && entry.Forcing)
+            if (entry && (entry.Forcing || entry.Aligning))
             {
-                hint = "Forzando la puerta… (mantén F)";
+                hint = entry.Forcing ? "Forzando la cerradura… (mantén F)" : "Yendo a la puerta… (mantén F)";
                 Bar(new Rect(sw / 2 - 110, sh - 140, 220, 6), entry.ForceProgress, UiTheme.Accent);
             }
+            else if (entry && Time.time - entry.BlockedAt < 2f) hint = "No hay sitio junto a la puerta del conductor";
             else if (cover && cover.InCover) hint = cover.AtEdge || cover.LowCover ? "Q: salir  ·  Clic dcho: asomarse" : "Q: salir · muévete a la esquina para asomarte";
             else if (climb && climb.Available != ClimbKind.None)
                 hint = "Espacio: " + climb.Available switch

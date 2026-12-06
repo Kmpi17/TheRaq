@@ -40,7 +40,7 @@ Animación procedural (sin Animator ni clips): `PlayerAnimator` gira las articul
 - **Boxing, Boxing (1), (2), (3)**: combinaciones de ~2 s. `BoxingStrikes` (`JointClip.cs`) busca los golpes (mínimos de la flexión del codo al menos 35° por debajo de la guardia y por debajo de 95°: 1–2 por clip) y cada puñetazo **sin arma** usa uno, el que toca la mano y el golpe del combo (`PlayerCombat.Combo`), alrededor del impacto (medio segundo del clip, con el impacto al 45 %, cuando hace daño). Solo el tronco, la cabeza y los brazos (`JointPose.CopyUpperFrom`); las piernas siguen con lo suyo y no hay IK de puñetazo. Los NPC igual, alternando las manos (`NpcBrain.PunchCount`). Sin los clips, el IK de siempre.
 - **Brutal Assassination** (el jugador, en el asesinato por la espalda; acaba en el suelo con la víctima) y **Hit Reaction** (la víctima forcejea).
 - **Goalkeeper Diving Save**: el NPC que se tira para esquivar un coche (espejado según el lado).
-- **Entering Car / Exiting Car**: solo el tramo de sentarse (0.42–0.6) y el de levantarse (0.3–0.6), deprisa (`VehicleEntry`).
+- **Entering Car / Exiting Car**: horneados pero **ya no se usan** (2026-12-03): subir y bajar es procedural, con la puerta de verdad (ver [coche-y-puertas.md](coche-y-puertas.md)).
 - `PlayerAnimator.PlayAction(clip, duración, desde, hasta)` hace un tramo del clip. **Regla**: en los clips de acción no se usa el desplazamiento horizontal de la pelvis (la estirada del portero se va 2,6 m; «Entering Car», 1,8 m): el personaje se queda donde lo pone el código o lo mueve su física; solo se usa la altura. Ningún clip nuevo debe ignorarla.
 
 ## Correr, andar y transiciones (2026-11-30, segunda pasada)

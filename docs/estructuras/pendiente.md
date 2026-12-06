@@ -1,5 +1,16 @@
 # Pendiente e ideas
 
+## Plan por fases (pedido el 2026-12-03)
+Una fase cada vez; al acabar, informe y **esperar el OK del usuario** antes de la siguiente (ver `CLAUDE.md`, *Planes por fases*). Petición entera en [peticiones/2026-12.md](peticiones/2026-12.md).
+1. ~~Animaciones e interacciones: puertas de las trap houses con bisagras, puertas de coche, subir, bajar y forzar.~~ Hecha (2026-12-03 a 06), pendiente del OK del usuario.
+2. Trap houses rediseñadas: más grandes (cuartos y pasillos), por tipos (plantación con lámparas de cultivo, almacén con paquetes y estanterías, vivienda normal limpia o deteriorada, de actividad con gente entrando y saliendo), sin repetir muebles, luz coherente y todo transitable.
+3. Interiores de los bloques altos: pasillos anchos, puertas de pisos, luz de techo, escaleras y zonas comunes, con NPC hablando, apoyados, entrando y saliendo y vendiendo.
+4. Yonquis: sentados o apoyados, vagando, cerca de las trap houses, entrando y saliendo, que reaccionen al jugador; variedad y buen rendimiento.
+5. Edificios: two-flats al nivel del resto (con vegetación de invierno), tejados a cuatro aguas, balcones de hormigón, porches de madera traseros y torre en chaflán (ya estaban abajo en esta lista).
+6. Locales bajo el tren (acera oeste de la avenida) e interiores de la fábrica abandonada, la nave de las cocheras de autobuses y el gimnasio del instituto.
+7. Calles: parches y grietas en las calzadas de barrio, textura en las rampas de la autopista, señales de aparcamiento, dirección única y zona escolar, y cables que crucen hasta las casas.
+8. Fondo fuera del mundo: rascacielos lejanos, depósito de agua, campanario, antena y otros hitos.
+
 - NPC ([NPCS.md](../../NPCS.md)): hecho lo básico (sitios y horario de tiendas). Faltan sitios en los porches traseros y más sitios a cubierto para la lluvia (marquesinas, portales de Kessler), y pasos de cebra en la malla para que los civiles crucen por ellos.
 - Más detalle en las calzadas de los barrios de casas: ya tienen alcantarillas, sumideros, STOP y pasos de cebra en las bocas (2026-11-16), pero siguen con la textura `Road` sencilla, sin parches ni grietas selladas como las calles grandes.
 - Detalle vial ([calles.md](calles.md)): NPC que crucen con el muñeco (el tráfico ya respeta los semáforos, 2026-11-17); postes con cables también en las calles de barrio que no tienen callejón; señales de aparcamiento (NO PARKING / TOW ZONE), de dirección única y de zona escolar junto al instituto; cables que crucen la calle hasta las casas.

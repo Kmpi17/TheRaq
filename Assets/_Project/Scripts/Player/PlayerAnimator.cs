@@ -247,7 +247,10 @@ namespace GTAChiraq
         void LateUpdate()
         {
             footIk?.Restore();
-            if (controller && !controller.enabled && !(vitals && vitals.Dead) && !(climb && climb.Climbing)) return; // en el coche no se ve
+            // Sin cápsula (teletransportes) no se anima; en el coche sí: subiendo, bajando y al volante (2026-12-03), para que al
+            // bajar salga sentado sin saltos aunque mientras conduce no se vea.
+            bool withCar = entry && (entry.IsDriving || entry.Boarding);
+            if (!withCar && controller && !controller.enabled && !(vitals && vitals.Dead) && !(climb && climb.Climbing)) return;
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             float k = 1f - Mathf.Exp(-sharpness * dt);
             float t = Time.time;
@@ -335,7 +338,8 @@ namespace GTAChiraq
             if (!search) search = GetComponent<PlayerSearch>();
             if (!kick) kick = GetComponent<PlayerKick>();
             bool searching = search && search.Searching, kicking = kick && kick.Kicking;
-            bool relaxed = !dead && !climbing && !inAir && !inCover && !crouchStance && !aiming && !(combat && combat.Punching) && !(entry && entry.Forcing) && !searching && !kicking;
+            bool boarding = entry && (entry.Boarding || entry.IsDriving) && entry.Current != VehicleEntry.Stage.Approach;
+            bool relaxed = !dead && !climbing && !inAir && !inCover && !crouchStance && !aiming && !(combat && combat.Punching) && !boarding && !searching && !kicking;
             idleTime = relaxed && moveBlend < 0.1f ? idleTime + dt : 0f;
             if (t > nextWeightSwap)
             {
@@ -467,20 +471,22 @@ namespace GTAChiraq
                 lean = kl;
                 headPitch = 4f;
             }
-            else if (entry && entry.Forcing && !entry.Aligning)
+            else if (entry && entry.Forcing)
             {
-                // Forzando la puerta: piernas abiertas, la izquierda adelantada contra el coche, rodillas dobladas, y a
-                // cada tirón se echa atrás con el peso (VehicleEntry.Pull); entre tirón y tirón, encima de la puerta.
-                float pull = entry.Pull;
+                // Forzando la cerradura (2026-12-03): de cara a la puerta, junto a ella; el tronco echado hacia delante sobre
+                // la cerradura, rodillas algo dobladas y la izquierda adelantada; a rachas se acerca más y en las pausas se
+                // endereza un poco (prueba el tirador). Mira de reojo por encima del hombro de vez en cuando.
+                float busy = VehicleEntry.ForceRhythm(entry.StageTime, out float probe);
+                float lean01 = Mathf.Lerp(0.85f, 1f, busy) - 0.25f * probe;
                 swayX = 0f;
-                roll = 3f * pull;
-                drop = -0.05f - 0.05f * pull;
-                hipA = new[] { -24f + 6f * pull, 12f + 8f * pull };
-                kneeA = new[] { 26f + 8f * pull, 18f + 10f * pull };
-                ankleA = new[] { -4f, 6f };
-                spread = new[] { 7f, 9f };
-                lean = 10f - 22f * pull;
-                headPitch = 6f + 8f * pull;
+                roll = 2f * Mathf.Sin(t * 1.3f);
+                drop = -0.09f * lean01;
+                hipA = new[] { -30f * lean01, -14f * lean01 };
+                kneeA = new[] { 30f * lean01, 24f * lean01 };
+                ankleA = new[] { -(hipA[0] + kneeA[0]), -(hipA[1] + kneeA[1]) + 4f };
+                spread = new[] { 6f, 8f };
+                lean = 24f * lean01 + breathe;
+                headPitch = 14f - 10f * probe;
             }
             else if (inAir)
             {
@@ -541,6 +547,32 @@ namespace GTAChiraq
                     float foot = (i == 0 ? g.FootL : g.FootR) * ahead;
                     ankleA[i] = foot - (hipA[i] * ahead + kneeA[i]);
                 }
+            }
+
+            // Sentándose, sentado al volante o levantándose (VehicleEntry.SitBlend): la cadera baja a la altura del asiento,
+            // los muslos adelante, las rodillas dobladas con los pies en el suelo del coche y la espalda contra el respaldo.
+            float sitW = entry ? entry.SitBlend : 0f;
+            if (sitW > 0.001f && !dead)
+            {
+                float seatDrop = Mathf.Clamp(entry.SeatHeight - pelvisRest.y, -0.5f, -0.1f);
+                float w = Mathf.SmoothStep(0f, 1f, sitW);
+                for (int i = 0; i < 2; i++)
+                {
+                    float sitHip = -84f + (i == 0 ? 4f : -2f), sitKnee = 82f + (i == 0 ? -6f : 4f);
+                    hipA[i] = Mathf.Lerp(hipA[i], sitHip, w);
+                    kneeA[i] = Mathf.Lerp(kneeA[i], sitKnee, w);
+                    ankleA[i] = Mathf.Lerp(ankleA[i], -(sitHip + sitKnee) + 6f, w);
+                    spread[i] = Mathf.Lerp(spread[i], 7f, w);
+                    hipSwing[i] *= 1f - w;
+                }
+                drop = Mathf.Lerp(drop, seatDrop, w);
+                swayX *= 1f - w;
+                roll *= 1f - w;
+                lean = Mathf.Lerp(lean, -10f, w);
+                headPitch = Mathf.Lerp(headPitch, 9f, w);
+                pelvisYaw *= 1f - w;
+                spineYaw *= 1f - w;
+                if (w > 0.5f) locomotion = false;
             }
 
             // Al caer de alto: rodillas y caderas se doblan y el tronco se echa adelante para amortiguar.
@@ -607,7 +639,7 @@ namespace GTAChiraq
                 legsW = moveBlend;
                 // Apuntando o en cobertura, el tronco y los brazos siguen siendo los de apuntar (IK a la pistola).
                 torsoW = aiming || inCover ? 0.3f * moveBlend : moveBlend;
-                armsW = aiming || inCover || (combat && combat.Punching) || (entry && entry.Forcing) || (search && search.Searching) ? 0f : moveBlend;
+                armsW = aiming || inCover || (combat && combat.Punching) || boarding || (search && search.Searching) ? 0f : moveBlend;
             }
             else if (inAir && clipJumpDown)
             {
@@ -704,7 +736,7 @@ namespace GTAChiraq
             float runLean = aiming || inCover || crouched || climbing || dead ? 0f : moveBlend * 6f * jogBlend * (1f - sprintBlend); // al esprintar manda el clip ("Sprint Forward" ya va echado; v13)
             Blend(spine, hitReaction.Spine * Mix(Bone.Spine, Quaternion.Euler(lean, spineYaw, spineRoll), torsoW) * Quaternion.Euler(runLean, 0f, 0f), kTorso);
             // La cabeza: casi nivelada y mirando al frente, contra el giro y la caída del tronco; quieto, mira alrededor.
-            float headYaw = -(pelvisYaw + spineYaw) + lookYaw;
+            float headYaw = -(pelvisYaw + spineYaw) + lookYaw + (entry ? entry.GlanceYaw : 0f);
             if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, headYaw, headRoll), torsoW * 0.6f) * Quaternion.Euler(-0.8f * runLean, 0f, 0f), kTorso);
             // Las piernas no se mueven de sitio con la pelvis: compensan su desplazamiento y su caída.
             float legComp = -Mathf.Asin(Mathf.Clamp(swayX / 0.86f, -0.5f, 0.5f)) * Mathf.Rad2Deg - roll;
@@ -720,9 +752,18 @@ namespace GTAChiraq
 
             // Pies en el suelo (bordillos, escalones, cuestas): en el suelo y haciendo lo suyo; en el aire, escalando,
             // muerto o en un clip de acción (subir al coche, asesinato), no.
-            footIk?.Apply(grounded && !inAir && !climbing && !dead && !deathClip && !InAction && !(entry && entry.Entering) ? 1f : 0f, dt);
+            footIk?.Apply(grounded && !inAir && !climbing && !dead && !deathClip && !InAction && sitW < 0.01f && !(entry && entry.IsDriving) ? 1f : 0f, dt);
 
             // ---------- Brazos: primero la pose de movimiento (FK) y encima el IK de lo que haga con las manos ----------
+            // Abriendo o cerrando una puerta con bisagras: la mano del lado del tirador va a él (la muñeca, algo antes).
+            reachingDoor = !boarding && !dead && HingedDoor.PlayerReach(out reachPoint);
+            if (reachingDoor)
+            {
+                reachHand = Vector3.Dot(reachPoint - transform.position, transform.right) >= 0f ? 1 : 0;
+                var back = transform.position - reachPoint;
+                back.y = 0f;
+                reachPoint += back.normalized * 0.07f;
+            }
             bool carryPistol = CarryingLoweredPistol();
             // Las de dos manos (subfusil, AK corta, recortada) no van en una mano: cruzadas delante del cuerpo, cañón
             // abajo; corriendo, sobre el pecho con el cañón arriba. Van con la columna (botan con ella) y las dos manos
@@ -849,6 +890,7 @@ namespace GTAChiraq
             }
 
             UpdateFingers(dead, carryPistol, dt);
+            UpdateTool();
 
             // Pivote de la pistola al apuntar (para el combate): a la altura del hombro derecho, sea cual sea la pose.
             if (shoulder[1])
@@ -858,10 +900,59 @@ namespace GTAChiraq
             }
         }
 
+        // La mano que va al tirador de una puerta con bisagras (HingedDoor), y dónde.
+        bool reachingDoor;
+        int reachHand;
+        Vector3 reachPoint;
+        Transform tool;
+
+        /// <summary>
+        /// El destornillador con el que se fuerza la cerradura del coche (2026-12-03): en el puño derecho, con la punta hacia
+        /// la cerradura. Solo se ve mientras se fuerza.
+        /// </summary>
+        void UpdateTool()
+        {
+            bool show = entry && entry.Forcing && hand[1] && !(vitals && vitals.Dead);
+            if (!show)
+            {
+                if (tool && tool.gameObject.activeSelf) tool.gameObject.SetActive(false);
+                return;
+            }
+            if (!tool) tool = BuildTool();
+            if (!tool.gameObject.activeSelf) tool.gameObject.SetActive(true);
+            var grip = hand[1].TransformPoint(GripCenter(1));
+            var aim = entry.ForceHandle - grip;
+            tool.SetPositionAndRotation(grip, aim.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(aim) : hand[1].rotation);
+        }
+
+        Transform BuildTool()
+        {
+            var root = new GameObject("Destornillador").transform;
+            root.SetParent(model, false);
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            void Piece(string name, Vector3 pos, Vector3 scale, Color color)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                go.name = name;
+                Destroy(go.GetComponent<Collider>());
+                go.layer = model.gameObject.layer;
+                go.transform.SetParent(root, false);
+                go.transform.SetLocalPositionAndRotation(pos, Quaternion.Euler(90f, 0f, 0f));
+                go.transform.localScale = scale;
+                var r = go.GetComponent<Renderer>();
+                if (shader) r.material = new Material(shader) { color = color };
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Piece("Mango", new Vector3(0f, 0f, -0.01f), new Vector3(0.03f, 0.055f, 0.03f), new Color(0.75f, 0.55f, 0.08f));
+            Piece("Punta", new Vector3(0f, 0f, 0.1f), new Vector3(0.008f, 0.06f, 0.008f), new Color(0.6f, 0.6f, 0.62f));
+            root.gameObject.layer = model.gameObject.layer;
+            return root;
+        }
+
         /// <summary>Lleva la pistola bajada (no apunta, no recarga, no pega): va en la mano y el brazo se balancea.</summary>
         bool CarryingLoweredPistol()
             => pistol && pistol.gameObject.activeInHierarchy && combat && !combat.WeaponRaised && !combat.Reloading && !combat.Punching
-               && !(entry && entry.Forcing) && !(vitals && vitals.Dead);
+               && !(entry && (entry.Boarding || entry.IsDriving) && entry.Current != VehicleEntry.Stage.Approach) && !(vitals && vitals.Dead);
 
         Vector3 GripCenter(int i) => poser ? poser.GripCenter(i) : HandPoser.DefaultGripCenter;
 
@@ -891,7 +982,9 @@ namespace GTAChiraq
                 FingerPose pose = loose;
                 if (dead) pose = new FingerPose(0f, 0f, 0f, 0.3f);
                 else if (climb && climb.Climbing && handIk[i]) pose = FingerPose.Edge;
-                else if (entry && entry.Forcing) pose = FingerPose.Handle;
+                else if (entry && entry.Forcing) pose = i == 1 ? FingerPose.Fist : FingerPose.Edge; // el destornillador; la otra, apoyada
+                else if (handIk[i] && entry && (entry.Boarding || entry.IsDriving)) pose = FingerPose.Handle;   // tirador, marco, volante
+                else if (handIk[i] && reachingDoor) pose = FingerPose.Handle;
                 else if (combat && combat.Punching && combat.WeaponId == null) pose = FingerPose.Fist;
                 else if (boxing) pose = FingerPose.Fist;
                 else if (armed && i == 1)
@@ -961,21 +1054,17 @@ namespace GTAChiraq
                 return true;
             }
 
-            // Forzar la puerta: la izquierda en el tirador y la derecha arriba, en el marco de la ventanilla; a cada
-            // tirón las dos tiran hacia fuera de la chapa (la puerta cede un poco y vuelve).
-            if (entry && entry.Forcing && !entry.Aligning)
+            // Con el coche (subir, bajar, forzar, al volante): VehicleEntry dice dónde va cada mano.
+            if (entry && entry.HandGoal(i, out target)) return true;
+            if (entry && (entry.Boarding || entry.IsDriving) && entry.Current != VehicleEntry.Stage.Approach) return false;
+
+            // Abriendo o cerrando una puerta de casa (HingedDoor): la mano del lado del tirador, a él.
+            if (reachingDoor && i == reachHand)
             {
-                var n = entry.ForceNormal;
-                var along = Vector3.Cross(Vector3.up, n).normalized; // a lo largo de la chapa
-                float pull = entry.Pull;
-                var handle = entry.ForceHandle + n * (0.05f + 0.06f * pull);
-                target = i == 0 ? handle + along * 0.05f
-                    : handle + Vector3.up * 0.3f - along * 0.18f + n * 0.02f;
-                target += Vector3.up * (Mathf.Sin(t * 23f + i) * 0.008f); // tiembla del esfuerzo
-                // La muñeca, no la palma: se retrasa la mano hacia el cuerpo.
-                target += n * 0.07f;
+                target = reachPoint;
                 return true;
             }
+
             if (!combat) return false;
 
             // Puñetazos: el puño sale de la guardia hacia delante; la otra mano protege la cara.

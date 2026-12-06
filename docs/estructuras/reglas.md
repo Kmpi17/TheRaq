@@ -52,3 +52,9 @@
 
 - Dos cosas que se usan con F no van a menos de ~1 m una de otra si no se usan desde sitios distintos: gana la más cercana y la que tienes delante (`Interactable.FindNearest`), y con 0.5 m al ir a una salía la otra (pasó con el ascensor y la caja fuerte del piso). El punto del aviso va delante del mueble, donde se pone el jugador, y con suelo libre alrededor.
 - `InteractionReachPlayTests` lo comprueba en toda la escena (suelo libre a su alcance y que desde algún sitio gane la suya) y apunta las parejas que se pisan: pásalo al añadir algo con F.
+
+## Puertas que se abren (2026-12-03)
+- **Las puertas giran sobre sus bisagras** (petición del usuario): nunca desaparecen, se desplazan ni salen volando. La hoja cuelga de un pivote en el canto de las bisagras (`HingedLeaf` en el generador) y abre siempre hacia dentro; la que se revienta a patadas gira de golpe contra la pared y rebota (`BreachDoor`), y lo que salta es el cerrojo y la tranca.
+- **Las bisagras van del lado de la pared más cercana**, para que la hoja abierta quede contra la fachada y no barra puestos de NPC, muebles ni la escalera; en los pisos trap, del lado donde la hoja no tapa el vano de un cuarto. Al poner una puerta nueva, mira qué hay en el cuarto de vuelta de la hoja (su ancho desde la bisagra).
+- Las hojas que giran quedan **fuera del bake** de la malla (`NavMeshModifier.ignoreFromBuild`) y fuera del static batching (`MarkStatic`); su collider solo está con la puerta cerrada. Las que se patean, además, cortan la malla cerradas (`NavMeshObstacle`).
+- **Coches:** la puerta del conductor es una pieza aparte (`PuertaConductor`, bisagra en la junta delantera) con su hueco oscuro detrás; nada del coche se teletransporta al subir o bajar (`CarDoor`, `VehicleEntry`).

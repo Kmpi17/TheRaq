@@ -240,6 +240,29 @@ namespace GTAChiraq
         public static AudioClip CarDoor() => Make("Puerta", 0.3f, 12,
             (t, n) => (Mathf.Sin(t * 2f * Mathf.PI * 95f) * 0.8f + n * 0.4f) * Mathf.Exp(-t * 22f) * Mathf.Clamp01(t * 400f));
 
+        /// <summary>Puerta de coche que se abre: el clac del cierre al soltarse, más agudo y flojo que el portazo.</summary>
+        public static AudioClip CarDoorOpen() => Make("PuertaCocheAbrir", 0.18f, 24,
+            (t, n) => (Mathf.Sin(t * 2f * Mathf.PI * 420f) * 0.4f + n * 0.5f) * Mathf.Exp(-t * 45f) * Mathf.Clamp01(t * 600f) * 0.7f);
+
+        /// <summary>Bisagra de una puerta de casa al abrir: un chirrido corto que sube de tono.</summary>
+        public static AudioClip DoorCreak() => Make("Bisagra", 0.4f, 22, (t, n) =>
+        {
+            float f = 380f + 260f * t / 0.4f + Mathf.Sin(t * 70f) * 30f;
+            return (Mathf.Sin(t * 2f * Mathf.PI * f) * 0.25f + n * 0.05f) * Mathf.Sin(Mathf.Clamp01(t / 0.4f) * Mathf.PI) * 0.6f;
+        });
+
+        /// <summary>Puerta de casa que cierra: golpe de madera y el pestillo.</summary>
+        public static AudioClip DoorLatch() => Make("Pestillo", 0.3f, 23, (t, n) =>
+            (Mathf.Sin(t * 2f * Mathf.PI * 120f) * 0.7f * Mathf.Exp(-t * 25f) + n * 0.5f * Mathf.Exp(-t * 60f)
+             + (t > 0.06f ? Mathf.Sin(t * 2f * Mathf.PI * 1800f) * 0.25f * Mathf.Exp(-(t - 0.06f) * 120f) : 0f)) * Mathf.Clamp01(t * 500f));
+
+        /// <summary>Hurgando en una cerradura de coche: rasguños metálicos sueltos.</summary>
+        public static AudioClip LockScratch() => Make("Cerradura", 0.35f, 25, (t, n) =>
+        {
+            float grain = Mathf.Abs(Mathf.Sin(t * 2f * Mathf.PI * 23f)) > 0.7f ? 1f : 0.2f;
+            return (n * 0.35f * grain + Mathf.Sin(t * 2f * Mathf.PI * 2600f) * 0.08f * grain) * Mathf.Sin(Mathf.Clamp01(t / 0.35f) * Mathf.PI);
+        });
+
         // ---------- Cosas que se rompen ----------
 
         /// <summary>Poste o señal de metal que se dobla y cae: golpe metálico con su vibración.</summary>

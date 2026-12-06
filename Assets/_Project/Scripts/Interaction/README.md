@@ -1,42 +1,47 @@
-# Interaction: `VehicleEntry.cs`
+# Interaction: `VehicleEntry.cs`, puertas (`HingedDoor.cs`, `DoorMath.cs`) y F a pie
 
-Va en el **jugador**. Gestiona subir y bajar de los coches con `Interact` (F).
+## Subir y bajar del coche (`VehicleEntry.cs`, rehecho el 2026-12-03)
 
-## Flujo
-- **A pie**: cada fotograma, `FindNearest` busca el `VehicleController` libre más cercano dentro de `enterRange` (3.5 m) en `VehicleController.All` (`Nearby`, para el aviso del HUD).
-  - **F** con un coche abierto (el del jugador, o uno ya robado): `EnterVehicle`.
-  - **F** con un coche ajeno (`VehicleLock` cerrado): empieza a **forzar la puerta** (`Forcing`, `ForceProgress`). Bloquea el movimiento, se coloca frente a la puerta del conductor en 0,35 s (`Aligning`, el tiempo no cuenta hasta entonces) y forcejea a tirones con las manos en el tirador (`ForceHandle`, `ForceNormal`, `Pull`; animación en `Scripts/Player/Docs/animacion.md`). Hay que **mantener F** los `forceSeconds` del coche (2.5 s); suena un traqueteo. Si se suelta F, se abre el inventario, se muere o alguien se lleva el coche, se pierde lo forzado. Al terminar, la cerradura queda abierta para siempre, a veces salta la alarma (35 %, 10 s) y entra.
-- **F conduciendo**: llama a `ExitVehicle`.
-- **Con animación** (2026-11-28): con F (y al acabar de forzar) no se entra de golpe: el jugador se pone en la puerta de cara al coche y hace el tramo de sentarse de «Entering Car» (0.42–0.6 del clip, en `EnterSeconds` 0.85 s, `Entering`) y entonces llama a `EnterVehicle`; al bajar con F hace el de levantarse de «Exiting Car» (0.3–0.6, `ExitSeconds` 0.75 s) sin poder andar. Sin los clips, como antes. `EnterVehicle`/`ExitVehicle` llamados a mano (tests, misiones) siguen siendo instantáneos. También añade `CarRadio` al jugador.
+Va en el **jugador**. Sube y baja de los coches con `Interact` (F) por la **puerta del conductor de verdad** (`Scripts/Vehicles/CarDoor.cs`). Petición del usuario: antes se teletransportaba a la puerta, el clip «Entering Car» lo elevaba, flotaba y aparecía sentado; y al forzar salía mirando hacia atrás o metido en el coche. Ahora todas las posiciones salen del coche en cada fotograma y no se usan esos clips. Detalle de las poses en [`Scripts/Player/Docs/coche-y-puertas.md`](../Player/Docs/coche-y-puertas.md).
 
-### `EnterVehicle(vehicle)`
-No hace nada si ya está conduciendo o si el coche tiene conductor. Si no:
-1. Marca el coche con `vehicle.SetDriver(true)`.
-2. Desactiva el `CharacterController`, el `PlayerMovement` y todos los `Renderer` hijos. El GameObject **sigue activo** para poder detectar F y salir.
-3. Emparenta el jugador al coche en la posición (0,0,0) local.
-4. Cambia la cámara con `followCamera.SetTarget(vehicle, Vehicle)`.
+### Etapas (`Stage`, `Current`, `StageT`, `StageTime`)
+| Etapa | Qué hace | Duración |
+|---|---|---|
+| `Approach` | Anda (2.3 m/s, con el `CharacterController`: choca) hasta `CarDoor.StandToOpen`, junto al canto de la puerta. Si está al otro lado o delante/detrás, rodea el coche por las esquinas (`CarDoor.Corner`, a 0.75 m de la chapa). Si no avanza en 0.7 s (algo tapa el lado del conductor), lo deja y el HUD dice «No hay sitio junto a la puerta del conductor» (`BlockedAt`) | lo que ande |
+| `Force` | Solo si el coche es ajeno (`VehicleLock` cerrado) y con F mantenido: fuerza la cerradura (`VehicleLock.Force`). Soltar F (o el menú, morir) lo corta y se pierde lo forzado | `forceSeconds` (2.5 s) |
+| `Open` | La izquierda al tirador; da un paso atrás rápido a `StandAside` (fuera del barrido) y la puerta se abre detrás de la mano (smoothstep, 68°) | 0.7 s |
+| `StepIn` | Se mete en el hueco (`StandInOpening`), de cara al coche | 0.35 s |
+| `Sit` | Sin cápsula y emparentado al coche: baja la cadera (`SitBlend`) girándose hacia delante, se desliza al asiento (`SeatRoot`) agarrado al marco del techo | 0.7 s |
+| `Close` | Tira del marco de la ventanilla (`InnerPullWorld`) y la puerta se cierra con rebote (`DoorMath.Close`); entonces `EnterVehicle`: portazo, volante y cámara de coche | 0.45 s |
+| `Seated` | Conduciendo. El cuerpo no se ve, pero el animador sigue con la pose de sentado (manos al volante, que giran con él) para que al bajar no haya saltos | — |
+| `ExitOpen` | Renderers encendidos, sentado; la izquierda empuja la puerta | 0.45 s |
+| `ExitOut` | Gira hacia fuera, se desliza al hueco y se levanta; al final, cápsula y sin padre | 0.7 s |
+| `ExitStep` | Sale del barrido de la puerta a `StandToClose`, de cara a ella | 0.35 s |
+| `ExitClose` | La empuja con la derecha (`OuterPushWorld`); portazo | 0.45 s |
 
-### `ExitVehicle()`
-1. Marca el coche con `SetDriver(false)`, con lo que queda frenado.
-2. Desemparenta al jugador y lo coloca en `vehicle.ExitPoint`, solo con el yaw.
-3. Reactiva el control a pie y los renderers.
-4. Devuelve la cámara al jugador en modo `OnFoot`.
+- **F** a pie con un coche cerca: `BeginBoarding` (abierto: la secuencia entera con un toque; cerrado: con F mantenido, `Approach` + `Force`). **F** conduciendo: `ExitAnimated`. Si el coche va a más de 3 m/s, está volcado o no cabe el jugador junto a la puerta (`Physics.CheckCapsule`), sale de golpe por `ExitPoint` como antes.
+- Se corta (`Abort`) al morir, si el coche se lo lleva otro o soltando F mientras va a forzar: queda de pie fuera, con la cápsula y la puerta cerrada.
+- `HandGoal(mano, out muñeca)`: dónde va cada mano en cada etapa (tirador, cerradura, marco, volante). `ForceRhythm` (puro): rachas de hurgar y pausas en las que prueba el tirador. `GlanceYaw`: forzando, mira por encima del hombro de vez en cuando.
+- Compatibles con lo de antes: `Forcing` (etapa `Force`), `Aligning` (`Approach` para forzar), `ForceProgress`, `ForceHandle` (la cerradura), `ForceNormal`, `Entering`, `Nearby`, `Boarding` (subiendo o bajando).
+- `BoardAnimated(coche)` y `ExitAnimated()`: la secuencia sin teclado (tests). `EnterVehicle`/`ExitVehicle`: instantáneos (tests, misiones): `EnterVehicle` sienta al jugador en `SeatRoot` si el coche tiene `CarDoor`.
+- Mientras sube o baja, `PlayerCombat` no apunta ni pega (`CanAct`) y el HUD no da avisos (salvo la barra de forzar, también de camino).
 
-## API pública
-- `CurrentVehicle`, `IsDriving`
-- `EnterVehicle(VehicleController)`, `ExitVehicle()`
-- `static FindNearest(Vector3 from, IEnumerable<VehicleController>, float range)`: es pura, se puede testear sin escena.
+### `EnterVehicle(vehicle)` / `ExitVehicle()`
+`EnterVehicle`: `SetDriver(true)`, apaga `CharacterController`, `PlayerMovement` y los `Renderer`, emparenta al coche (en el asiento) y pone la cámara de coche. `ExitVehicle`: `SetDriver(false)`, desemparenta, lo pone en `vehicle.ExitPoint` (solo con el yaw), enciende el control a pie y devuelve la cámara.
 
-`followCamera` se busca con `FindAnyObjectByType<ThirdPersonCamera>()` si no está asignada.
+`static FindNearest(from, candidates, range)`: el coche libre más cercano (pura). `followCamera` se busca con `FindAnyObjectByType<ThirdPersonCamera>()` si no está asignada.
 
-## Limitaciones conocidas (prototipo)
-- No comprueba si el `ExitPoint` está dentro de una pared.
-- No hay animación de entrar o salir, ni puertas.
-- La búsqueda recorre `VehicleController.All` cada fotograma (unos 50 coches). Con mucho tráfico convendrá un `OverlapSphere` o una rejilla.
-- Robar no tiene consecuencias todavía (no hay policía ni testigos); la alarma solo suena.
+### Limitaciones
+- Solo se sube por la puerta del conductor (no hay pasajeros ni se pasa por el asiento del copiloto).
+- La puerta abierta no choca con nada: si el coche está pegado a una pared, la hoja la atraviesa (el jugador no: si no cabe, no sube).
+- La búsqueda recorre `VehicleController.All` cada fotograma.
 
-## Bloqueos
-No se sube al coche con el inventario abierto (`GameUi.MenuOpen`) ni con `PlayerMovement.Locked` (escalando, en cobertura o muerto). Al subir se apaga el CharacterController: la cobertura se suelta sola y el combate, la escalada y el HUD de mira dejan de actuar.
+## Puertas con bisagras (`HingedDoor.cs`, `DoorMath.cs`, 2026-12-03)
+Petición del usuario: las puertas de las trap houses tienen que girar sobre sus bisagras hacia el lado que toque, rápido y natural, sin desaparecer ni desplazarse, y con transición entre abrir, entrar y cerrar.
+- `HingedDoor` (`Interactable`): la hoja cuelga de un pivote en el canto de las bisagras (`Configure(pivote, ángulo, dirección de la hoja, ancho, hacia dentro, casa, radio)`, lo pone el generador) y abre siempre hacia dentro. **F** abre o cierra: el jugador se para 0.4 s de cara al tirador y alarga la mano (`PlayerReach`, lo pinta `PlayerAnimator`); si está dentro, en el barrido de la hoja, da un paso al lado (`DoorNudge`, se añade solo al jugador). La hoja va 0.12 s por detrás de la mano.
+- Abierta por el jugador, **se cierra sola** cuando ha pasado al otro lado y se ha alejado del vano (0.6 s libre); si no pasa, se queda abierta hasta F o hasta que se aleja 8 m. Los NPC (capa 7 con la cápsula a menos de 0.75 m del centro del vano; el vendedor de la entrada está a 1.27 m y no la sujeta) la abren al llegar y se cierra 1.5 s después de irse. Abrirla hace un ruido flojo para la trap house (`TrapHouse.Noise`).
+- Collider de la hoja solo con la puerta cerrada; chirrido al abrir y pestillo al cerrar (`ProceduralSfx.DoorCreak`, `DoorLatch`).
+- `DoorMath` (puro, tests en `DoorTests`): `Open` (sale deprisa y se pasa un 6 % del tope), `Close` (acelera y rebota contra el marco), `Slam` (patada: al tope en 0.12 s y dos rebotes) y `SignedOpenAngle` (signo del giro para que una hoja abra hacia un lado).
 
 ## `Interactable.cs` y `PlayerInteractor.cs`
 Cosas que se usan con F a pie, aparte de los coches (ascensor, armario, caja fuerte: ver `Scripts/Home/`).

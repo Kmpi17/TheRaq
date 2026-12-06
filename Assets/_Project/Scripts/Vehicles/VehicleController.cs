@@ -91,9 +91,10 @@ namespace GTAChiraq
             if (body) SetupWheels();
         }
 
-        public void SetDriver(bool hasDriver)
+        /// <summary>Con o sin conductor. <paramref name="doorSound"/>: el portazo (al bajar con la secuencia, suena al cerrar).</summary>
+        public void SetDriver(bool hasDriver, bool doorSound = true)
         {
-            if (hasDriver != HasDriver && Application.isPlaying) PlayDoor();
+            if (doorSound && hasDriver != HasDriver && Application.isPlaying) PlayDoor();
             HasDriver = hasDriver;
             if (hasDriver) Wake();
         }
@@ -417,6 +418,12 @@ namespace GTAChiraq
             s.dopplerLevel = 0f;
             s.volume = 0f;
             return s;
+        }
+
+        /// <summary>El portazo de la puerta del conductor (lo usa <see cref="CarDoor"/> al cerrarse).</summary>
+        public void PlayDoorSound()
+        {
+            if (Application.isPlaying) PlayDoor();
         }
 
         void PlayDoor()

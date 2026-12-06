@@ -143,7 +143,8 @@ namespace GTAChiraq
             flash.enabled = false;
         }
 
-        bool CanAct => controller.enabled && !GameUi.MenuOpen && !(vitals && vitals.Dead) && !(climb && climb.Climbing);
+        // Subiendo, bajando o forzando un coche no se apunta ni se pega (las manos están en la puerta).
+        bool CanAct => controller.enabled && !GameUi.MenuOpen && !(vitals && vitals.Dead) && !(climb && climb.Climbing) && !(entry && entry.Boarding);
 
         void Update()
         {

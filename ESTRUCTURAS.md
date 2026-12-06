@@ -13,7 +13,7 @@ Este archivo es solo el **índice**. El contenido está separado por tema en [`d
 | [referencias.md](docs/estructuras/referencias.md) | Tabla de imágenes de `img/estructures/` y qué se toma de cada una | Al mirar las referencias o añadir una imagen |
 | [calles.md](docs/estructuras/calles.md) | Nombres de las calles y detalle vial (semáforos, STOP, pasos de cebra, cables, alcantarillado) | Al crear o cambiar una calle, y al diseñar una zona nueva |
 | [catalogo.md](docs/estructuras/catalogo.md) | Catálogo de estructuras con medidas | Al crear o cambiar un tipo de edificio o prop |
-| [peticiones.md](docs/estructuras/peticiones.md) | Registro con fecha de lo pedido sobre el mundo | Al anotar una petición nueva; para no repetir errores |
+| [peticiones.md](docs/estructuras/peticiones.md) | Registro con fecha de lo pedido sobre el mundo (índice; los archivos por fechas en `peticiones/`) | Al anotar una petición nueva; para no repetir errores |
 | [pendiente.md](docs/estructuras/pendiente.md) | Pendiente e ideas | Al planear trabajo nuevo |
 
 ## Zonas (`docs/estructuras/zonas/`)
@@ -42,6 +42,6 @@ Gente y facciones de cada zona: [NPCS.md](NPCS.md).
 
 ## Cómo se actualiza
 
-- Petición o comentario sobre el mundo → una línea con fecha en `peticiones.md` y el cambio en la ficha de la zona (o en `reglas.md` si es una regla general).
+- Petición o comentario sobre el mundo → una línea con fecha en el último archivo de `peticiones/` y el cambio en la ficha de la zona (o en `reglas.md` si es una regla general).
 - Zona nueva → ficha nueva en `zonas/`, fila en la tabla de arriba, su sitio en `mapa.md` y el plano regenerado.
 - Imagen de referencia nueva → fila en `referencias.md`.

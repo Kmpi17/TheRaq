@@ -309,6 +309,7 @@ namespace GTAChiraq
             var population = NpcPopulation.Instance;
             if (!population) return;
             if (crew.Count > 0) return; // ya estaban fuera (no debería)
+            if (vehicle) CarDoor.For(vehicle).Pulse(); // la puerta del conductor se abre y se cierra al bajar
             for (int i = 0; i < crewSize; i++)
             {
                 var side = i == 0 ? -1f : 1f;
@@ -325,6 +326,7 @@ namespace GTAChiraq
         {
             if (!crew.Remove(cop)) return;
             boarded++;
+            if (vehicle) CarDoor.For(vehicle).Pulse();
             Destroy(cop.gameObject);
         }
 

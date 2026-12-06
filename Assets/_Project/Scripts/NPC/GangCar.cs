@@ -169,6 +169,7 @@ namespace GTAChiraq
             bailed = true;
             vehicle.SetAutoInput(Vector2.zero, true);
             if (!population) return;
+            if (vehicle) CarDoor.For(vehicle).Pulse();
             for (int i = 0; i < crewSize; i++)
             {
                 float s = i % 2 == 0 ? 1f : -1f;

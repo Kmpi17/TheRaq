@@ -181,22 +181,37 @@ namespace GTAChiraq.Editor
         }
 
         /// <summary>
-        /// Hoja de puerta que se patea (<see cref="BreachDoor"/>): un objeto vacío con la tabla (con collider) y lo que lleve
-        /// pegado como hijos, que salen volando juntos. Corta la malla de navegación mientras está cerrada
-        /// (<see cref="NavMeshObstacle"/>) y no entra en el horneado (<see cref="NavMeshModifier"/>).
+        /// Puerta con bisagras (2026-12-03): un pivote en el canto de las bisagras (<c>Bisagras</c>, a un lado del vano según
+        /// <paramref name="hingeSide"/>: −1 izquierda, +1 derecha, en el espacio de <paramref name="parent"/>) con la hoja
+        /// (<c>Hoja</c>: la tabla con collider y lo que lleve pegado como hijos) y tres pernios a la vista. Abre girando
+        /// el pivote (<see cref="HingedDoor"/>, <see cref="BreachDoor"/>), nunca desplazándose. No entra en el horneado de
+        /// la malla (<see cref="NavMeshModifier"/>); con <paramref name="obstacle"/>, la corta mientras está cerrada
+        /// (<see cref="NavMeshObstacle"/>: las que se patean). <paramref name="localBase"/> es el centro de la hoja a ras de
+        /// suelo. Devuelve el pivote; la hoja sale en <paramref name="leaf"/>.
         /// </summary>
-        static Transform BreachLeaf(Transform doorGo, Vector3 localBase, float width, float height, float thickness, Material material)
+        static Transform HingedLeaf(Transform parent, Vector3 localBase, float width, float height, float thickness, Material material,
+            float hingeSide, bool obstacle, out Transform leaf)
         {
-            var leaf = Node(doorGo, "Hoja", localBase);
+            var hinge = Node(parent, "Bisagras", localBase + new Vector3(hingeSide * width / 2f, 0f, 0f));
+            leaf = Node(hinge, "Hoja", new Vector3(-hingeSide * width / 2f, 0f, 0f));
             Box("Tabla", leaf, new Vector3(0f, height / 2f, 0f), new Vector3(width, height, thickness), material);
-            var obstacle = leaf.gameObject.AddComponent<NavMeshObstacle>();
-            obstacle.shape = NavMeshObstacleShape.Box;
-            obstacle.center = new Vector3(0f, height / 2f, 0f);
-            obstacle.size = new Vector3(width, height, Mathf.Max(0.2f, thickness));
-            obstacle.carving = true;
-            leaf.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-            return leaf;
+            var steel = PrepareTrapMats().Steel;
+            foreach (float y in new[] { 0.25f, height / 2f, height - 0.25f })
+                Box("Pernio", hinge, new Vector3(0f, y, 0f), new Vector3(0.03f, 0.1f, thickness + 0.02f), steel, collider: false);
+            if (obstacle)
+            {
+                var block = leaf.gameObject.AddComponent<NavMeshObstacle>();
+                block.shape = NavMeshObstacleShape.Box;
+                block.center = new Vector3(0f, height / 2f, 0f);
+                block.size = new Vector3(width, height, Mathf.Max(0.2f, thickness));
+                block.carving = true;
+            }
+            hinge.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+            return hinge;
         }
+
+        /// <summary>Grados para que una hoja con la bisagra en <paramref name="hingeSide"/> abra hacia +Z local (dentro).</summary>
+        static float InwardSwing(float hingeSide, float degrees) => DoorMath.SignedOpenAngle(new Vector3(-hingeSide, 0f, 0f), Vector3.forward, degrees);
 
         /// <summary>Puesto de un ocupante: sitio que la población no usa (<see cref="NpcSpot"/> sin civiles ni grupos).</summary>
         static void PostAt(Transform parent, List<NpcSpot> posts, List<OccupantRole> roles, OccupantRole role, Vector3 at, float yaw, NpcActivity activity)
@@ -432,25 +447,37 @@ namespace GTAChiraq.Editor
             Box("PuertaBajoEscalera", g, new Vector3(stairInnerX - far * 0.01f, landing + 0.6f, zt - 0.7f), new Vector3(0.03f, 1.1f, 0.7f), m.Wood, collider: false);
             LootAt(g, house, loot, "BajoEscalera", new Vector3(stairInnerX - far * 0.5f, landing, zt - 0.7f), new Vector3(stairInnerX, landing + 0.6f, zt - 0.7f), LootSpot.Closet, tier);
 
-            // ---- Puerta: entreabierta (dificultad 1) o atrancada, que se patea ----
+            // ---- Puerta: cerrada sin llave (dificultad 1) o atrancada, que se patea ----
+            // Las dos giran sobre bisagras hacia dentro (2026-12-03). Las bisagras van del lado de la pared cercana, para que
+            // la hoja abierta quede contra la pared de la fachada y no barra el puesto del vendedor ni la escalera.
+            float hingeSide = far > 0f ? -1f : 1f;
             BreachDoor breach = null;
             if (tier >= 2)
             {
                 var doorGo = Node(root, "PuertaReventable", new Vector3(doorX, landing, s - 0.75f));
                 var leafMat = v == 1 ? m.Steel : plywood;
-                var leaf = BreachLeaf(doorGo, new Vector3(0f, 0.01f, 0.82f), doorW - 0.04f, doorH - 0.02f, 0.07f, leafMat);
-                // Ventanilla para vender (por fuera), cerrojo y la barra de 2×4 atravesada por dentro: salen volando con la hoja.
+                var hinge = HingedLeaf(doorGo, new Vector3(0f, 0.01f, 0.82f), doorW - 0.04f, doorH - 0.02f, 0.07f, leafMat, hingeSide, true, out var leaf);
+                // Ventanilla para vender (por fuera), cerrojo (del lado del canto) y la barra de 2×4 atravesada por dentro:
+                // el cerrojo y la barra saltan al reventarla.
                 Box("Ventanilla", leaf, new Vector3(0f, 1.3f, -0.04f), new Vector3(0.35f, 0.08f, 0.02f), m.Black, collider: false);
-                Box("Cerrojo", leaf, new Vector3(doorW / 2f - 0.15f, 1.05f, -0.045f), new Vector3(0.06f, 0.05f, 0.03f), m.Steel, collider: false);
+                Box("Cerrojo", leaf, new Vector3(-hingeSide * (doorW / 2f - 0.15f), 1.05f, -0.045f), new Vector3(0.06f, 0.05f, 0.03f), m.Steel, collider: false);
                 Box("Barra2x4", leaf, new Vector3(0f, 1.0f, 0.065f), new Vector3(doorW + 0.2f, 0.09f, 0.05f), m.Wood, collider: false);
                 breach = doorGo.gameObject.AddComponent<BreachDoor>();
-                breach.Configure(leaf, house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
+                breach.Configure(hinge, InwardSwing(hingeSide, 95f), house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
                 // Cámara de vigilancia sobre la puerta.
                 Primitive(PrimitiveType.Sphere, "CamaraPuerta", root, new Vector3(doorX + 0.7f, frameTop + 0.25f, s - 0.12f), new Vector3(0.18f, 0.12f, 0.18f), m.Black, keepCollider: false);
             }
             else
-                Box("PuertaAbierta", root, new Vector3(dl + 0.05f, landing + doorH / 2f, s + 0.27f + doorW / 2f), new Vector3(0.05f, doorH - 0.02f, doorW - 0.05f), plywood, collider: false)
-                    .transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            {
+                // Sin llave: F la abre (o se abre sola al pasar un NPC) y se cierra detrás.
+                var doorGo = Node(root, "PuertaCasa", new Vector3(doorX, landing, s + 0.12f));
+                var hinge = HingedLeaf(doorGo, new Vector3(0f, 0.01f, -0.05f), doorW - 0.04f, doorH - 0.02f, 0.05f, plywood, hingeSide, false, out var leaf);
+                Primitive(PrimitiveType.Sphere, "Pomo", leaf, new Vector3(-hingeSide * (doorW / 2f - 0.14f), 1.0f, -0.045f), new Vector3(0.06f, 0.06f, 0.06f), m.Steel, keepCollider: false);
+                Primitive(PrimitiveType.Sphere, "Pomo", leaf, new Vector3(-hingeSide * (doorW / 2f - 0.14f), 1.0f, 0.045f), new Vector3(0.06f, 0.06f, 0.06f), m.Steel, keepCollider: false);
+                Box("ParcheContrachapado", leaf, new Vector3(0f, 0.55f, -0.03f), new Vector3(doorW * 0.6f, 0.5f, 0.01f), m.Wood, collider: false);
+                doorGo.gameObject.AddComponent<HingedDoor>().Configure(hinge, InwardSwing(hingeSide, 92f), new Vector3(-hingeSide, 0f, 0f), doorW - 0.04f,
+                    root.TransformDirection(Vector3.forward), house, 1.6f);
+            }
 
             float y = landing;
             float faceFar = far > 0f ? 90f : 270f, faceNear = far > 0f ? 270f : 90f;
@@ -755,13 +782,16 @@ namespace GTAChiraq.Editor
 
             // La puerta del piso trap: cerrojos de más, mirilla, cámara y la luz por debajo.
             var doorGo = Node(corridor, "PuertaReventable", new Vector3(0f, 0f, CW - 0.8f));
-            var leaf = BreachLeaf(doorGo, new Vector3(0f, 0.01f, 0.9f), 1.66f, TrapLintel - 0.03f, 0.08f, spec.Variant == 1 ? m.Steel : m.DoorFlat);
+            // Bisagras del lado donde la hoja abierta no tapa nada: en la distribución de pasillo, contra la pared oeste
+            // del pasillo (donde el primer vano empieza más lejos); en la otra, del lado de la cocina, no del guardia.
+            float flatHinge = FlatIsRailroad(trapFlatCount) ? -sx : sx;
+            var flatHingeT = HingedLeaf(doorGo, new Vector3(0f, 0.01f, 0.9f), 1.66f, TrapLintel - 0.03f, 0.08f, spec.Variant == 1 ? m.Steel : m.DoorFlat, flatHinge, true, out var leaf);
             for (int i = 0; i < 3; i++)
-                Box("Cerrojo", leaf, new Vector3(0.45f, 1.3f - i * 0.15f, -0.05f), new Vector3(0.07f, 0.04f, 0.03f), m.Steel, collider: false);
+                Box("Cerrojo", leaf, new Vector3(-flatHinge * 0.45f, 1.3f - i * 0.15f, -0.05f), new Vector3(0.07f, 0.04f, 0.03f), m.Steel, collider: false);
             Primitive(PrimitiveType.Cylinder, "Mirilla", leaf, new Vector3(0f, 1.55f, -0.05f), new Vector3(0.03f, 0.02f, 0.03f), m.Steel, keepCollider: false)
                 .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var breach = doorGo.gameObject.AddComponent<BreachDoor>();
-            breach.Configure(leaf, house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
+            breach.Configure(flatHingeT, InwardSwing(flatHinge, 90f), house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
             Box("LuzBajoPuerta", corridor, new Vector3(0f, 0.01f, CW - 0.02f), new Vector3(1.1f, 0.015f, 0.04f), EmissiveMat("LuzBajoPuerta", new Color(0.6f, 0.3f, 1f), 3f), collider: false);
             Primitive(PrimitiveType.Sphere, "CamaraPuerta", corridor, new Vector3(0.9f, H - 0.12f, CW - 0.12f), new Vector3(0.18f, 0.12f, 0.18f), m.Black, keepCollider: false);
             GarbageBag(corridor, new Vector3(-1.3f, 0f, CW - 0.45f), rng);

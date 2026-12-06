@@ -695,8 +695,9 @@ namespace GTAChiraq.Editor
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
-                // Lo que un coche puede tumbar (o una patada, las puertas de las trap houses) tiene que poder moverse: fuera del static batching.
-                if (t.GetComponentInParent<BreakableProp>(true) || t.GetComponentInParent<GTAChiraq.BreachDoor>(true))
+                // Lo que un coche puede tumbar y las puertas que giran (las que se patean y las de bisagras) tienen que poder
+                // moverse: fuera del static batching.
+                if (t.GetComponentInParent<BreakableProp>(true) || t.GetComponentInParent<GTAChiraq.BreachDoor>(true) || t.GetComponentInParent<GTAChiraq.HingedDoor>(true))
                 {
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
                     continue;
