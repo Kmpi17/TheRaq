@@ -4,8 +4,9 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>
-    /// Inventario del jugador: casillas (<see cref="Inventory"/>), dinero, arma equipada y balas en el cargador de cada
-    /// arma. Tab abre el panel (cámara lenta y cursor libre), donde se usa, equipa o tira cada objeto con el ratón.
+    /// Inventario del jugador: casillas (<see cref="Inventory"/>), dinero y arma equipada. Cada arma lleva en su casilla
+    /// sus balas, su suciedad y sus piezas (<see cref="WeaponState"/>), así que dos armas iguales no comparten
+    /// cargador; la equipada es una casilla concreta. Tab abre el panel (cámara lenta y cursor libre), donde se usa, equipa o tira cada objeto con el ratón.
     /// La rueda del ratón (o la cruceta) cambia entre puños y las armas que se llevan.
     /// </summary>
     public sealed class PlayerInventory : MonoBehaviour
@@ -16,7 +17,6 @@ namespace GTAChiraq
         [SerializeField] int startingMoney = 150;
         [SerializeField] float slowMotionScale = 0.2f;
 
-        readonly Dictionary<string, int> magazines = new();
         Health health;
         PlayerVitals vitals;
         CharacterController controller;
@@ -38,10 +38,15 @@ namespace GTAChiraq
         /// </summary>
         public static bool InfiniteMoney;
         public const int CheatMoney = 999999;
-        public string EquippedId { get; private set; } // null: puños
+        int equippedSlot = -1;
+        string equippedId;
+
+        /// <summary>Casilla del arma en la mano (−1: puños). Deja de valer si en esa casilla ya no está esa arma.</summary>
+        public int EquippedSlot => equippedSlot >= 0 && equippedSlot < Items.SlotCount && Items[equippedSlot].Id == equippedId ? equippedSlot : -1;
+        public string EquippedId => EquippedSlot >= 0 ? equippedId : null; // null: puños
         public bool IsOpen { get; private set; }
 
-        public ItemDef EquippedWeapon => EquippedId != null && Items.Has(EquippedId) ? ItemCatalog.Get(EquippedId) : null;
+        public ItemDef EquippedWeapon => EquippedId != null ? ItemCatalog.Get(EquippedId) : null;
         public string Message => Time.unscaledTime < messageUntil ? message : null;
 
         void Awake()
@@ -57,7 +62,7 @@ namespace GTAChiraq
                 Items.Add(parts[0], n);
             }
             Money = startingMoney;
-            foreach (var w in Items.Weapons()) magazines[w.Id] = w.MagazineSize; // las armas iniciales vienen cargadas
+            foreach (int slot in Items.WeaponSlots()) SetMagazineAt(slot, Items[slot].Def.MagazineSize); // las armas iniciales vienen cargadas
         }
 
         void OnDisable()
@@ -73,10 +78,27 @@ namespace GTAChiraq
             foreach (var (id, n) in data.Items)
                 if (ItemCatalog.Get(id) != null) Items.Add(id, n);
             Money = data.Money;
-            magazines.Clear();
-            foreach (var w in Items.Weapons()) magazines[w.Id] = data.Magazines.TryGetValue(w.Id, out var m) ? Mathf.Clamp(m, 0, w.MagazineSize) : 0;
-            EquippedId = null;
-            if (data.Equipped != null) Equip(data.Equipped);
+            // Cada arma recibe sus datos, en orden; una partida de antes solo tiene un cargador por tipo de arma.
+            var states = new List<ItemStack>(data.WeaponStates);
+            var oldMagazines = new Dictionary<string, int>(data.Magazines);
+            foreach (int slot in Items.WeaponSlots())
+            {
+                var stack = Items[slot];
+                int k = states.FindIndex(st => st.Id == stack.Id);
+                if (k >= 0)
+                {
+                    Items.SetWeaponState(slot, states[k]);
+                    states.RemoveAt(k);
+                }
+                else if (oldMagazines.TryGetValue(stack.Id, out int m))
+                {
+                    SetMagazineAt(slot, m);
+                    oldMagazines.Remove(stack.Id);
+                }
+                SetMagazineAt(slot, Items[slot].Rounds); // recorta a lo que cabe
+            }
+            Unequip();
+            if (data.Equipped != null) EquipSlot(NthSlotOf(data.Equipped, data.EquippedIndex));
         }
 
         void Update()
@@ -91,7 +113,7 @@ namespace GTAChiraq
             // Con otro menú abierto (armario, caja fuerte) Tab no abre el inventario.
             if (GameInput.Actions.Inventory.WasPressedThisFrame() && (onFoot || IsOpen) && (IsOpen || !GameUi.MenuOpen)) SetOpen(!IsOpen);
             if (IsOpen && !onFoot) SetOpen(false);
-            if (EquippedId != null && !Items.Has(EquippedId)) EquippedId = null;
+            if (EquippedSlot < 0) Unequip();
 
             float scroll = GameInput.Actions.WeaponScroll.ReadValue<float>();
             if (!IsOpen && !GameUi.MenuOpen && Mathf.Abs(scroll) > 0.1f && Mathf.Abs(previousScroll) <= 0.1f) Cycle(scroll > 0f ? 1 : -1);
@@ -113,29 +135,70 @@ namespace GTAChiraq
         /// <summary>Pasa al arma siguiente (o anterior) entre puños y las armas del inventario.</summary>
         public void Cycle(int direction)
         {
-            var list = new List<string> { null };
-            foreach (var w in Items.Weapons()) list.Add(w.Id);
-            int i = Mathf.Max(0, list.IndexOf(EquippedId));
-            EquippedId = list[((i + direction) % list.Count + list.Count) % list.Count];
+            var list = new List<int> { -1 };
+            list.AddRange(Items.WeaponSlots());
+            int i = Mathf.Max(0, list.IndexOf(EquippedSlot));
+            EquipSlot(list[((i + direction) % list.Count + list.Count) % list.Count]);
         }
 
-        public void Equip(string id)
+        /// <summary>Saca un arma de tipo <paramref name="id"/> (la que ya está en la mano si es de ese tipo); null: puños.</summary>
+        public void Equip(string id) => EquipSlot(id == null ? -1 : SlotOf(id));
+
+        /// <summary>Saca el arma de la casilla <paramref name="slot"/> (−1 o algo que no es un arma: puños).</summary>
+        public void EquipSlot(int slot)
         {
-            var def = ItemCatalog.Get(id);
-            EquippedId = def != null && def.Kind == ItemKind.Weapon && Items.Has(id) ? id : null;
+            if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty || Items[slot].Def?.Kind != ItemKind.Weapon)
+            {
+                Unequip();
+                return;
+            }
+            equippedSlot = slot;
+            equippedId = Items[slot].Id;
         }
 
-        public int Magazine(string weaponId) => weaponId != null && magazines.TryGetValue(weaponId, out var m) ? m : 0;
-        public void SetMagazine(string weaponId, int rounds) => magazines[weaponId] = Mathf.Max(0, rounds);
+        void Unequip()
+        {
+            equippedSlot = -1;
+            equippedId = null;
+        }
+
+        /// <summary>Casilla del arma de tipo <paramref name="weaponId"/>: la de la mano si es de ese tipo; si no, la primera.</summary>
+        public int SlotOf(string weaponId)
+        {
+            if (weaponId == null) return -1;
+            return EquippedId == weaponId ? EquippedSlot : Items.FirstSlotOf(weaponId);
+        }
+
+        int NthSlotOf(string weaponId, int n)
+        {
+            foreach (int slot in Items.WeaponSlots())
+                if (Items[slot].Id == weaponId && n-- <= 0) return slot;
+            return Items.FirstSlotOf(weaponId);
+        }
+
+        /// <summary>Balas en el cargador del arma de tipo <paramref name="weaponId"/> (<see cref="SlotOf"/>).</summary>
+        public int Magazine(string weaponId) => MagazineAt(SlotOf(weaponId));
+        public void SetMagazine(string weaponId, int rounds) => SetMagazineAt(SlotOf(weaponId), rounds);
+
+        public int MagazineAt(int slot) => slot >= 0 && slot < Items.SlotCount && !Items[slot].IsEmpty ? Items[slot].Rounds : 0;
+
+        public void SetMagazineAt(int slot, int rounds)
+        {
+            if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return;
+            var state = Items[slot];
+            state.Rounds = Mathf.Clamp(rounds, 0, state.Def?.MagazineSize ?? 0);
+            Items.SetWeaponState(slot, state);
+        }
 
         /// <summary>Llena el cargador con la munición del inventario. Devuelve cuántas balas ha metido.</summary>
         public int Reload(string weaponId)
         {
             var def = ItemCatalog.Get(weaponId);
-            if (def == null || !def.UsesAmmo) return 0;
-            int need = def.MagazineSize - Magazine(weaponId);
+            int slot = SlotOf(weaponId);
+            if (def == null || !def.UsesAmmo || slot < 0) return 0;
+            int need = def.MagazineSize - MagazineAt(slot);
             int taken = need > 0 ? Items.Remove(def.AmmoId, need) : 0;
-            SetMagazine(weaponId, Magazine(weaponId) + taken);
+            SetMagazineAt(slot, MagazineAt(slot) + taken);
             return taken;
         }
 
@@ -151,15 +214,24 @@ namespace GTAChiraq
                 return count;
             }
             int added = Items.Add(id, count);
-            if (added > 0)
-            {
-                Say($"+{added} {ItemCatalog.DisplayName(id)}");
-                var def = ItemCatalog.Get(id);
-                if (def.Kind == ItemKind.Weapon && !magazines.ContainsKey(id)) magazines[id] = 0;
-            }
-            else Say("Inventario lleno");
+            Say(added > 0 ? $"+{added} {ItemCatalog.DisplayName(id)}" : "Inventario lleno");
             return added;
         }
+
+        /// <summary>
+        /// Recoge una casilla entera (de la caja fuerte, el almacén o el suelo): un arma conserva sus piezas, su suciedad
+        /// y sus balas. Devuelve cuántos se han quedado y, en <paramref name="slot"/>, dónde ha ido el arma.
+        /// </summary>
+        public int Pickup(ItemStack stack, out int slot)
+        {
+            slot = -1;
+            if (stack.Def?.Kind != ItemKind.Weapon) return Pickup(stack.Id, stack.Count);
+            int added = Items.AddStack(stack, out slot);
+            Say(added > 0 ? $"+1 {ItemCatalog.DisplayName(stack.Id)}" : "Inventario lleno");
+            return added;
+        }
+
+        public int Pickup(ItemStack stack) => Pickup(stack, out _);
 
         public void AddMoney(int amount)
         {
@@ -167,17 +239,17 @@ namespace GTAChiraq
         }
 
         /// <summary>
-        /// Prepara la casilla para sacarla del inventario sin tirarla (guardarla en la caja fuerte): si es un arma y no
-        /// queda otra igual, las balas del cargador vuelven al inventario y deja de estar en la mano.
+        /// Prepara la casilla para sacarla del inventario sin tirarla (guardarla en la caja fuerte): si es un arma, las
+        /// balas de su cargador vuelven al inventario y deja de estar en la mano. Sus piezas y su suciedad se quedan en ella.
         /// </summary>
         public void UnloadForStorage(int slot)
         {
             if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return;
             var def = Items[slot].Def;
-            if (def.Kind != ItemKind.Weapon || Items.Count(def.Id) > Items[slot].Count) return;
-            int rounds = Magazine(def.Id);
-            magazines.Remove(def.Id);
-            if (EquippedId == def.Id) EquippedId = null;
+            if (def.Kind != ItemKind.Weapon) return;
+            int rounds = MagazineAt(slot);
+            SetMagazineAt(slot, 0);
+            if (EquippedSlot == slot) Unequip();
             if (rounds > 0 && def.UsesAmmo) Items.Add(def.AmmoId, rounds);
         }
 
@@ -197,7 +269,7 @@ namespace GTAChiraq
             switch (def.Kind)
             {
                 case ItemKind.Weapon:
-                    Equip(EquippedId == def.Id ? null : def.Id);
+                    EquipSlot(EquippedSlot == slot ? -1 : slot);
                     return true;
                 case ItemKind.Ammo:
                     Say("La munición se usa al recargar (R)");
@@ -252,16 +324,11 @@ namespace GTAChiraq
         public void Drop(int slot)
         {
             if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return;
+            UnloadForStorage(slot); // un arma: las balas del cargador se quedan contigo
             var stack = Items[slot];
             var def = stack.Def;
             Items.RemoveAt(slot, stack.Count);
-            if (def.Kind == ItemKind.Weapon && !Items.Has(def.Id))
-            {
-                if (def.UsesAmmo) Items.Add(def.AmmoId, Magazine(def.Id));
-                magazines.Remove(def.Id);
-                if (EquippedId == def.Id) EquippedId = null;
-            }
-            ItemPickup.Spawn(stack.Id, stack.Count, transform.position + transform.forward * 1.3f + Vector3.up * 0.4f);
+            ItemPickup.Spawn(stack, transform.position + transform.forward * 1.3f + Vector3.up * 0.4f);
             Say($"Tirado: {def.Name}");
         }
 
@@ -297,7 +364,7 @@ namespace GTAChiraq
                 GUI.color = def.Color;
                 GUI.DrawTexture(new Rect(r.x + 8, r.y + 8, 30, 30), Texture2D.whiteTexture);
                 GUI.color = old;
-                string extra = def.Kind == ItemKind.Weapon ? (EquippedId == def.Id ? "\n[EQUIPADA]" : "") : $"  ×{stack.Count}";
+                string extra = def.Kind == ItemKind.Weapon ? (EquippedSlot == i ? "\n[EQUIPADA]" : "") : $"  ×{stack.Count}";
                 GUI.Label(new Rect(r.x + 6, r.y + 40, r.width - 10, r.height - 44), def.Name + extra, small);
             }
 
@@ -307,7 +374,7 @@ namespace GTAChiraq
             {
                 var def = Items[selected].Def;
                 GUI.Label(new Rect(area.x + 14, y, w - 28, 50), $"{def.Name}: {def.Description}", info);
-                string useLabel = def.Kind == ItemKind.Weapon ? (EquippedId == def.Id ? "Guardar" : "Equipar") : "Usar";
+                string useLabel = def.Kind == ItemKind.Weapon ? (EquippedSlot == selected ? "Guardar" : "Equipar") : "Usar";
                 if (GUI.Button(new Rect(area.x + 14, y + 56, 120, 30), useLabel)) Use(selected);
                 if (GUI.Button(new Rect(area.x + 144, y + 56, 120, 30), "Tirar")) Drop(selected);
             }

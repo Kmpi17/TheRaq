@@ -35,19 +35,19 @@ namespace GTAChiraq
         {
             if (slot < 0 || slot >= from.SlotCount || from[slot].IsEmpty) return 0;
             var stack = from[slot];
-            int moved = to.Add(stack.Id, stack.Count);
+            int moved = to.AddStack(stack); // un arma pasa con sus piezas y su suciedad
             if (moved > 0) from.RemoveAt(slot, moved);
             return moved;
         }
 
-        /// <summary>"dinero=120;pistola:1,municion_9mm:36".</summary>
+        /// <summary>"dinero=120;pistola:1:7:0.2:oro::boca.silenciador,municion_9mm:36" (<see cref="WeaponState.Encode"/>).</summary>
         public string Serialize()
         {
             var sb = new StringBuilder("dinero=").Append(Money).Append(';');
             for (int i = 0; i < Items.SlotCount; i++)
             {
                 if (Items[i].IsEmpty) continue;
-                sb.Append(Items[i].Id).Append(':').Append(Items[i].Count).Append(',');
+                sb.Append(WeaponState.Encode(Items[i])).Append(',');
             }
             return sb.ToString();
         }
@@ -60,10 +60,7 @@ namespace GTAChiraq
             if (parts[0].StartsWith("dinero=") && int.TryParse(parts[0].Substring(7), out int money)) s.Money = Mathf.Max(0, money);
             if (parts.Length > 1)
                 foreach (var entry in parts[1].Split(','))
-                {
-                    var kv = entry.Split(':');
-                    if (kv.Length == 2 && int.TryParse(kv[1], out int n)) s.Items.Add(kv[0], n);
-                }
+                    if (WeaponState.TryDecode(entry, out var stack, out _)) s.Items.AddStack(stack);
             return s;
         }
     }

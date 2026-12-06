@@ -231,6 +231,19 @@ namespace GTAChiraq
     {
         public string Id;
         public int Count;
+
+        // Datos propios de cada arma (las armas no se apilan: una casilla es un arma). Ver WeaponState.
+        /// <summary>Balas en el cargador de esta arma.</summary>
+        public int Rounds;
+        /// <summary>Suciedad de 0 (limpia) a 1 (del todo sucia).</summary>
+        public float Dirt;
+        /// <summary>Acabado metálico (null: ninguno).</summary>
+        public string Metal;
+        /// <summary>Cinta de la empuñadura (null: ninguna).</summary>
+        public string Tape;
+        /// <summary>Piezas por hueco, como texto (<see cref="WeaponState.Mod"/>); null: de serie.</summary>
+        public string Mods;
+
         public bool IsEmpty => Id == null || Count <= 0;
         public ItemDef Def => ItemCatalog.Get(Id);
     }
@@ -271,6 +284,57 @@ namespace GTAChiraq
             }
             if (left != count) Changed?.Invoke();
             return count - left;
+        }
+
+        /// <summary>
+        /// Añade una casilla entera. Un arma va a una casilla vacía con sus datos (piezas, suciedad, balas); lo demás se
+        /// suma como con <see cref="Add"/>. Devuelve cuántos han cabido y, en <paramref name="slot"/>, dónde ha ido el
+        /// arma (−1 si no es un arma o no cabe).
+        /// </summary>
+        public int AddStack(ItemStack stack, out int slot)
+        {
+            slot = -1;
+            var def = stack.Def;
+            if (def == null || stack.Count <= 0) return 0;
+            if (def.Kind != ItemKind.Weapon) return Add(stack.Id, stack.Count);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (!slots[i].IsEmpty) continue;
+                stack.Count = 1;
+                slots[i] = stack;
+                slot = i;
+                Changed?.Invoke();
+                return 1;
+            }
+            return 0;
+        }
+
+        public int AddStack(ItemStack stack) => AddStack(stack, out _);
+
+        /// <summary>Cambia los datos del arma de la casilla <paramref name="index"/> (el objeto no cambia).</summary>
+        public void SetWeaponState(int index, ItemStack state)
+        {
+            if (index < 0 || index >= slots.Length || slots[index].IsEmpty || slots[index].Id != state.Id) return;
+            state.Count = slots[index].Count;
+            slots[index] = state;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Casillas con un arma, en orden (dos armas iguales son dos casillas).</summary>
+        public List<int> WeaponSlots()
+        {
+            var list = new List<int>();
+            for (int i = 0; i < slots.Length; i++)
+                if (!slots[i].IsEmpty && slots[i].Def?.Kind == ItemKind.Weapon) list.Add(i);
+            return list;
+        }
+
+        /// <summary>Primera casilla con <paramref name="id"/> (−1 si no hay).</summary>
+        public int FirstSlotOf(string id)
+        {
+            for (int i = 0; i < slots.Length; i++)
+                if (!slots[i].IsEmpty && slots[i].Id == id) return i;
+            return -1;
         }
 
         /// <summary>Quita hasta <paramref name="count"/> (de las últimas casillas primero) y devuelve cuántos ha quitado.</summary>

@@ -600,9 +600,9 @@ namespace GTAChiraq
                 var (id, rounds) = npc.Disarm(gameObject);
                 if (id != null && inventory)
                 {
-                    inventory.Items.Add(id, 1);
-                    inventory.SetMagazine(id, rounds);
-                    inventory.Equip(id);
+                    inventory.Items.AddStack(new ItemStack { Id = id, Count = 1 }, out int slot);
+                    inventory.SetMagazineAt(slot, rounds);
+                    inventory.EquipSlot(slot);
                 }
                 return;
             }

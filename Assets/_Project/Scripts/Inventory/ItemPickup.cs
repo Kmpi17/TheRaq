@@ -12,6 +12,7 @@ namespace GTAChiraq
         [SerializeField] int count = 1;
         [SerializeField] float radius = 1.1f;
 
+        ItemStack state; // los datos de un arma tirada (piezas, suciedad); vacío en lo demás
         PlayerInventory inventory;
         CharacterController playerController;
         Vector3 basePosition;
@@ -24,6 +25,7 @@ namespace GTAChiraq
         {
             itemId = id;
             count = amount;
+            state = default;
         }
 
         void Start()
@@ -46,10 +48,18 @@ namespace GTAChiraq
             var d = inventory.transform.position - basePosition;
             if (Mathf.Abs(d.y) > 1.6f || d.x * d.x + d.z * d.z > radius * radius) return;
 
-            int taken = inventory.Pickup(itemId, count);
+            int taken = state.IsEmpty ? inventory.Pickup(itemId, count) : inventory.Pickup(state);
             count -= taken;
             if (count <= 0) Destroy(gameObject);
             else armedAt = Time.time + 2f; // no cabe: no repetir el aviso cada fotograma
+        }
+
+        /// <summary>Tira una casilla entera: un arma conserva sus piezas y su suciedad al recogerla.</summary>
+        public static ItemPickup Spawn(ItemStack stack, Vector3 position)
+        {
+            var pickup = Spawn(stack.Id, stack.Count, position);
+            if (stack.Def?.Kind == ItemKind.Weapon) pickup.state = stack;
+            return pickup;
         }
 
         /// <summary>Crea un objeto en el suelo en <paramref name="position"/> (un cubo del color del objeto).</summary>

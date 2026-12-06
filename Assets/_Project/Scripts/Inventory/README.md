@@ -21,23 +21,26 @@
 
 Campos de arma en `ItemDef` (2026-11-22): `Automatic`, `Pellets`, `PelletSpread`, `TwoHanded`; de curación: `StopsBleeding`, `TreatsWounds`. Desde 2026-11-28: `JamChance` (se encasquilla), `Melee` (arma blanca: sin munición, `UsesAmmo` falso), `Cuts` (corta y hace sangrar), `BreaksInto` (la botella pasa a botella rota al pegar) y `Throwable` (se tira apuntando). Armas nuevas: `revolver` (munición `municion_38`), `ak_corta` (`municion_762`), `subfusil_barato`, `subfusil_bolsillo`, `pistola_cargador_largo` (9 mm), `bate`, `navaja`, `botella` y `botella_rota`; la tabla con los números está en `Scripts/Combat/README.md`. Se venden en la casa de empeños (la botella, en el súper); los NPC las sacan de `NpcMath.RollWeapon`. `PlayerInventory.Use` también deja usar la venda o el botiquín si solo sangras o estás herido.
 
-- `Inventory`: casillas fijas. `Add` llena primero los montones abiertos y luego las casillas vacías, y devuelve cuántos han cabido. Además: `Remove` (empieza por las últimas casillas), `RemoveAt`, `Count`, `Has`, `SpaceFor`, `Weapons()` y el evento `Changed`.
+- `Inventory`: casillas fijas. `Add` llena primero los montones abiertos y luego las casillas vacías, y devuelve cuántos han cabido. Además: `Remove` (empieza por las últimas casillas), `RemoveAt`, `Count`, `Has`, `SpaceFor`, `Weapons()` (tipos de arma sin repetir) y el evento `Changed`. Para las armas (2026-12-06): `AddStack` (una casilla entera con sus datos; dice en qué casilla ha ido), `SetWeaponState`, `WeaponSlots()` (cada arma, aunque se repita el tipo) y `FirstSlotOf`.
 
 ## `PlayerInventory.cs`
 - Empieza con `startingItems` ("id:cantidad"; por defecto, la pistola cargada, 36 balas, un botiquín y 2 de alitas) y `startingMoney` (150 $).
-- Guarda el arma equipada (`EquippedId`; null = puños) y las balas del cargador de cada arma (`Magazine`, `Reload`).
+- El arma equipada es **una casilla** (`EquippedSlot`, −1 = puños; `EquippedId` es su tipo). `Equip(id)` saca la de ese tipo que ya está en la mano o la primera; `EquipSlot(slot)` una concreta. Las balas van en la casilla de cada arma (`MagazineAt`, `SetMagazineAt`); `Magazine(id)`, `SetMagazine(id)` y `Reload(id)` usan la de la mano si es de ese tipo (`SlotOf`). Dos pistolas no comparten cargador.
 - **Tab** abre el panel: 12 casillas con icono de color y cantidad. Se elige una con el ratón y se usa, equipa o guarda, o se tira. Mientras está abierto, el tiempo va a 0.2× (`slowMotionScale`), el cursor queda libre y `GameUi.MenuOpen` bloquea movimiento, cámara y combate. En el coche no se abre.
-- **Rueda del ratón / cruceta**: cambia entre puños y las armas que se llevan.
+- **Rueda del ratón / cruceta**: cambia entre puños y cada arma que se lleva (dos iguales son dos pasos).
 - `Use(slot)`: los consumibles solo se gastan si hacen falta (vida, chaleco o energía no llenos).
-- `Drop(slot)`: tira el montón entero al suelo (`ItemPickup.Spawn`). Las balas del cargador de un arma tirada vuelven al inventario.
-- `Pickup(id, count)`: lo llama `ItemPickup`; devuelve lo que ha cabido.
+- `Drop(slot)`: tira el montón entero al suelo (`ItemPickup.Spawn`). Las balas del cargador de un arma tirada vuelven al inventario; sus piezas y su suciedad se quedan en el arma del suelo.
+- `Pickup(id, count)`: lo llama `ItemPickup`; devuelve lo que ha cabido. `Pickup(stack)` recoge una casilla entera (caja fuerte, almacén, botín, arma del suelo) y un arma conserva sus datos.
 - `SpendMoney(amount)` y `AddMoney(amount)`.
-- `UnloadForStorage(slot)`: antes de guardar un arma en la caja fuerte de casa, sus balas del cargador vuelven al inventario y deja de estar en la mano.
+- `UnloadForStorage(slot)`: antes de guardar o vender un arma, sus balas del cargador vuelven al inventario y deja de estar en la mano. Sus piezas siguen en ella.
 - Con otro menú abierto (armario, caja fuerte) Tab no abre el inventario.
 - Avisos (`Message`), que el HUD muestra.
 
+## `WeaponState.cs` (datos de cada arma, 2026-12-06)
+Mapa «personalizar las armas de fuego» (issues de GitHub). Cada arma lleva en su `ItemStack`: `Rounds` (balas del cargador), `Dirt` (suciedad 0–1), `Metal` y `Tape` (acabado; null = ninguno) y `Mods` (piezas). `WeaponSlot` son los huecos (cargador, boca, lateral, encima, atrás): `stack.Mod(slot)` y `stack.WithMod(slot, pieza)`, una pieza por hueco. Como texto (partida, caja fuerte, almacén): `id:cantidad` para lo normal y `id:cantidad:balas:suciedad:metal:cinta:piezas` para un arma (`Encode`, `TryDecode`; las piezas, `boca.silenciador+lateral.laser`). Lo de antes (`id:cantidad`) se lee como un arma de serie, limpia y descargada. La partida guarda los datos de cada arma en `armas=` y cuál va en la mano en `arma_n=` (`SaveData.WeaponStates`, `EquippedIndex`); de las partidas de antes se lee `cargadores=` (por tipo) y se da a la primera de ese tipo. Tests: `WeaponStateTests` (EditMode) y `PlayerInventoryPlayTests`.
+
 ## `ItemPickup.cs`
-Objeto en el suelo que gira y flota. Se recoge al pasar por encima a pie (radio de 1.1 m); si no cabe entero, queda lo que sobra. Lo que se tira tarda 1.5 s en poder recogerse.
+Objeto en el suelo que gira y flota. Se recoge al pasar por encima a pie (radio de 1.1 m); si no cabe entero, queda lo que sobra. Lo que se tira tarda 1.5 s en poder recogerse. `Spawn(stack, pos)` tira una casilla entera: un arma se recoge con sus piezas.
 
 Tests: `Tests/EditMode/InventoryTests.cs`.
 
@@ -47,7 +50,6 @@ Tiendas: se compra y se vende en los mostradores de los locales (`Scripts/Shops/
 **F9** enciende y apaga `PlayerInventory.InfiniteMoney`: se ve $999 999 y comprar, multas y hospital no gastan; al apagarlo vuelves a tener lo de antes. La partida guarda `RealMoney` (sin el truco) y con él encendido no se mete dinero en la caja fuerte. Es para probar; falta quitarlo o esconderlo en una versión final.
 
 ## Pendiente
-- Guardar el inventario entre partidas.
 - Iconos de verdad en vez de recuadros de color.
 
 ## Género para vender (2026-11-29)

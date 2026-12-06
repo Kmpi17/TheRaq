@@ -65,7 +65,7 @@ namespace GTAChiraq
         {
             if (!to || slot < 0 || slot >= Contents.Items.SlotCount || Contents.Items[slot].IsEmpty) return 0;
             var stack = Contents.Items[slot];
-            int moved = to.Pickup(stack.Id, stack.Count);
+            int moved = to.Pickup(stack);
             if (moved > 0)
             {
                 Contents.Items.RemoveAt(slot, moved);

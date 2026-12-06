@@ -7,7 +7,7 @@ namespace GTAChiraq
 {
     /// <summary>
     /// Lo que guarda la partida además de lo que ya se guardaba solo (ropa, caja fuerte y carrera musical): el dinero y
-    /// lo que llevas encima, las balas de cada cargador, el arma en la mano, la hora, el chaleco y los días que han
+    /// lo que llevas encima, los datos de cada arma (balas, suciedad, acabado y piezas), el arma en la mano, la hora, el chaleco y los días que han
     /// pasado. Texto de una línea por campo (<see cref="Serialize"/>), lógica pura (tests en EditMode).
     /// </summary>
     public sealed class SaveData
@@ -15,8 +15,13 @@ namespace GTAChiraq
         public const int Version = 1;
         public int Money;
         public readonly List<(string id, int count)> Items = new();
+        /// <summary>Balas por tipo de arma: lo de las partidas de antes del 2026-12-06 (ahora van en <see cref="WeaponStates"/>).</summary>
         public readonly Dictionary<string, int> Magazines = new();
+        /// <summary>Datos de cada arma que llevas (balas, suciedad, acabado, piezas), en el orden de las casillas.</summary>
+        public readonly List<ItemStack> WeaponStates = new();
         public string Equipped;
+        /// <summary>Cuál de las armas de tipo <see cref="Equipped"/> va en la mano (0: la primera).</summary>
+        public int EquippedIndex;
         public float Hour = 9f;
         public float Armor;
         public int Day = 1;
@@ -40,7 +45,11 @@ namespace GTAChiraq
             sb.Append("cargadores=");
             foreach (var kv in Magazines) sb.Append(kv.Key).Append(':').Append(kv.Value).Append(',');
             sb.Append('\n');
+            sb.Append("armas=");
+            foreach (var w in WeaponStates) sb.Append(WeaponState.Encode(w)).Append(',');
+            sb.Append('\n');
             sb.Append("arma=").Append(Equipped ?? "").Append('\n');
+            sb.Append("arma_n=").Append(EquippedIndex).Append('\n');
             sb.Append("hora=").Append(Hour.ToString("0.###", inv)).Append('\n');
             sb.Append("chaleco=").Append(Armor.ToString("0.#", inv)).Append('\n');
             sb.Append("dia=").Append(Day).Append('\n');
@@ -69,7 +78,12 @@ namespace GTAChiraq
                     case "dinero": if (int.TryParse(value, out int m)) d.Money = Mathf.Max(0, m); break;
                     case "objetos": foreach (var (id, n) in Pairs(value)) d.Items.Add((id, n)); break;
                     case "cargadores": foreach (var (id, n) in Pairs(value)) d.Magazines[id] = n; break;
+                    case "armas":
+                        foreach (var entry in value.Split(','))
+                            if (WeaponState.TryDecode(entry, out var w, out _)) d.WeaponStates.Add(w);
+                        break;
                     case "arma": d.Equipped = value.Length > 0 ? value : null; break;
+                    case "arma_n": if (int.TryParse(value, out int en)) d.EquippedIndex = Mathf.Max(0, en); break;
                     case "hora": if (float.TryParse(value, NumberStyles.Float, inv, out float h)) d.Hour = Mathf.Repeat(h, 24f); break;
                     case "chaleco": if (float.TryParse(value, NumberStyles.Float, inv, out float a)) d.Armor = Mathf.Max(0f, a); break;
                     case "dia": if (int.TryParse(value, out int day)) d.Day = Mathf.Max(1, day); break;
@@ -144,7 +158,13 @@ namespace GTAChiraq
                 d.Money = inventory.RealMoney; // sin el truco del dinero infinito
                 for (int i = 0; i < inventory.Items.SlotCount; i++)
                     if (!inventory.Items[i].IsEmpty) d.Items.Add((inventory.Items[i].Id, inventory.Items[i].Count));
-                foreach (var w in inventory.Items.Weapons()) d.Magazines[w.Id] = inventory.Magazine(w.Id);
+                int equipped = inventory.EquippedSlot;
+                foreach (int slot in inventory.Items.WeaponSlots())
+                {
+                    var w = inventory.Items[slot];
+                    if (equipped >= 0 && slot < equipped && w.Id == inventory.EquippedId) d.EquippedIndex++;
+                    d.WeaponStates.Add(w);
+                }
                 d.Equipped = inventory.EquippedId;
             }
             if (health) d.Armor = health.Pool.Armor;
