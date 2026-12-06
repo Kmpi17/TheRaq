@@ -151,6 +151,21 @@ namespace GTAChiraq
             return clip;
         }
 
+        /// <summary>El disparo con silenciador: un golpe seco y apagado, sin estampido ni eco (2026-12-06).</summary>
+        public static AudioClip GunshotFor(string weaponId, bool suppressed)
+        {
+            if (!suppressed) return GunshotFor(weaponId);
+            weaponId ??= ItemCatalog.Pistol;
+            string key = weaponId + "_silenciado";
+            if (gunshots.TryGetValue(key, out var clip) && clip) return clip;
+            var s = GunshotSound.For(weaponId);
+            clip = Make("Disparo_" + key, 0.18f, s.Seed + 50, (t, n) =>
+                n * Mathf.Exp(-t * 45f) * s.Noise * 0.35f
+                + Mathf.Sin(t * 2f * Mathf.PI * s.Body * 1.8f) * Mathf.Exp(-t * 40f) * s.BodyGain * 0.4f);
+            gunshots[key] = clip;
+            return clip;
+        }
+
         public static AudioClip Gunshot() => Make("Disparo", 0.4f, 1,
             (t, n) => n * Mathf.Exp(-t * 16f) * 0.9f + Mathf.Sin(t * 2f * Mathf.PI * 85f) * Mathf.Exp(-t * 22f) * 0.7f);
 

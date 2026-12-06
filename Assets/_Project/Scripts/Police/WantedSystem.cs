@@ -314,9 +314,9 @@ namespace GTAChiraq
             {
                 var a = recent[i];
                 if (a.Time <= lastShotSeen) break;
-                if (a.Radius < 40f || !a.Source || a.Source.transform != player) continue;
+                if (!a.Gunshot || !a.Source || a.Source.transform != player) continue;
                 lastShotSeen = a.Time;
-                if (detectorAt < 0f && PoliceMath.HasGunshotDetector(a.Position))
+                if (detectorAt < 0f && PoliceMath.DetectorTriggers(a))
                 {
                     detectorAt = now + PoliceMath.DetectorDelay;
                     detectorPos = a.Position;

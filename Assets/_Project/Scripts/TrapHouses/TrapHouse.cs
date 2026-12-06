@@ -145,7 +145,7 @@ namespace GTAChiraq
 
             // Verte lo decide cada uno poco a poco (NpcBrain.TrapHouse.cs: campo de visión, distancia, agachado). Aquí, los
             // tiros: dentro o pegados a la casa, alarma con el sitio del disparo; algo más lejos, sospecha.
-            if (NpcAlerts.Heard(Anchor, 0.5f, null, out var a) && a.Radius >= 20f && a.Source && a.Source.transform == player)
+            if (NpcAlerts.Heard(Anchor, 0.5f, null, out var a) && (a.Gunshot || a.Radius >= 20f) && a.Source && a.Source.transform == player)
             {
                 if (Near(a.Position, 6f)) Alert(Alerted ? null : "Han oído los tiros", a.Position);
                 else if (Vector3.Distance(a.Position, Anchor) < 40f) Noise(a.Position, true);

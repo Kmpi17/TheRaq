@@ -130,6 +130,33 @@ namespace GTAChiraq
             return e;
         }
 
+        // ---------- Suciedad (2026-12-06) ----------
+
+        /// <summary>Disparos para que un arma limpia quede del todo sucia.</summary>
+        public const int ShotsToFullDirt = 600;
+        /// <summary>Lo que suma a la probabilidad de encasquillarse del todo sucia (por disparo).</summary>
+        public const float DirtJamChance = 0.01f;
+        /// <summary>Lo que cuesta limpiar un arma en el armero (en la mesa de trabajo, gratis).</summary>
+        public const int CleanPrice = 25;
+
+        /// <summary>El arma después de un disparo: un poco más sucia.</summary>
+        public static ItemStack AfterShot(ItemStack stack)
+        {
+            stack.Dirt = Mathf.Min(1f, stack.Dirt + 1f / ShotsToFullDirt);
+            return stack;
+        }
+
+        /// <summary>El arma limpia (suciedad a 0). La usan el armero y la mesa de trabajo.</summary>
+        public static ItemStack Clean(ItemStack stack)
+        {
+            stack.Dirt = 0f;
+            return stack;
+        }
+
+        /// <summary>Probabilidad de encasquillarse en cada disparo: la propia del arma más la de la suciedad.</summary>
+        public static float JamChance(ItemDef weapon, float dirt) =>
+            weapon == null ? 0f : weapon.JamChance + DirtJamChance * Mathf.Clamp01(dirt);
+
         static bool Has(ItemStack stack, ItemDef def, WeaponSlot slot) =>
             def.Accepts(slot) && stack.Mod(slot) == PartFor(slot);
     }

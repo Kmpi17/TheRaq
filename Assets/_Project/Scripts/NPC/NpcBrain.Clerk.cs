@@ -70,7 +70,7 @@ namespace GTAChiraq
                 if ((alert.Position - transform.position).sqrMagnitude < 30f * 30f)
                 {
                     if (alert.Source && player && alert.Source.transform == player && Shop && Shop.PlayerInside)
-                        WantedSystem.Instance?.Report(alert.Radius >= 40f ? Crime.ShotsFired : Crime.Assault, player.position, ReportSource.Witness);
+                        WantedSystem.Instance?.Report(alert.Gunshot ? Crime.ShotsFired : Crime.Assault, player.position, ReportSource.Witness);
                     Duck(Random.Range(8f, 14f));
                 }
             }

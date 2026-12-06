@@ -34,6 +34,20 @@ Qué acepta cada arma (`ItemDef.PartSlots`; un arma nueva declara los suyos):
 - `PlayerCombat`: no dispara hasta `DrawSeconds` después de sacar el arma; la cámara se acerca con `AimFovScale` (`ThirdPersonCamera.SetAiming(on, fovScale)`).
 - Las piezas sueltas son `ItemKind.Part` (categoría Armas): ocupan casilla, se guardan y se venden como un arma (35 % en la casa de empeños, 45 % el perista). Usarlas desde el inventario solo dice dónde se montan.
 
+## Suciedad y encasquillamientos (2026-12-06)
+
+- Cada disparo ensucia el arma 1/600 (`WeaponParts.AfterShot`, `PlayerInventory.SoilAt`): del todo sucia (1) en unos 600 tiros.
+- Probabilidad de encasquillarse por disparo = `JamChance` del arma + 0.01 × suciedad (`WeaponParts.JamChance`, en `PlayerCombat.JamCheck`). El desatasco sigue siendo recargar (R).
+- `WeaponParts.Clean` / `PlayerInventory.CleanAt` la dejan a 0: el armero cobra `WeaponParts.CleanPrice` ($25) y la mesa de trabajo nada.
+- La ficha del arma en el inventario (Tab) enseña una barra con el % de suciedad y lo que suma a los atascos.
+
+## Silenciador ante NPC y policía (2026-12-06)
+
+- `NpcAlerts.Gunshot(..., suppressed)`: con silenciador el disparo se oye a 12 m (`SuppressedGunshotRadius`) en vez de 45.
+- El detector de disparos no salta (`PoliceMath.DetectorTriggers`). Quien te ve disparar sigue llamando, y las balas cercanas suprimen igual.
+- Suena apagado: `ProceduralSfx.GunshotFor(id, suppressed: true)`.
+- Tests: `SuppressorTests` (EditMode).
+
 ## Acabados
 
 Solo aspecto. Metal: ninguno, `cromo` u `oro`; cinta: ninguna, `negra`, `blanca` o `roja` (`WeaponParts.Metals`/`Tapes`). Precio en el armero: `ShopCatalog.FinishPrice` (cinta 20, cromo 300, oro 1.000).

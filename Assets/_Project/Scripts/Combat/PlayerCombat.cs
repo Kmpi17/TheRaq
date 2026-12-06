@@ -313,6 +313,7 @@ namespace GTAChiraq
                 return;
             }
             inventory.SetMagazine(weapon.Id, rounds - 1);
+            inventory.SoilAt(inventory.EquippedSlot);
             nextShot = Time.time + weapon.FireInterval;
 
             // Sale por la ventanilla del lado al que se apunta (a la altura de la cabeza del conductor).
@@ -324,10 +325,10 @@ namespace GTAChiraq
             bloom = Mathf.Min(bloom + weapon.Bloom, weapon.MaxBloom);
             Shoot(weapon, origin, dir, car, null);
             var shotAt = aimHit.collider ? aimHit.collider.GetComponentInParent<Health>() : null;
-            NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null);
+            NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null, weapon.Suppressed);
             if (followCamera) followCamera.AddRecoil(weapon.Recoil * 0.7f, Random.Range(-0.4f, 0.4f));
             flashUntil = Time.time + 0.05f;
-            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id), 0.9f);
+            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id, weapon.Suppressed), weapon.Suppressed ? 0.6f : 0.9f);
         }
 
         /// <summary>El primer impacto del rayo que no sea el propio coche ni el jugador.</summary>
@@ -360,7 +361,9 @@ namespace GTAChiraq
                 if (GameInput.Actions.Attack.WasPressedThisFrame()) audioSource.PlayOneShot(clickClip);
                 return true;
             }
-            if (weapon.JamChance <= 0f || Random.value >= weapon.JamChance) return false;
+            // Sucia se encasquilla más (WeaponParts.JamChance: la del arma + 1 % del todo sucia).
+            float chance = WeaponParts.JamChance(weapon, inventory ? inventory.DirtAt(inventory.EquippedSlot) : 0f);
+            if (chance <= 0f || Random.value >= chance) return false;
             jammedId = weapon.Id;
             audioSource.PlayOneShot(clickClip);
             nextShot = Time.time + 0.25f;
@@ -419,6 +422,7 @@ namespace GTAChiraq
                 return;
             }
             inventory.SetMagazine(weapon.Id, rounds - 1);
+            inventory.SoilAt(inventory.EquippedSlot);
             nextShot = Time.time + weapon.FireInterval;
 
             float yaw = movement ? movement.AimYaw : transform.eulerAngles.y;
@@ -452,12 +456,12 @@ namespace GTAChiraq
             Shoot(weapon, origin, dir, null, blocked ? wallHit : null);
             // Los NPC lo oyen: los civiles huyen y los grupos responden (a quien se apuntaba, aunque se fallara).
             var shotAt = aimHit.collider ? aimHit.collider.GetComponentInParent<Health>() : null;
-            NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null);
+            NpcAlerts.Gunshot(transform.position, gameObject, shotAt ? shotAt.gameObject : null, weapon.Suppressed);
 
             if (followCamera) followCamera.AddRecoil(weapon.Recoil, Random.Range(-0.4f, 0.4f));
             gunKick = 1f;
             flashUntil = Time.time + 0.05f;
-            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id), 0.9f);
+            audioSource.PlayOneShot(ProceduralSfx.GunshotFor(weapon.Id, weapon.Suppressed), weapon.Suppressed ? 0.6f : 0.9f);
         }
 
         void StartReload(ItemDef weapon)

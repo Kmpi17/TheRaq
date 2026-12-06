@@ -351,7 +351,7 @@ namespace GTAChiraq
         void PoliceHear(NpcAlert a, WantedSystem w)
         {
             if (!a.Source) return;
-            bool gun = a.Radius >= 40f;
+            bool gun = a.Gunshot;
             if (player && a.Source.transform == player)
             {
                 var targetBrain = a.Target ? a.Target.GetComponentInParent<NpcBrain>() : null;

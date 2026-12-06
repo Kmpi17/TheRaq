@@ -315,7 +315,7 @@ namespace GTAChiraq
             {
                 // Lo ha hecho el jugador: quizá llama a la policía (según el barrio; ver PoliceMath.CallChance).
                 if (a.Source && player && a.Source.transform == player)
-                    Witness(a.Radius >= 40f ? Crime.ShotsFired : Crime.Assault, a.Position, a.Target ? a.Target.GetComponentInParent<Health>() : null);
+                    Witness(a.Gunshot ? Crime.ShotsFired : Crime.Assault, a.Position, a.Target ? a.Target.GetComponentInParent<Health>() : null);
                 if (Current != State.Flee && Current != State.Cower) Flee(a.Position);
                 return;
             }

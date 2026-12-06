@@ -177,6 +177,10 @@ namespace GTAChiraq
             return false;
         }
 
+        /// <summary>Si el detector coge este aviso: un disparo sin silenciador en un barrio con detector (2026-12-06).</summary>
+        public static bool DetectorTriggers(NpcAlert alert) =>
+            alert.Gunshot && !alert.Suppressed && HasGunshotDetector(alert.Position);
+
         /// <summary>El detector da la zona, no el sitio exacto: la policía va a un punto a hasta 25 m del disparo.</summary>
         public static Vector3 DetectorFix(Vector3 shot, Vector2 unitCircle) => shot + new Vector3(unitCircle.x, 0f, unitCircle.y) * 25f;
 

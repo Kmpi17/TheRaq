@@ -210,6 +210,23 @@ namespace GTAChiraq
             Items.SetWeaponState(slot, state);
         }
 
+        /// <summary>Suciedad del arma de la casilla (0 limpia, 1 del todo sucia).</summary>
+        public float DirtAt(int slot) => slot >= 0 && slot < Items.SlotCount && !Items[slot].IsEmpty ? Items[slot].Dirt : 0f;
+
+        /// <summary>Un disparo con el arma de la casilla: se ensucia un poco (<see cref="WeaponParts.AfterShot"/>).</summary>
+        public void SoilAt(int slot)
+        {
+            if (slot < 0 || slot >= Items.SlotCount || Items[slot].Def?.Kind != ItemKind.Weapon) return;
+            Items.SetWeaponState(slot, WeaponParts.AfterShot(Items[slot]));
+        }
+
+        /// <summary>Limpia el arma de la casilla (la usan el armero y la mesa de trabajo).</summary>
+        public void CleanAt(int slot)
+        {
+            if (slot < 0 || slot >= Items.SlotCount || Items[slot].Def?.Kind != ItemKind.Weapon) return;
+            Items.SetWeaponState(slot, WeaponParts.Clean(Items[slot]));
+        }
+
         /// <summary>Llena el cargador con la munición del inventario. Devuelve cuántas balas ha metido.</summary>
         public int Reload(string weaponId)
         {
@@ -279,6 +296,15 @@ namespace GTAChiraq
             if (InfiniteMoney) return true; // el truco: no gasta
             Money -= amount;
             return true;
+        }
+
+        /// <summary>La suciedad en la ficha del arma: barra y porcentaje, y lo que suma a encasquillarse.</summary>
+        static void DrawDirtBar(Rect r, float dirt, GUIStyle style)
+        {
+            GUI.DrawTexture(new Rect(r.x, r.y + 14, r.width, 6), Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0f, 0f, 0f, 0.5f), 0f, 0f);
+            var fill = Color.Lerp(new Color(0.45f, 0.75f, 0.35f), new Color(0.6f, 0.4f, 0.2f), dirt);
+            GUI.DrawTexture(new Rect(r.x, r.y + 14, r.width * Mathf.Clamp01(dirt), 6), Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, fill, 0f, 0f);
+            GUI.Label(new Rect(r.x, r.y - 6, r.width, 20), $"Suciedad {dirt * 100f:0} %  (+{WeaponParts.DirtJamChance * dirt * 100f:0.0} % atascos)", style);
         }
 
         /// <summary>Usa la casilla: equipa un arma, o consume un botiquín, comida, bebida o chaleco.</summary>
@@ -397,6 +423,7 @@ namespace GTAChiraq
             {
                 var def = Items[selected].Def;
                 GUI.Label(new Rect(area.x + 14, y, w - 28, 50), $"{def.Name}: {def.Description}", info);
+                if (def.Kind == ItemKind.Weapon && !def.Melee) DrawDirtBar(new Rect(area.x + w - 214, y + 60, 200, 22), Items[selected].Dirt, info);
                 string useLabel = def.Kind == ItemKind.Weapon ? (EquippedSlot == selected ? "Guardar" : "Equipar") : "Usar";
                 if (GUI.Button(new Rect(area.x + 14, y + 56, 120, 30), useLabel)) Use(selected);
                 if (GUI.Button(new Rect(area.x + 144, y + 56, 120, 30), "Tirar")) Drop(selected);

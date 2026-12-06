@@ -11,6 +11,10 @@ namespace GTAChiraq
         public GameObject Target;
         public float Time;
         public float Radius;
+        /// <summary>Es un disparo (no un golpe).</summary>
+        public bool Gunshot;
+        /// <summary>Disparo con silenciador: se oye poco y el detector de disparos no lo coge.</summary>
+        public bool Suppressed;
     }
 
     /// <summary>
@@ -24,14 +28,23 @@ namespace GTAChiraq
 
         public static IReadOnlyList<NpcAlert> Recent => recent;
 
-        /// <summary>Un disparo se oye a 45 m; un golpe, a 12 m.</summary>
-        public static void Gunshot(Vector3 position, GameObject source, GameObject target) => Report(position, source, target, 45f);
-        public static void Hit(Vector3 position, GameObject source, GameObject target) => Report(position, source, target, 12f);
+        /// <summary>Hasta dónde se oye un disparo, uno con silenciador (2026-12-06) y un golpe (m).</summary>
+        public const float GunshotRadius = 45f, SuppressedGunshotRadius = 12f, HitRadius = 12f;
 
-        public static void Report(Vector3 position, GameObject source, GameObject target, float radius)
+        /// <summary>Un disparo se oye a 45 m; con silenciador, a 12 m. Un golpe, a 12 m.</summary>
+        public static void Gunshot(Vector3 position, GameObject source, GameObject target, bool suppressed = false) =>
+            Report(position, source, target, suppressed ? SuppressedGunshotRadius : GunshotRadius, true, suppressed);
+
+        public static void Hit(Vector3 position, GameObject source, GameObject target) => Report(position, source, target, HitRadius);
+
+        public static void Report(Vector3 position, GameObject source, GameObject target, float radius, bool gunshot = false, bool suppressed = false)
         {
             Prune();
-            recent.Add(new NpcAlert { Position = position, Source = source, Target = target, Time = UnityEngine.Time.time, Radius = radius });
+            recent.Add(new NpcAlert
+            {
+                Position = position, Source = source, Target = target, Time = UnityEngine.Time.time, Radius = radius,
+                Gunshot = gunshot, Suppressed = suppressed,
+            });
         }
 
         /// <summary>El aviso más reciente que se oye desde <paramref name="listener"/> y no tiene más de <paramref name="maxAge"/> s.</summary>

@@ -84,6 +84,24 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void SixHundredShots_FullyDirty_AddOnePercentJam_AndCleaningResets()
+        {
+            var s = Weapon(ItemCatalog.CheapSmg);
+            for (int i = 0; i < WeaponParts.ShotsToFullDirt; i++) s = WeaponParts.AfterShot(s);
+            Assert.AreEqual(1f, s.Dirt, 1e-4f, "600 disparos: del todo sucia");
+            Assert.AreEqual(1f, WeaponParts.AfterShot(s).Dirt, "no pasa de 1");
+
+            var def = ItemCatalog.Get(ItemCatalog.CheapSmg);
+            Assert.AreEqual(def.JamChance, WeaponParts.JamChance(def, 0f), 1e-6f, "limpia, la suya");
+            Assert.AreEqual(def.JamChance + 0.01f, WeaponParts.JamChance(def, s.Dirt), 1e-6f, "sucia, un 1 % más");
+            Assert.AreEqual(0.01f, WeaponParts.JamChance(ItemCatalog.Get(ItemCatalog.Pistol), 1f), 1e-6f, "también las que no se encasquillaban");
+
+            s = WeaponParts.Clean(s);
+            Assert.AreEqual(0f, s.Dirt, "limpiar la deja a 0");
+            Assert.AreEqual(def.JamChance, WeaponParts.JamChance(def, s.Dirt), 1e-6f);
+        }
+
+        [Test]
         public void LoosePieces_AreBoughtStoredAndSoldLikeItems()
         {
             Assert.AreEqual(100, ShopCatalog.ItemPrice(ItemCatalog.PartLaser));
