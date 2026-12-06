@@ -20,3 +20,6 @@ El de `WeaponModels.cs`: x a la derecha, y arriba, z hacia delante (el cañón).
 
 ## Armas
 `pistola`, `pistola_auto` (cargador largo y selector), `revolver`, `subfusil` (culata de varillas y empuñadura delantera), `subfusil_barato` (camisa perforada), `subfusil_bolsillo`, `escopeta` (recortada de dos cañones), `ak_corta` (cargador curvo, sin culata), `bate`, `navaja`, `botella`, `botella_rota`. Un arma nueva: añade su función a `WEAPONS` (con el id de `ItemCatalog`), respeta el punto de empuñar y la boca, y vuelve a ejecutar.
+
+## Piezas (2026-12-06)
+`PARTS`: `pieza_silenciador`, `pieza_laser`, `pieza_punto_rojo`, `pieza_culata`, `pieza_cargador_largo` y `cinta`. Van en la lista `parts` del JSON; el generador las deja como `Pieza_<id>` y `WeaponLook` las coloca en cada arma. Cada una se hace en su origen: el silenciador sale hacia delante (+z), el láser y la mira se apoyan en su base, la culata sale hacia atrás y el cargador cuelga hacia abajo.

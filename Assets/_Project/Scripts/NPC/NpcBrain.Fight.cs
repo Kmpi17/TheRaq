@@ -106,6 +106,7 @@ namespace GTAChiraq
             MeleeId = !Armed && Role == NpcRole.Gang ? NpcMath.RollMelee(Random.value) : null;
             nextBottleThrow = Time.time + Random.Range(1f, 3f);
             if (pistolModel && (WeaponId ?? MeleeId) != null) WeaponModels.Show(pistolModel.transform, muzzle, WeaponId ?? MeleeId);
+            if (pistolModel && WeaponId != null) WeaponLook.Apply(pistolModel.transform, muzzle, WeaponStack); // sus piezas
         }
 
         /// <summary>Le da otra arma (los guardias de las trap houses, 2026-12-01), con el cargador lleno.</summary>
@@ -128,6 +129,7 @@ namespace GTAChiraq
             var modded = NpcMath.WithEnemyParts(WeaponStack, new System.Random(Random.Range(0, int.MaxValue)));
             WeaponMods = modded.Mods;
             rounds = MagazineSize;
+            if (pistolModel) WeaponLook.Apply(pistolModel.transform, muzzle, WeaponStack);
         }
 
         /// <summary>Lo que lleva en la mano al pelear: la pistola o el arma blanca.</summary>

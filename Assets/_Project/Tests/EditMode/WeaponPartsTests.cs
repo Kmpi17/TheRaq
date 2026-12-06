@@ -102,6 +102,28 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void EveryAcceptedPiece_HasItsPlaceOnTheModel_AndTheSuppressorMovesTheMuzzle()
+        {
+            foreach (var def in ItemCatalog.All)
+            {
+                if (def.Kind != ItemKind.Weapon) continue;
+                foreach (WeaponSlot slot in System.Enum.GetValues(typeof(WeaponSlot)))
+                    Assert.AreEqual(def.Accepts(slot), WeaponLook.Placement(def.Id, slot).HasValue, $"{def.Id}: hueco {slot}");
+            }
+
+            foreach (var id in new[] { ItemCatalog.Pistol, ItemCatalog.Smg, ItemCatalog.CheapSmg, ItemCatalog.MachinePistol })
+            {
+                var plain = Weapon(id);
+                var quiet = Weapon(id);
+                Assert.IsTrue(WeaponParts.TryMount(ref quiet, ItemCatalog.PartSuppressor), id);
+                var tip = WeaponLook.Placement(id, WeaponSlot.Muzzle).Value.Position + UnityEngine.Vector3.forward * WeaponLook.SuppressorLength;
+                Assert.AreEqual(0f, UnityEngine.Vector3.Distance(tip, WeaponLook.MuzzleLocal(quiet)), 1e-4f, $"{id}: la boca, en la punta del silenciador");
+                Assert.AreEqual(WeaponModels.MuzzleLocal(id), WeaponLook.MuzzleLocal(plain), $"{id}: sin silenciador, donde siempre");
+                Assert.Greater(WeaponLook.MuzzleLocal(quiet).z, WeaponLook.MuzzleLocal(plain).z + 0.1f);
+            }
+        }
+
+        [Test]
         public void LoosePieces_AreBoughtStoredAndSoldLikeItems()
         {
             Assert.AreEqual(100, ShopCatalog.ItemPrice(ItemCatalog.PartLaser));

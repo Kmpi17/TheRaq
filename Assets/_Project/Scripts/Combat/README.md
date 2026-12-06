@@ -131,4 +131,4 @@ Cada disparo del jugador llama a `NpcAlerts.Gunshot(posición, jugador, aQuienAp
 
 ## Piezas y acabados (2026-12-06)
 
-`WeaponParts.cs`: las cinco piezas (cargador largo, silenciador, láser, mira de punto rojo, culata plegable), qué arma acepta cada una y lo que cambian al disparar (`Effective`). Detalle en [Docs/piezas.md](Docs/piezas.md).
+`WeaponParts.cs`: las cinco piezas (cargador largo, silenciador, láser, mira de punto rojo, culata plegable), qué arma acepta cada una y lo que cambian al disparar (`Effective`). Detalle en [Docs/piezas.md](Docs/piezas.md). `WeaponLook.cs`: cómo se ven en la mano (modelos de las piezas en su hueco, la boca del cañón con silenciador, cromo, oro, cinta y suciedad).

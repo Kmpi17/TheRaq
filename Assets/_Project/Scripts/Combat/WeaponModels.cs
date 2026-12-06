@@ -130,6 +130,12 @@ namespace GTAChiraq
             }
             foreach (Transform group in gun)
             {
+                // Las piezas (WeaponLook) se apagan al cambiar de arma; las vuelve a poner WeaponLook.Apply.
+                if (group.name.StartsWith(WeaponLook.PartPrefix))
+                {
+                    if (group.gameObject.activeSelf) group.gameObject.SetActive(false);
+                    continue;
+                }
                 if (!group.name.StartsWith(GroupPrefix)) continue;
                 bool want = group.name.Length == GroupPrefix.Length + shown.Length && group.name.EndsWith(shown);
                 if (group.gameObject.activeSelf != want) group.gameObject.SetActive(want);

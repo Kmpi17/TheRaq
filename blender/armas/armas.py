@@ -241,6 +241,7 @@ def make_materials():
     material("Hoja", tex_blade())
     material("Perforada", tex_perforated())
     material("Anima", tex_flat("Tex_Arma_Anima", (0.01, 0.01, 0.01), 0.0))
+    material("Rojo", tex_flat("Tex_Arma_Rojo", (0.85, 0.05, 0.04), 0.0))   # el punto del láser
 
 # ---------------------------------------------------------------- piezas comunes
 def pistol_grip(name, mat, front_top=(-0.006, 0.012), back_top=(-0.078, 0.026), bottom_front=(-0.032, -0.116),
@@ -445,6 +446,47 @@ WEAPONS = {
     "botella_rota": lambda: build_bottle(True),
 }
 
+# ---------------------------------------------------------------- piezas (2026-12-06)
+# Las piezas que se montan en las armas (épica «personalizar las armas de fuego»), sencillas como en el prototipo: 2-4
+# cajas o cilindros con las texturas del arma. Cada una se hace en su origen y Unity la coloca en el hueco de cada arma
+# (WeaponModels.PartPlacement): el silenciador sale de la boca hacia delante (+z), el láser y la mira se apoyan en su
+# base (y = 0), la culata sale hacia atrás (−z) y el cargador largo cuelga hacia abajo (−y) desde el pozo.
+def build_suppressor():
+    return tube("Silenciador", 0.0, 0.0, 0.0, 0.15, 0.017, 0.006, "Pavonado", 10) +         [cyl("Rosca", 0.0, 0.0, -0.01, 0.002, 0.009, "Pavonado", 8)]
+
+def build_laser():
+    return [box("Caja", (-0.011, 0.011), (-0.024, 0.0), (-0.025, 0.03), "Polimero", chamfer=0.003),
+            cyl("Lente", 0.0, -0.012, 0.03, 0.034, 0.0055, "Anima", 8),
+            box("Punto", (-0.003, 0.003), (-0.015, -0.009), (0.034, 0.036), "Rojo")]
+
+def build_red_dot():
+    return [box("Base", (-0.012, 0.012), (0.0, 0.008), (-0.03, 0.03), "Pavonado"),
+            tube("Tubo", 0.0, 0.026, -0.022, 0.024, 0.016, 0.012, "Polimero", 10)[0],
+            box("Pie", (-0.006, 0.006), (0.006, 0.012), (-0.01, 0.01), "Polimero")]
+
+def build_stock():
+    obs = []
+    for x in (-0.016, 0.016):                                                         # dos varillas y una placa
+        obs.append(cyl("Varilla", x, 0.0, -0.24, 0.0, 0.004, "Pavonado", 6))
+    obs.append(prism("Cantonera", [(-0.255, -0.035), (-0.238, -0.035), (-0.238, 0.035), (-0.255, 0.035)], -0.022, 0.022, "Polimero"))
+    return obs
+
+def build_long_mag():
+    return mag("CargadorLargo", 0.019, -0.019, 0.0, -0.22, "Fosfatado", half=0.0135)
+
+def build_tape():
+    # Cinta en la empuñadura: una funda fina; Unity la tiñe (negra, blanca o roja) y la pone en el agarre de cada arma.
+    return [box("Cinta", (-0.019, 0.019), (-0.03, 0.03), (-0.026, 0.026), "Cinta", chamfer=0.004)]
+
+PARTS = {
+    "pieza_silenciador": build_suppressor,
+    "pieza_laser": build_laser,
+    "pieza_punto_rojo": build_red_dot,
+    "pieza_culata": build_stock,
+    "pieza_cargador_largo": build_long_mag,
+    "cinta": build_tape,
+}
+
 # ---------------------------------------------------------------- montar
 def box_uv(ob, scale=7.0):
     """UV por proyección de caja: cada cara toma el plano de su normal dominante (tamaño de la textura ~14 cm)."""
@@ -506,11 +548,11 @@ def assemble(wid, parts):
     ob["arma"] = True
     return ob
 
-def export(objs):
+def export(objs, parts):
     os.makedirs(OUT, exist_ok=True)
-    data = {"weapons": []}
+    data = {"weapons": [], "parts": []}
     images = {}
-    for wid, ob in objs.items():
+    for wid, ob in list(objs.items()) + list(parts.items()):
         me = ob.data
         me.calc_loop_triangles()
         normals = me.corner_normals
@@ -540,8 +582,8 @@ def export(objs):
             images[img.name] = img
             starts.append(len(tris))
             tris += sub
-        data["weapons"].append({"id": wid, "textures": textures, "vertices": verts, "normals": norms, "uv": uvs,
-                                "triangles": tris, "submeshStarts": starts})
+        data["parts" if wid in parts else "weapons"].append({"id": wid, "textures": textures, "vertices": verts, "normals": norms,
+                                "uv": uvs, "triangles": tris, "submeshStarts": starts})
         print(f"{wid}: {len(verts) // 3} vértices, {len(tris) // 3} triángulos")
     with open(os.path.join(OUT, "armas.json"), "w", encoding="utf-8") as f:
         json.dump(data, f)
@@ -559,13 +601,20 @@ def build():
         ob = assemble(wid, fn())
         ob.location = (1.0 + (i % 5) * 0.6, (i // 5) * 0.5, 1.0)   # en fila, lejos del personaje
         objs[wid] = ob
+    parts = {}
+    for i, (pid, fn) in enumerate(PARTS.items()):
+        ob = assemble(pid, fn())
+        ob.location = (1.0 + i * 0.4, -0.6, 1.0)
+        parts[pid] = ob
     bpy.context.view_layer.update()
     if EXPORT:
-        for ob in objs.values():
+        for ob in list(objs.values()) + list(parts.values()):
             ob.location = (0, 0, 0)
-        export(objs)
+        export(objs, parts)
         for i, ob in enumerate(objs.values()):
             ob.location = (1.0 + (i % 5) * 0.6, (i // 5) * 0.5, 1.0)
+        for i, ob in enumerate(parts.values()):
+            ob.location = (1.0 + i * 0.4, -0.6, 1.0)
     return objs
 
 build()

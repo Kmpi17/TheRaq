@@ -60,6 +60,7 @@ namespace GTAChiraq
         Vector3 fistRest;
         readonly List<GameObject> holes = new();
         string shownWeaponId = "-";
+        string shownLook;
         static Material holeMaterial;
 
         public bool IsAiming { get; private set; }
@@ -701,6 +702,18 @@ namespace GTAChiraq
             {
                 WeaponModels.Show(pistolModel.transform, muzzle, weapon.Id); // subfusil, escopeta o cargador largo
                 shownWeaponId = weapon.Id;
+                shownLook = null;
+            }
+            // Las piezas, el acabado y la suciedad del arma en la mano (WeaponLook); se rehace si cambian.
+            if (pistolModel && weapon != null && inventory && inventory.EquippedSlot >= 0)
+            {
+                var stack = inventory.Items[inventory.EquippedSlot];
+                string look = $"{inventory.EquippedSlot}|{stack.Mods}|{stack.Metal}|{stack.Tape}|{Mathf.RoundToInt(stack.Dirt * 10f)}";
+                if (look != shownLook)
+                {
+                    WeaponLook.Apply(pistolModel.transform, muzzle, stack);
+                    shownLook = look;
+                }
             }
             if (pistolModel && weapon != null)
             {

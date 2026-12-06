@@ -15,6 +15,8 @@ namespace GTAChiraq.Editor
         class WeaponModelsData
         {
             public WeaponMeshData[] weapons;
+            /// <summary>Las piezas (silenciador, láser, mira, culata, cargador largo) y la cinta (2026-12-06).</summary>
+            public WeaponMeshData[] parts;
         }
 
         [Serializable]
@@ -41,7 +43,14 @@ namespace GTAChiraq.Editor
                 return;
             }
             var data = JsonUtility.FromJson<WeaponModelsData>(json.text);
-            foreach (var w in data.weapons)
+            foreach (var w in data.weapons) AddWeaponMesh(gun, w, WeaponModels.GroupPrefix);
+            // Las piezas: apagadas; WeaponLook las enciende y coloca en el hueco del arma que se lleva.
+            if (data.parts != null)
+                foreach (var p in data.parts) AddWeaponMesh(gun, p, WeaponLook.PartPrefix);
+        }
+
+        static void AddWeaponMesh(Transform gun, WeaponMeshData w, string prefix)
+        {
             {
                 int count = w.vertices.Length / 3;
                 var mesh = new Mesh { name = "Arma_" + w.id };
@@ -66,7 +75,7 @@ namespace GTAChiraq.Editor
                 }
                 mesh.RecalculateBounds();
 
-                var go = new GameObject(WeaponModels.GroupPrefix + w.id);
+                var go = new GameObject(prefix + w.id);
                 go.transform.SetParent(gun, false);
                 go.layer = gun.gameObject.layer;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
