@@ -58,6 +58,7 @@ namespace GTAChiraq
             // El jefe y los guardias, con lo mejor que haya.
             if (Armed && role is OccupantRole.Boss or OccupantRole.Guard && house.Tier >= 2 && Random.value < 0.5f)
                 GiveWeapon(house.Tier >= 3 ? ItemCatalog.AkPistol : ItemCatalog.Smg);
+            MaybeModWeapon(); // uno de cada tres, con piezas
         }
 
         /// <summary>¿Ve al jugador a menos de <paramref name="range"/> m (de frente, o muy cerca, y con línea de vista)?</summary>

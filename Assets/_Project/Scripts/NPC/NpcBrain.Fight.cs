@@ -118,6 +118,18 @@ namespace GTAChiraq
             if (pistolModel) WeaponModels.Show(pistolModel.transform, muzzle, id);
         }
 
+        /// <summary>
+        /// Enemigos de trap houses, pisos trap y misiones: uno de cada tres lleva 1–2 piezas en el arma
+        /// (<see cref="NpcMath.WithEnemyParts"/>), que se quedan en su cuerpo. Con el cargador lleno.
+        /// </summary>
+        public void MaybeModWeapon()
+        {
+            if (!Armed || WeaponId == null) return;
+            var modded = NpcMath.WithEnemyParts(WeaponStack, new System.Random(Random.Range(0, int.MaxValue)));
+            WeaponMods = modded.Mods;
+            rounds = MagazineSize;
+        }
+
         /// <summary>Lo que lleva en la mano al pelear: la pistola o el arma blanca.</summary>
         bool HasHeldWeapon => Armed || MeleeId != null;
 

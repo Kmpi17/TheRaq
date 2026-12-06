@@ -10,6 +10,46 @@ namespace GTAChiraq.Tests
     public class EconomyTests
     {
         [Test]
+        public void TrapLoot_HasLoosePieces_HousesDoNot()
+        {
+            int trapSafes = 0, houseSafes = 0, n = 2000;
+            for (int seed = 0; seed < n; seed++)
+            {
+                bool Has(Stash st)
+                {
+                    for (int i = 0; i < st.Items.SlotCount; i++)
+                        if (!st.Items[i].IsEmpty && st.Items[i].Def.Kind == ItemKind.Part) return true;
+                    return false;
+                }
+                if (Has(LootTables.Roll(LootSpot.Safe, 2, new System.Random(seed)))) trapSafes++;
+                if (Has(LootTables.Roll(LootSpot.Safe, 0, new System.Random(seed)))) houseSafes++;
+            }
+            Assert.AreEqual(LootTables.PartChance * 2, trapSafes / (double)n, 0.04, "caja fuerte de una trap house: ~30 % con pieza");
+            Assert.AreEqual(0, houseSafes, "en las casas normales no hay piezas");
+        }
+
+        [Test]
+        public void OneInThreeEnemies_CarriesOneOrTwoPartsTheirWeaponAccepts()
+        {
+            var rng = new System.Random(11);
+            int modded = 0, n = 3000;
+            foreach (var id in new[] { ItemCatalog.Pistol, ItemCatalog.Smg, ItemCatalog.Shotgun })
+                for (int i = 0; i < n; i++)
+                {
+                    var w = NpcMath.WithEnemyParts(new ItemStack { Id = id, Count = 1 }, rng);
+                    var parts = WeaponParts.Mounted(w);
+                    if (parts.Count == 0) continue;
+                    modded++;
+                    Assert.LessOrEqual(parts.Count, 2);
+                    foreach (var p in parts) Assert.IsTrue(WeaponParts.CanMount(id, p), $"{id} acepta {p}");
+                    Assert.IsNull(w.Metal, "sin acabado");
+                    Assert.IsNull(w.Tape);
+                }
+            Assert.AreEqual(1 / 3.0, modded / (3.0 * n), 0.03, "uno de cada tres");
+            Assert.IsNull(NpcMath.WithEnemyParts(new ItemStack { Id = ItemCatalog.Knife, Count = 1 }, rng).Mods, "las blancas no");
+        }
+
+        [Test]
         public void ModdedWeapon_IsWorthItsPiecesAndMetal_NotTheTape()
         {
             var plain = new ItemStack { Id = ItemCatalog.Pistol, Count = 1 };

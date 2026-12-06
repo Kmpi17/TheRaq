@@ -153,6 +153,31 @@ namespace GTAChiraq
         /// </summary>
         public static string RollWeapon(float roll, bool raider) => RollWeaponStack(roll, raider).Id;
 
+        /// <summary>
+        /// Enemigos que llevan piezas en el arma (2026-12-06): uno de cada tres de las trap houses, los pisos trap y las
+        /// misiones, con 1 o 2 piezas al azar de las que acepta su arma y sin acabado. Los de la calle, ninguna.
+        /// </summary>
+        public const float EnemyPartsChance = 1f / 3f;
+
+        /// <summary>El arma con 1–2 piezas al azar (las que acepta), o igual que estaba (2 de cada 3). Mismo <paramref name="rng"/>, mismo resultado.</summary>
+        public static ItemStack WithEnemyParts(ItemStack weapon, System.Random rng)
+        {
+            var def = weapon.Def;
+            if (def == null || def.Kind != ItemKind.Weapon || def.PartSlots.Length == 0) return weapon;
+            if (rng.NextDouble() >= EnemyPartsChance) return weapon;
+            var free = new System.Collections.Generic.List<WeaponSlot>();
+            foreach (var slot in def.PartSlots)
+                if (weapon.Mod(slot) == null) free.Add(slot);
+            int count = System.Math.Min(free.Count, 1 + rng.Next(2));
+            for (int i = 0; i < count; i++)
+            {
+                int k = rng.Next(free.Count);
+                weapon = weapon.WithMod(free[k], WeaponParts.PartFor(free[k]));
+                free.RemoveAt(k);
+            }
+            return weapon;
+        }
+
         /// <summary>Como <see cref="RollWeapon"/>, con las piezas que trae el arma (el cargador largo de la pistola).</summary>
         public static ItemStack RollWeaponStack(float roll, bool raider)
         {

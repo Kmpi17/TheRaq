@@ -10,3 +10,7 @@ Petición del usuario (2026-12-01): robar dinero, mercancía, objetos de valor y
 | `PlayerSearch.cs` | En el jugador: bloquea el movimiento, se agacha si el sitio es bajo, mira hacia él y mueve las manos (`PlayerAnimator`: las dos manos al punto, rebuscando). Se corta al soltar F, al alejarse, al morir o al abrir un menú. |
 
 **Limitaciones**: lo que no cabe se queda en el sitio (no se tira al suelo). Las casas normales de vecinos no tienen sitios que registrar todavía.
+
+## Piezas de armas en el botín (2026-12-06)
+
+En las trap houses y los pisos trap (no en las casas normales) salen piezas sueltas al azar: armario y cajas un 15 % (`LootTables.PartChance`), caja fuerte y escondite un 30 %. Además, uno de cada tres enemigos armados de trap houses, pisos trap y misiones lleva 1–2 piezas en el arma, sin acabado (`NpcMath.WithEnemyParts`, `NpcBrain.MaybeModWeapon`); se quedan en su cuerpo (`NpcLoot.Roll` con las piezas). Tests en `EconomyTests`.

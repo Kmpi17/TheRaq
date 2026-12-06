@@ -66,6 +66,14 @@ namespace GTAChiraq
             _ => "esto",
         };
 
+        /// <summary>Probabilidad de una pieza suelta en el armario y las cajas de una trap house (el doble en la caja fuerte y el escondite).</summary>
+        public const double PartChance = 0.15;
+
+        static readonly string[] PartIds =
+        {
+            ItemCatalog.PartLongMag, ItemCatalog.PartSuppressor, ItemCatalog.PartLaser, ItemCatalog.PartRedDot, ItemCatalog.PartStock,
+        };
+
         /// <summary>Llena un sitio. Mismo <paramref name="rng"/>, mismo botín.</summary>
         public static Stash Roll(LootSpot spot, int tier, System.Random rng)
         {
@@ -84,6 +92,8 @@ namespace GTAChiraq
                 if (tier >= 2 && r < 0.45) return Plain(ItemCatalog.Pistol).WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag);
                 return Plain(r < 0.7 ? ItemCatalog.Pistol : ItemCatalog.Revolver);
             }
+            // Piezas sueltas (2026-12-06): solo en trap houses y pisos trap, una al azar.
+            void Part() => Add(PartIds[rng.Next(PartIds.Length)], 1);
             void GunWithAmmo()
             {
                 var g = Gun();
@@ -107,6 +117,7 @@ namespace GTAChiraq
                     if (P(0.2)) Add(ItemCatalog.Speaker, 1);
                     if (trap && P(0.12 * t)) GunWithAmmo();
                     if (trap && P(0.15)) Add(ItemCatalog.Vest, 1);
+                    if (trap && P(PartChance)) Part();
                     break;
                 case LootSpot.Mattress:
                     if (P(trap ? 0.75 : 0.4)) s.AddMoney(R(40, 160) * t);
@@ -132,6 +143,7 @@ namespace GTAChiraq
                     if (P(0.5)) GunWithAmmo();
                     if (trap && P(0.5)) Add(ItemCatalog.Pills, R(4, 10) * t);
                     if (P(0.3)) Add(ItemCatalog.Watch, 1);
+                    if (trap && P(PartChance * 2)) Part();
                     break;
                 case LootSpot.Stash:
                     Add(ItemCatalog.Weed, R(8, 20) * t);
@@ -139,6 +151,7 @@ namespace GTAChiraq
                     if (P(0.5)) Add(ItemCatalog.CashStack, 1);
                     if (P(0.4)) Add(ItemCatalog.Scale, 1);
                     if (P(0.2 * t)) GunWithAmmo();
+                    if (trap && P(PartChance * 2)) Part();
                     break;
                 case LootSpot.Table:
                     s.AddMoney(R(30, 120) * t);
@@ -153,6 +166,7 @@ namespace GTAChiraq
                     if (P(0.15)) Add(ItemCatalog.Laptop, 1);
                     if (P(0.25)) Add(ItemCatalog.Speaker, 1);
                     if (trap && P(0.25)) Add(ItemCatalog.Ammo9mm, R(12, 30));
+                    if (trap && P(PartChance)) Part();
                     break;
                 case LootSpot.Shelf:
                     if (P(0.4)) Add(ItemCatalog.Console, 1);

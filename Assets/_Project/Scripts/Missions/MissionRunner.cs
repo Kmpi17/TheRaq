@@ -161,6 +161,7 @@ namespace GTAChiraq
                 var b = pop.Spawn(step.Enemy, NpcRole.Gang, true, p, false, default, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
                 if (!b) continue;
                 b.Pinned = true;
+                b.MaybeModWeapon(); // uno de cada tres, con piezas en el arma
                 enemies.Add(b);
             }
         }
