@@ -119,6 +119,17 @@ En el editor: *GTAChiraq > Capturas in-game (todas)*. Si cambia el mundo, añade
 - Límites que un agente no mueve: las reglas de contenido de 'Proyecto'.
 - Idioma: español en comentarios, docs, commits e issues; identificadores en inglés.
 
+## Modo solo (decisión del usuario, 2026-12-06)
+
+Proyecto de una sola persona. **Esta sección prevalece sobre `.claude/orion/BASE_CLAUDE.md`** donde choquen (la copia local de orion lo dice; si una actualización de orion la sobrescribe, vuelve a poner esa excepción).
+
+- **Sin pull requests.** Los commits van directos a la rama en la que se trabaja (`main` o la que diga el usuario). Push solo cuando el usuario lo pida.
+- **Sin worktrees obligatorios:** se trabaja en el checkout principal (y en la copia del scratchpad para batchmode, como dice *Comandos*).
+- **Antes de commitear:** compila (`dotnet build`) y pasa los tests que toque el cambio. No hay revisión por otro agente ni tabla de evidencias; una fila `TBD` de la tabla de comandos (Lint) no bloquea.
+- **Sin GitHub Issues obligatorios:** el trabajo es lo que pide el usuario en la conversación (y los planes de `docs/estructuras/pendiente.md`). No se ofrece `/dev-quick`; las skills de orion hechas para PR (`/dev-next`, `/dev-quick`, `/harvest`, `/harvest-qa`, `/reconcile`, `/prd-to-tickets`) no se usan aquí.
+- No hace falta un archivo de changelog por cambio.
+- **Se mantiene de orion:** nunca force-push ni saltarse hooks (`--no-verify`), nunca `git add -A`, nunca borrar, saltar o debilitar un test, nunca secretos ni datos personales en el repo, y no se borra trabajo que no hayas creado tú.
+
 ## Pendiente hasta el PRD v1
 
 No hay PRD todavía (`docs/PRDs/`). El plan en curso está en `docs/estructuras/pendiente.md`; no hay preguntas abiertas para el PRD.

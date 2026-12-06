@@ -7,6 +7,8 @@
 > listed at the end). **The two must never contradict each other**: before writing or changing a rule in the project's
 > `CLAUDE.md`, check it against this file; after every `orion update` that changed this file, re-read the project's
 > `CLAUDE.md` for new conflicts and fix them in the same commit. If a contradiction slips through anyway, this file wins.
+> **Local exception (owner's decision, 2026-12-06): the "Modo solo" section of the project's `CLAUDE.md` wins over
+> this file wherever they clash.**
 >
 > **A person's own rules file (their user-level `CLAUDE.md`) is different: when it contradicts this file, neither wins
 > silently.** With the person present, name the clash (quote both rules and say where each lives) and offer to fix
