@@ -1,3 +1,5 @@
+Mandatory rules, owned and refreshed by orion (never edit the copy): @.claude/orion/BASE_CLAUDE.md
+
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -64,6 +66,16 @@ Piezas clave y cómo encajan:
 
 ## Comandos
 
+| Comando | Orden |
+|---|---|
+| Build | `dotnet build gtachiraq.sln` (Roslyn; el `.sln` lo regenera Unity) |
+| The full suite | `& $unity -batchmode -projectPath <copia> -runTests -testPlatform EditMode -testResults results-editmode.xml` y luego lo mismo con `PlayMode` |
+| One file (una clase de test) | `& $unity -batchmode -projectPath <copia> -runTests -testPlatform <EditMode o PlayMode> -testFilter "GTAChiraq.Tests.<Clase>" -testResults results.xml` |
+| One test | lo mismo con `-testFilter "GTAChiraq.Tests.<Clase>.<Metodo>"` |
+| Typecheck / static analysis | `dotnet build gtachiraq.sln` (el compilador de C# es la comprobación de tipos) |
+| Lint | TBD (no hay linter) |
+| Dev server | `& $unity -projectPath E:\gtachiraq` y Play en `Prototype.unity` |
+
 No hay CLI de build propio: se trabaja en el editor de Unity. Para ejecutar tests desde la terminal (con el editor de este proyecto **cerrado**):
 
 ```powershell
@@ -91,3 +103,22 @@ En el editor: *GTAChiraq > Capturas in-game (todas)*. Si cambia el mundo, añade
 **Probar el personaje:** para ver animaciones (andar, correr, apuntar, cubrirse, escalar…) se usa el grabador `AnimationCapturePlayTests` sobre la copia y se miran las hojas de fotogramas; cada vez que se cambie una animación, se graba antes y después y se guardan las hojas en `ingame/animaciones/vNN_<cambio>/`.
 
 `Packages/manifest.json` marca `com.unity.inputsystem` como `testable`. Hace falta para `InputTestFixture` en los tests PlayMode.
+
+## Worktrees
+
+- Raíz: `E:\wt\gtachiraq` (fuera del proyecto); `in-flight.json` va al lado.
+- Sin regla de puertos: el juego no tiene servidor.
+- Un worktree nuevo necesita una copia de `Library/` antes de abrirlo en Unity o en batchmode (como la copia del scratchpad).
+
+## Límites
+
+- Despliegue: ninguno (se juega desde el editor; no hay build publicado).
+- Rama de desarrollo y de release: `main` (una sola rama).
+- Repos externos de solo lectura: ninguno.
+- Datos sensibles que nunca entran al repo: nombres, caras o parecidos de personas reales (raperos, víctimas), assets de GTA, y la partida del usuario (PlayerPrefs).
+- Límites que un agente no mueve: las reglas de contenido de 'Proyecto'.
+- Idioma: español en comentarios, docs, commits e issues; identificadores en inglés.
+
+## Pendiente hasta el PRD v1
+
+No hay PRD todavía (`docs/PRDs/`). El plan en curso está en `docs/estructuras/pendiente.md`; no hay preguntas abiertas para el PRD.
