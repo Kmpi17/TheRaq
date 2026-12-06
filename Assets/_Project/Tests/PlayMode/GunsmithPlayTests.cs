@@ -104,9 +104,9 @@ namespace GTAChiraq.Tests
             var interior = bench.GetComponentInParent<ShopInterior>();
             Assert.IsTrue(interior.Defends);
             Place(bench.transform.position + Vector3.up * 0.3f);
-            yield return Wait(0.5f);
-            var clerk = interior.HasClerk ? interior.Clerk : interior.SpawnClerk();
-            Assert.IsNotNull(clerk, "sin armero");
+            yield return Wait(1.5f); // ShopInterior mira cada 0.5 s: el armero sale solo al bajar (bug 2026-12-06: nunca salía)
+            Assert.IsTrue(interior.HasClerk, "el armero no sale al bajar al sótano");
+            var clerk = interior.Clerk;
             Assert.IsTrue(clerk.IsClerk);
 
             var health = clerk.GetComponent<Health>();

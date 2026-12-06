@@ -73,7 +73,9 @@ namespace GTAChiraq
                 clerkKilledAt = Time.time;
                 return; // el cuerpo se queda (lo quita la población como cualquier otro)
             }
-            float d = Vector3.Distance(player.position, transform.position);
+            // Desde el centro de la sala, no desde el objeto: el sótano del armero está en coordenadas del mundo y su
+            // objeto queda en el origen, a 200 m (bug 2026-12-06: el armero nunca salía).
+            float d = Vector3.Distance(player.position, transform.TransformPoint(roomCenter));
             bool open = !hours || hours.IsOpen || PlayerInside;
             if (!clerk && open && d < ClerkSpawnRange && Time.time - clerkKilledAt >= ReplaceClerkSeconds) SpawnClerk();
             else if (clerk && (d > ClerkDespawnRange || (!open && !PlayerInside)))
