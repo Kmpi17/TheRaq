@@ -3,8 +3,9 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>
-    /// Horario de un local (<see cref="NpcMath.ShopOpen"/>): de 8:00 a 21:00, y la tienda de licores siempre. Cerrado,
-    /// apaga el cartel de OPEN y baja la persiana entera. Lee la hora de <see cref="WeatherSystem"/>; sin él, abierto.
+    /// Horario de un local (<see cref="NpcMath.ShopOpen"/>): de 8:00 a 21:00 (o el que se le dé, <see cref="SetHours"/>), y
+    /// la tienda de licores siempre. Cerrado, apaga el cartel de OPEN y baja la persiana entera (en el armero, la puerta
+    /// con candado). Lee la hora de <see cref="WeatherSystem"/>; sin él, abierto.
     /// Lo pone el generador en cada local.
     /// </summary>
     public sealed class ShopHours : MonoBehaviour
@@ -12,12 +13,26 @@ namespace GTAChiraq
         [SerializeField] bool liquor;
         [SerializeField] GameObject openSign;
         [SerializeField] GameObject closedShutter;
+        [Tooltip("Hora a la que abre y a la que cierra (el armero, de 14 a 4: pasa la medianoche).")]
+        [SerializeField] int opensAt = NpcMath.ShopOpensAt;
+        [SerializeField] int closesAt = NpcMath.ShopClosesAt;
 
         float nextCheck;
         bool? shown;
 
         public bool Liquor => liquor;
-        public bool IsOpen => !WeatherSystem.Instance || NpcMath.ShopOpen(WeatherSystem.Instance.Hour, liquor);
+        public bool IsOpen => !WeatherSystem.Instance || IsOpenAt(WeatherSystem.Instance.Hour);
+        public int OpensAt => opensAt;
+
+        /// <summary>Si está abierto a esa hora.</summary>
+        public bool IsOpenAt(float hour) => liquor || NpcMath.OpenBetween(hour, opensAt, closesAt);
+
+        /// <summary>Otro horario que el de las tiendas (lo usa el generador para el armero).</summary>
+        public void SetHours(int opens, int closes)
+        {
+            opensAt = opens;
+            closesAt = closes;
+        }
 
         /// <summary>Lo usa el generador.</summary>
         public void Configure(bool liquor, GameObject openSign, GameObject closedShutter)

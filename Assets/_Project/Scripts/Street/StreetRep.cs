@@ -90,6 +90,17 @@ namespace GTAChiraq
             SayRespect(before);
         }
 
+        /// <summary>Has amenazado o atacado al armero, que es de los mayores de Crestline: Crestline se pone en contra.</summary>
+        public static void OnGunsmithThreatened()
+        {
+            Decay();
+            float before = Respect;
+            Add(anger, Faction.Crestline, StreetRepMath.GunsmithAnger);
+            Respect = Mathf.Clamp(Respect - 0.05f, -1f, 1f);
+            NpcMemory.Remember(Faction.Crestline, NpcMemory.KillSeconds);
+            SayRespect(before);
+        }
+
         public static void OnArrested()
         {
             float before = Respect;
@@ -142,6 +153,9 @@ namespace GTAChiraq
         public const float DecayPerSecond = 0.0012f;
 
         public static float Decay(float v, float seconds) => Mathf.Max(0f, v - DecayPerSecond * seconds);
+
+        /// <summary>Lo que se enfada Crestline si amenazas o atacas al armero.</summary>
+        public const float GunsmithAnger = 0.6f;
 
         public static float RobAnger(int tier) => 0.25f + 0.15f * Mathf.Clamp(tier, 1, 3);
         public static float RobRespect(int tier, bool rival) => (rival ? 0.06f : 0.02f) * Mathf.Clamp(tier, 1, 3);

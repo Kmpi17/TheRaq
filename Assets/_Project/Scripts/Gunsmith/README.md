@@ -12,4 +12,6 @@ Personalizar las armas de fuego (2026-12-06, épica «Personalizar las armas de 
   - `GunsmithMode.Workbench` (la mesa de trabajo del piso): solo las piezas que llevas, sin acabados, y gratis.
   - `Configure(mode)` lo usa el generador.
 
-Dónde está: el armero, en el sótano del oeste lejano (`PrototypeSceneBuilder.Gunsmith.cs`). La mesa de trabajo irá en el piso grande (pendiente).
+Dónde está: el armero, en el sótano de una casa del oeste lejano (`PrototypeSceneBuilder.Gunsmith.cs`, doc en `Editor/Docs/armero.md`). Con sótano, el banco solo atiende abierto (`ShopHours`, 14:00–4:00, `GunsmithMath.OpensAt`/`ClosesAt`) y con el armero tranquilo detrás (`ShopInterior`); si le has sacado la escopeta, ya no. La mesa de trabajo irá en el piso grande (pendiente, issue «Mesa de trabajo en el piso del jugador»).
+
+Tests: `GunsmithTests` (EditMode) y `GunsmithPlayTests` (PlayMode: se llega a pie y por la malla, horario y candado, la defensa).

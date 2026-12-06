@@ -39,3 +39,5 @@ Petición del usuario: «mejora el mapa, que se vea mejor, con más calidad».
 - **Zoom** de 1× (el mapa entero) a 6× con la rueda (hacia el ratón), +/− o los gatillos; se mueve arrastrando, con WASD, flechas o el stick; **Espacio** vuelve al jugador. Al abrirlo sale a 2.5×, centrado en ti. Lo de fuera de la vista se recorta (`GUI.BeginGroup`). Cuentas en `MapMath.Zoomed`, `FromScreen` y `CenterKeeping` (test `FullMap_ZoomKeepsPointUnderCursorAndNoGaps`).
 - **Nombres de calles**: el generador pasa `NamedStreets()` (`Minimap.ConfigureStreets`). Las principales salen siempre, en ámbar; las de barrio, desde 1.6×. Van a lo largo de la calle y el mismo nombre no se repite a menos de 150 m.
 - Iconos algo más grandes con zoom; el jugador lleva un halo que late.
+
+- `MapIcon.Gunsmith` ("Ar", 2026-12-06): el armero del oeste lejano; lo pone `PrototypeSceneBuilder.Gunsmith.cs`.

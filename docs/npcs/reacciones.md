@@ -33,3 +33,7 @@ El fallo: los de dentro usaban la percepción de calle (encararse → ir hacia t
 Antes, a 110 km/h reaccionaban a 40 m (horizonte fijo de 1.3 s). Ahora se mira la trayectoria (`NpcMath.CarApproach`: tiempo al punto más cercano y a cuánto pasa), la distancia (nada a más de 28 m), un tiempo de reacción por persona (0.12–0.4 s) y si hay algo sólido entre medias:
 - pasa a más de 2.6 m → nada; pasa cerca sin dar → se echa atrás si ya está encima;
 - le va a dar: con tiempo, se aparta andando; con menos o rápido, corriendo; con < 0.75 s, se tira (según la calma: habilidad, luz del día, personalidad) o se queda helado.
+
+## El armero (2026-12-06)
+
+El armero del oeste lejano es de los mayores de Crestline y no se deja atracar (decidido con el usuario en el issue «El armero: dónde está y cómo es»). Si le apuntas con un arma de fuego, disparas cerca de él o le pegas, saca la escopeta y pelea, y Crestline se pone en tu contra: enfado de 0.6 (`StreetRepMath.GunsmithAnger`), memoria de la banda y −0.05 de respeto. `NpcBrain.Gunsmith.cs`.

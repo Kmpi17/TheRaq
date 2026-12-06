@@ -6,4 +6,5 @@
 - `BuildStreets` corta las aceras de enfrente con `FarWestNorthSidewalkCuts` (J y las entradas de la gasolinera) y `FarWestWestSidewalkCuts` (D, E, F, H y la entrada desde x = −110); `MainRoadMouths` incluye `FarWestRoads` y `GasDriveways`.
 - `ShopKind` tiene los tipos nuevos `Wings`, `Pawn`, `Beauty`, `Tires` y `GasMart` (letreros, toldos, rejas y detalles propios en `Storefront`).
 - `Court(parent, center, gateSide)` y `Wreck(parent, ground, yaw, rng)` (StreetProps.cs) son la cancha y el coche abandonado del barrio de viviendas, ahora con posición como parámetro.
+- La parcela de la calle D x −148…−134 es la casa del armero, con su sótano (`BuildGunsmith`, ver [armero.md](armero.md)).
 - Huellas para el plano: `cancha`, `gasolinera`, `tienda` y `solar` (el descampado). Capturas: elemento `oeste_lejano`.

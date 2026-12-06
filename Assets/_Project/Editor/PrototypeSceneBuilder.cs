@@ -174,8 +174,8 @@ namespace GTAChiraq.Editor
             var concrete = Mat("Hormigon", new Color(0.6f, 0.59f, 0.56f));
 
             // El suelo acaba en la autopista hundida (x −300…−275): ahí ponen el suelo los puentes y el techo del túnel (Highway.cs).
-            // Lleva un hueco para la escalera del estudio del sótano de T1 (Studio.cs).
-            foreach (var r in RectMinus(Rect.MinMaxRect(HighwayMaxX, SouthQuayZ, WorldEastX, WorldNorthZ), new List<Rect>(ExpresswayGroundHoles()) { StudioStairwell }))
+            // Lleva huecos para la escalera del estudio del sótano de T1 (Studio.cs) y la del armero (Gunsmith.cs).
+            foreach (var r in RectMinus(Rect.MinMaxRect(HighwayMaxX, SouthQuayZ, WorldEastX, WorldNorthZ), new List<Rect>(ExpresswayGroundHoles()) { StudioStairwell, GunsmithStairwell }))
                 Box("Suelo", world, new Vector3(r.center.x, -0.1f, r.center.y), new Vector3(r.width, 0.2f, r.height), asphalt);
 
             // El césped y la acera de la manzana central los pone BuildTowersBlock (PrototypeSceneBuilder.Towers.cs).

@@ -54,6 +54,9 @@ FW_SHOPS_VACANT = (-201, 93, -191, 102)
 FW_COURT = (-237.75, 158.5)
 SH_FRONT_FW = 93                                  # misma línea de fachada que los negocios (ShopsFront)
 FW_WASTELAND = (-249.5, 193, -205, 245.5)
+# Armero (PrototypeSceneBuilder.Gunsmith.cs): sótano bajo la casa de la calle D y escalera de bajada al este.
+FW_GUNSMITH_ROOM = (-147.5, 142, -138.8, 151.5)
+FW_GUNSMITH_STAIRS = (-138.6, 142, -136, 151.5)
 
 # ---------- Ampliación norte (PrototypeSceneBuilder.HousesNorth.cs), en el mundo ----------
 N_MAX_Z = 298                                    # borde norte de la calle H
@@ -687,6 +690,9 @@ wx0, wz0, wx1, wz1 = FW_WASTELAND
 label((wx0 + wx1) / 2, (wz0 + wz1) / 2, "DESCAMPADO" + chr(10) + "(barro, escombros," + chr(10) + "coche, bidón)", F_S)
 for name, x, z in FW_ROAD_NAMES:
     label(x, z, street_label(name), F_S)
+box(*FW_GUNSMITH_ROOM, None, outline=(200, 200, 215), width=2)                   # armero en el sótano (bajo la casa)
+box(*FW_GUNSMITH_STAIRS, (70, 70, 75), outline=(200, 200, 215), width=2)          # escalera de bajada
+label(-141, 154, "armero (sótano)", F_S, fill=(225, 225, 240), halo=False)
 label(-200, 270, "OESTE LEJANO", F_M)
 label(-205, 76, "negocios: 7 alitas · 8 empeños · 9 belleza · 10 neumáticos · 11 bar", F_S)
 label(160, 276, "AMPLIACIÓN NORTE (este)", F_M)
@@ -1430,6 +1436,7 @@ legend("rect", (150, 70, 52), "pista de atletismo / campo")
 legend("rect", (196, 160, 108), "instituto (ladrillo claro)")
 legend("dot", (60, 120, 255), "cámara de vigilancia")
 legend("rect", (70, 70, 75), "estudio casero en el sótano de T1", outline=(170, 90, 255))
+legend("rect", (70, 70, 75), "armero en el sótano de una casa del oeste lejano (14:00–4:00)", outline=(200, 200, 215))
 legend("dot", (90, 220, 200), "vestíbulo de T2: ascensor al piso de la planta 14 (naranja)", outline=(20, 70, 60))
 legend("rect", (255, 200, 90), "memorial (velas, globos, peluches)", outline=(120, 60, 10))
 legend("rect", (200, 120, 60), "zona de reunión (sillas, barbacoa)", outline=(90, 50, 10))

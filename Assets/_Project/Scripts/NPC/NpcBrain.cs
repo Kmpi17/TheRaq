@@ -460,6 +460,11 @@ namespace GTAChiraq
             if (Current == State.Knocked) return; // tirado por un coche: ya reacciona al levantarse (NpcBrain.Vehicles.cs)
             if (IsClerk)
             {
+                if (Shop && Shop.Defends && lastHitByPlayer)
+                {
+                    DefendShop(); // el armero saca la escopeta (NpcBrain.Gunsmith.cs)
+                    return;
+                }
                 ClerkHurt();
                 return;
             }

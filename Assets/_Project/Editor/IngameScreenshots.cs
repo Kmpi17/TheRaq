@@ -60,6 +60,11 @@ namespace GTAChiraq.Editor
             ("oeste_lejano", "03_cancha", new Vector3(-215f, 4f, 150f), new Vector3(-238f, 1f, 158f)),
             ("oeste_lejano", "04_descampado", new Vector3(-200f, 5f, 186f), new Vector3(-230f, 0f, 220f)),
             ("oeste_lejano", "05_calle_d", new Vector3(-112f, 2f, 131.5f), new Vector3(-250f, 3f, 131.5f)),
+            // El armero (2026-12-06): la casa con la escalera del sótano, el rellano con la puerta y el sótano por dentro.
+            ("oeste_lejano", "06_armero_casa", new Vector3(-131f, 3.2f, 134f), new Vector3(-140f, 1f, 146f)),
+            ("oeste_lejano", "07_armero_escalera", new Vector3(-137.3f, 1.9f, 140.6f), new Vector3(-137.6f, -2.6f, 150.2f)),
+            ("oeste_lejano", "08_armero_sotano", new Vector3(-139.4f, -1.5f, 143f), new Vector3(-146.5f, -2.3f, 149.5f)),
+            ("oeste_lejano", "09_armero_banco", new Vector3(-140.2f, -1.6f, 150.2f), new Vector3(-145.5f, -2.4f, 145f)),
             ("oeste_lejano", "06_calle_j", new Vector3(-257f, 2f, 95f), new Vector3(-257f, 3f, 290f)),
             ("calles_grandes", "01_cruce_suroeste", new Vector3(-95f, 3.5f, -88.5f), new Vector3(-112f, 0f, -78f)),
             ("calles_grandes", "02_calle_sur", new Vector3(-60f, 1.6f, -76f), new Vector3(40f, 1f, -82f)),
@@ -171,7 +176,66 @@ namespace GTAChiraq.Editor
             ("7_nieve_noche", 23f, 0f, 1f),
         };
 
-        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Distinct();
+        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Append("armas").Distinct();
+
+        // Escaparate de armas (elemento "armas", 2026-12-06): copias del objeto Pistola del jugador con piezas y acabados
+        // (WeaponLook), lejos del mapa, a 4 aumentos y vistas de lado. Solo en memoria: la escena no se guarda.
+        static readonly Vector3 ShowroomOrigin = new(1200f, 60f, 1200f);
+        const float ShowroomScale = 4f, ShowroomSpacing = 20f;
+
+        static ItemStack ShowcaseStack(string id, string metal = null, string tape = null, float dirt = 0f, params string[] parts)
+        {
+            var stack = new ItemStack { Id = id, Count = 1, Metal = metal, Tape = tape, Dirt = dirt };
+            foreach (var p in parts) WeaponParts.TryMount(ref stack, p);
+            return stack;
+        }
+
+        static readonly (string name, Func<ItemStack> stack)[] Showcase =
+        {
+            ("01_pistola_de_serie", () => ShowcaseStack(ItemCatalog.Pistol)),
+            ("02_pistola_todas_las_piezas_cromo", () => ShowcaseStack(ItemCatalog.Pistol, WeaponParts.Chrome, null, 0f,
+                ItemCatalog.PartSuppressor, ItemCatalog.PartLaser, ItemCatalog.PartRedDot, ItemCatalog.PartLongMag)),
+            ("03_pistola_oro_cinta_roja", () => ShowcaseStack(ItemCatalog.Pistol, WeaponParts.Gold, WeaponParts.TapeRed)),
+            ("04_pistola_muy_sucia", () => ShowcaseStack(ItemCatalog.Pistol, null, WeaponParts.TapeBlack, 1f)),
+            ("05_subfusil_todas_las_piezas", () => ShowcaseStack(ItemCatalog.Smg, null, WeaponParts.TapeWhite, 0f,
+                ItemCatalog.PartSuppressor, ItemCatalog.PartLaser, ItemCatalog.PartRedDot, ItemCatalog.PartLongMag, ItemCatalog.PartStock)),
+            ("06_ak_corta_mira_culata_laser", () => ShowcaseStack(ItemCatalog.AkPistol, WeaponParts.Gold, null, 0f,
+                ItemCatalog.PartRedDot, ItemCatalog.PartStock, ItemCatalog.PartLaser, ItemCatalog.PartLongMag)),
+            ("07_subfusil_barato_silenciador_culata", () => ShowcaseStack(ItemCatalog.CheapSmg, null, null, 0f,
+                ItemCatalog.PartSuppressor, ItemCatalog.PartStock, ItemCatalog.PartLaser)),
+            ("08_pistola_ametralladora_silenciador", () => ShowcaseStack(ItemCatalog.MachinePistol, WeaponParts.Chrome, null, 0f,
+                ItemCatalog.PartSuppressor, ItemCatalog.PartLongMag)),
+            ("09_revolver_laser_mira", () => ShowcaseStack(ItemCatalog.Revolver, null, WeaponParts.TapeRed, 0f, ItemCatalog.PartLaser, ItemCatalog.PartRedDot)),
+            ("10_escopeta_laser", () => ShowcaseStack(ItemCatalog.Shotgun, null, null, 0f, ItemCatalog.PartLaser)),
+        };
+
+        static IEnumerable<(string name, Vector3 from, Vector3 to)> ShowroomViews()
+        {
+            var template = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .FirstOrDefault(t => t.name == "Pistola" && t.Find("BocaCanon"));
+            if (!template) yield break;
+            for (int i = 0; i < Showcase.Length; i++)
+            {
+                var at = ShowroomOrigin + Vector3.forward * (i * ShowroomSpacing); // en fila a lo largo: no se ven al fondo
+                var gun = Object.Instantiate(template.gameObject).transform;
+                gun.gameObject.hideFlags = HideFlags.HideAndDontSave;
+                gun.SetPositionAndRotation(at, Quaternion.identity);
+                gun.localScale = Vector3.one * ShowroomScale;
+                gun.gameObject.SetActive(true);
+                var stack = Showcase[i].stack();
+                var muzzle = gun.Find("BocaCanon");
+                WeaponModels.Show(gun, muzzle, stack.Id);
+                WeaponLook.Apply(gun, muzzle, stack);
+                // Una esfera en la boca del cañón: con silenciador, en su punta.
+                var mark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                mark.hideFlags = HideFlags.HideAndDontSave;
+                Object.DestroyImmediate(mark.GetComponent<Collider>());
+                mark.transform.position = muzzle.position;
+                mark.transform.localScale = Vector3.one * 0.06f;
+                var centre = at + new Vector3(0f, 0f, 0.1f * ShowroomScale);
+                yield return (Showcase[i].name, centre + new Vector3(2.6f, 0.35f, -0.2f), centre);
+            }
+        }
 
         /// <summary>
         /// Vistas de un elemento. "trap" las saca de la escena abierta (2026-12-01): de cada casa trap, la fachada, la planta
@@ -179,6 +243,11 @@ namespace GTAChiraq.Editor
         /// </summary>
         static IEnumerable<(string name, Vector3 from, Vector3 to)> ViewsFor(string element)
         {
+            if (element == "armas")
+            {
+                foreach (var v in ShowroomViews()) yield return v;
+                yield break;
+            }
             if (element != "trap")
             {
                 foreach (var v in Views.Where(v => v.element == element)) yield return (v.name, v.from, v.to);

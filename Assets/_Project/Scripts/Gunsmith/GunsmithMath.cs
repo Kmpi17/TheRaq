@@ -37,6 +37,12 @@ namespace GTAChiraq
     /// </summary>
     public static class GunsmithMath
     {
+        /// <summary>Horario del armero: de 14:00 a 4:00 (pasa la medianoche).</summary>
+        public const int OpensAt = 14, ClosesAt = 4;
+
+        /// <summary>Si el armero está abierto a esa hora.</summary>
+        public static bool IsOpenAt(float hour) => NpcMath.OpenBetween(hour, OpensAt, ClosesAt);
+
         /// <summary>Cuántas piezas sueltas de <paramref name="partId"/> llevas.</summary>
         public static int Owned(Inventory items, string partId) => items != null ? items.Count(partId) : 0;
 

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Prototipo: panel del armero</title>
+<style>
+/* Colores de UiTheme.cs */
+:root{--accent:rgb(250,158,46);--panel:rgba(15,17,19,.93);--edge:rgba(255,255,255,.09);--text:rgb(237,237,230);--dim:rgb(158,163,168);--money:rgb(122,235,115);--danger:rgb(235,56,51);--btn:rgba(41,43,48,.95)}
+body{margin:0;background:#3b3d40 url() center/cover;font:13px/1.35 "Segoe UI",Arial,sans-serif;color:var(--text)}
+.bar{padding:10px 16px;background:#111;color:var(--dim)}
+.bar button{margin-right:6px}
+.scene{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(#56595c,#2c2e30)}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:4px;padding:12px 14px;width:980px}
+h1{font-size:21px;margin:0 0 2px}
+.sub{color:var(--dim);font-size:12px;margin-bottom:10px}
+h3{color:var(--accent);font-size:13px;margin:10px 0 6px}
+.cols{display:grid;grid-template-columns:200px 1fr 300px;gap:14px}
+.btn{display:block;width:100%;text-align:left;background:var(--btn);color:var(--text);border:1px solid rgba(255,255,255,.08);border-radius:3px;padding:6px 8px;margin-bottom:4px;cursor:pointer;font:inherit}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:rgb(138,85,25);border-color:var(--accent)}
+.btn small{color:var(--dim);display:block}
+.row{display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:start;margin-bottom:6px}
+.row .lab{color:var(--dim);padding-top:6px}
+.opts{display:flex;flex-wrap:wrap;gap:4px}
+.opts .btn{width:auto;display:inline-block;margin:0}
+.price{color:var(--money)}
+.owned{color:var(--accent);font-size:11px}
+.dis{opacity:.35;pointer-events:none}
+.prev{background:#202326;border-radius:3px;height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.prev img{max-height:165px}
+.stat{display:grid;grid-template-columns:100px 1fr 40px;gap:6px;align-items:center;margin:3px 0;font-size:12px}
+.sb{height:8px;background:rgba(255,255,255,.07);position:relative}
+.sb i{position:absolute;left:0;top:0;bottom:0;background:var(--text)}
+.sb b{position:absolute;top:0;bottom:0;background:var(--money)}
+.sb b.neg{background:var(--danger)}
+.up{color:var(--money)}.down{color:var(--danger)}
+.dirt{height:10px;background:rgba(255,255,255,.07);margin:4px 0}
+.dirt i{display:block;height:100%;background:rgb(140,105,60)}
+.total{display:flex;justify-content:space-between;font-size:16px;margin:10px 0 6px}
+.keys{color:var(--dim);font-size:11px;margin-top:8px}
+.kc{background:#eaeae6;color:#141416;border-radius:3px;padding:0 4px;font-weight:bold}
+</style></head><body>
+<div class="bar">Boceto del panel del armero y de la mesa (decidido en el issue «Cómo es el panel del armero y de la mesa de trabajo»). Los números son de ejemplo. Ver:
+ <button onclick="mode('armero')">Armero</button><button onclick="mode('mesa')">Mesa de trabajo (casa)</button>
+ · Haz clic en las opciones: el precio, las barras y el total cambian.</div>
+<div class="scene"><div class="panel">
+ <h1 id="title">ARMERO</h1>
+ <div class="sub" id="sub">Sótano · abierto 14:00–4:00 · tu dinero: <span class="price">$2.340</span></div>
+ <div class="cols">
+  <div>
+   <h3>TUS ARMAS</h3>
+   <div id="guns"></div>
+  </div>
+  <div>
+   <h3>PIEZAS (una por hueco)</h3>
+   <div id="slots"></div>
+   <div id="finishBox"><h3>ACABADO</h3><div id="finish"></div></div>
+  </div>
+  <div>
+   <div class="prev"><img src="arma.png" alt="arma"></div>
+   <h3>CÓMO DISPARA</h3><div id="stats"></div>
+   <h3>SUCIEDAD</h3>
+   <div class="dirt"><i id="dirtbar" style="width:62%"></i></div>
+   <div style="display:flex;justify-content:space-between;align-items:center"><span id="dirttxt">62 % · +0,6 % de encasquillarse</span>
+     <button class="btn" style="width:auto" onclick="clean()" id="cleanbtn">Limpiar $25</button></div>
+   <div class="total"><span>Total</span><span class="price" id="total">$0</span></div>
+   <button class="btn on" style="text-align:center">Montar (E)</button>
+  </div>
+ </div>
+ <div class="keys"><span class="kc">W</span>/<span class="kc">S</span> elegir · <span class="kc">A</span>/<span class="kc">D</span> cambiar pieza · <span class="kc">E</span> montar · <span class="kc">Esc</span> salir</div>
+</div></div>
+<script>
+const guns=[["Pistola 9 mm","2 piezas"],["AK corta","1 pieza"],["Revólver","sin piezas"],["Subfusil barato","sucio"]];
+const slots=[
+ ["Cargador",[["Normal",0],["Cargador largo",150,true]]],
+ ["Boca",[["Nada",0],["Silenciador",400,true]]],
+ ["Lateral",[["Nada",0],["Láser",100,false]]],
+ ["Encima",[["Nada",0],["Mira punto rojo",200,false]]],
+ ["Atrás",[["Nada",0],["Culata plegable",200,false,true]]],
+];
+const finishes=[["Metal",[["Ninguno",0],["Cromo",300],["Oro",1000]]],["Cinta",[["Ninguna",0],["Negra",20],["Blanca",20],["Roja",20]]]];
+let M="armero",sel=[1,1,0,0,0],fin=[0,0],gun=0,dirt=62;
+const base={Precisión:55,Retroceso:60,Recarga:70,Ruido:90,Desenfunde:80};
+const eff=[{Recarga:-15},{Ruido:-60,Precisión:-5},{Precisión:+10},{Precisión:+20,Desenfunde:-5},{Retroceso:-25,Desenfunde:-10}];
+function mode(m){M=m;render()}
+function clean(){dirt=0;render()}
+function render(){
+ const mesa=M==="mesa";
+ title.textContent=mesa?"MESA DE TRABAJO":"ARMERO";
+ sub.innerHTML=mesa?"Tu piso · solo las piezas que tienes · limpiar gratis":"Sótano · abierto 14:00–4:00 · tu dinero: <span class='price'>$2.340</span>";
+ document.getElementById("guns").innerHTML=guns.map((g,i)=>`<button class="btn ${i==gun?'on':''}" onclick="gun=${i};render()">${g[0]}<small>${g[1]}</small></button>`).join("");
+ document.getElementById("slots").innerHTML=slots.map((s,i)=>{
+  if(s[1][1][3]&&gun==0) return `<div class="row"><span class="lab">${s[0]}</span><span class="opts" style="color:var(--dim);padding-top:6px">esta arma no tiene este hueco</span></div>`;
+  return `<div class="row"><span class="lab">${s[0]}</span><span class="opts">${s[1].map((o,j)=>{
+   const owned=o[2];const off=mesa&&j>0&&!owned;
+   const tag=j==0?"":owned?"<span class='owned'> · la tienes</span>":mesa?" · no la tienes":` <span class='price'>$${o[1]}</span>`;
+   return `<button class="btn ${sel[i]==j?'on':''} ${off?'dis':''}" onclick="sel[${i}]=${j};render()">${o[0]}${tag}</button>`}).join("")}</span></div>`}).join("");
+ finishBox.style.display=mesa?"none":"block";
+ document.getElementById("finish").innerHTML=finishes.map((f,i)=>`<div class="row"><span class="lab">${f[0]}</span><span class="opts">${f[1].map((o,j)=>`<button class="btn ${fin[i]==j?'on':''}" onclick="fin[${i}]=${j};render()">${o[0]}${j?` <span class='price'>$${o[1]}</span>`:""}</button>`).join("")}</span></div>`).join("");
+ const st={...base};sel.forEach((s,i)=>{if(s&&!(gun==0&&i==4))for(const k in eff[i])st[k]+=eff[i][k]});
+ stats.innerHTML=Object.keys(base).map(k=>{const d=st[k]-base[k];const good=(k=="Retroceso"||k=="Ruido")?d<0:d>0;
+  return `<div class="stat"><span>${k}</span><span class="sb"><i style="width:${Math.min(base[k],st[k])}%"></i>${d?`<b class="${good?'':'neg'}" style="left:${Math.min(base[k],st[k])}%;width:${Math.abs(d)}%"></b>`:""}</span><span class="${d?(good?'up':'down'):''}">${d>0?'+':''}${d||''}</span></div>`}).join("");
+ let t=0;if(!mesa){sel.forEach((s,i)=>{const o=slots[i][1][s];if(s&&!o[2])t+=o[1]});fin.forEach((s,i)=>t+=finishes[i][1][s][1])}
+ total.textContent=mesa?"gratis":"$"+t;
+ dirtbar.style.width=dirt+"%";dirttxt.textContent=`${dirt} % · +${(dirt/100).toFixed(1).replace('.',',')} % de encasquillarse`;
+ cleanbtn.textContent=mesa?"Limpiar (gratis)":"Limpiar $25";
+}
+render();
+</script></body></html>

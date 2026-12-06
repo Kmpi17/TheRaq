@@ -91,11 +91,13 @@ namespace GTAChiraq
         public const int ShopOpensAt = 8, ShopClosesAt = 21;
 
         /// <summary>Tiendas: de 8:00 a 21:00; la de licores, siempre.</summary>
-        public static bool ShopOpen(float hour, bool liquor)
+        public static bool ShopOpen(float hour, bool liquor) => liquor || OpenBetween(hour, ShopOpensAt, ShopClosesAt);
+
+        /// <summary>Abierto de <paramref name="opens"/> a <paramref name="closes"/> (si cierra antes de abrir, pasa la medianoche: el armero, de 14:00 a 4:00).</summary>
+        public static bool OpenBetween(float hour, int opens, int closes)
         {
-            if (liquor) return true;
             hour = Mathf.Repeat(hour, 24f);
-            return hour >= ShopOpensAt && hour < ShopClosesAt;
+            return opens <= closes ? hour >= opens && hour < closes : hour >= opens || hour < closes;
         }
 
         /// <summary>

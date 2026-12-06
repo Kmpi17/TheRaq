@@ -15,6 +15,8 @@ namespace GTAChiraq
     public sealed class GunsmithBench : MenuInteractable
     {
         [SerializeField] GunsmithMode mode = GunsmithMode.Gunsmith;
+        [SerializeField] ShopHours hours;       // el armero: de 14:00 a 4:00 (null: siempre, la mesa)
+        [SerializeField] ShopInterior interior; // el armero: hace falta él detrás del banco, y tranquilo
 
         static readonly WeaponSlot[] SlotRows = { WeaponSlot.Magazine, WeaponSlot.Muzzle, WeaponSlot.Side, WeaponSlot.Top, WeaponSlot.Stock };
         static readonly string[] MetalOptions = { null, WeaponParts.Chrome, WeaponParts.Gold };
@@ -26,9 +28,34 @@ namespace GTAChiraq
         string note;
 
         public GunsmithMode Mode => mode;
-        public override string Prompt => mode == GunsmithMode.Gunsmith ? "F: hablar con el armero" : "F: mesa de trabajo";
+        public bool IsOpenNow => !hours || hours.IsOpen || (interior && interior.PlayerInside);
+        /// <summary>Con sótano, hace falta el armero vivo y atendiendo (no si le has sacado la escopeta).</summary>
+        bool Attended => !interior || (interior.HasClerk && interior.Clerk.IsClerk);
 
-        public void Configure(GunsmithMode benchMode) => mode = benchMode;
+        public override string Prompt
+        {
+            get
+            {
+                if (mode == GunsmithMode.Workbench) return "F: mesa de trabajo";
+                if (!IsOpenNow) return $"Armero: cerrado (abre a las {(hours ? hours.OpensAt : GunsmithMath.OpensAt)}:00)";
+                if (!Attended) return "Armero: no hay nadie en el banco";
+                return "F: hablar con el armero";
+            }
+        }
+
+        /// <summary>Lo usa el generador.</summary>
+        public void Configure(GunsmithMode benchMode, ShopHours shopHours = null, ShopInterior shopInterior = null)
+        {
+            mode = benchMode;
+            hours = shopHours;
+            interior = shopInterior;
+        }
+
+        public override void Interact(PlayerInteractor player)
+        {
+            if (!IsOpenNow || !Attended) return;
+            base.Interact(player);
+        }
 
         protected override void OnOpened()
         {

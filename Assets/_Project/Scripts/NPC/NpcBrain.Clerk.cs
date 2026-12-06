@@ -64,6 +64,7 @@ namespace GTAChiraq
 
         void ClerkThink(float now)
         {
+            if (DefendShopThink()) return; // el armero: no se atraca (NpcBrain.Gunsmith.cs)
             if (NpcAlerts.Heard(transform.position, 0.5f, gameObject, out var alert) && !HandsUp)
             {
                 // Con tiros o golpes cerca (o dentro) se agacha; si ha sido el jugador, lo ha visto: avisa a la policía.

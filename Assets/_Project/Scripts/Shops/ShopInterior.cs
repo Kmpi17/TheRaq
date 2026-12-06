@@ -15,6 +15,8 @@ namespace GTAChiraq
         [SerializeField] Vector3 roomCenter;   // local
         [SerializeField] Vector3 roomSize;     // local
         [SerializeField] Transform clerkPost;  // donde está el dependiente; su forward mira a la tienda
+        [Tooltip("El dependiente no se deja atracar: si le apuntan o le disparan, saca la escopeta (el armero).")]
+        [SerializeField] bool defends;
 
         public const float ClerkSpawnRange = 45f, ClerkDespawnRange = 70f;
         /// <summary>Lo que tarda en ponerse otro dependiente si matan al de turno (segundos de juego real: medio día).</summary>
@@ -32,12 +34,14 @@ namespace GTAChiraq
         public bool PlayerInside { get; private set; }
         public ShopHours Hours => hours;
         public Transform ClerkPost => clerkPost;
+        public bool Defends => defends;
         public Vector3 RoomCenter => roomCenter;
         public Vector3 RoomSize => roomSize;
 
         /// <summary>Lo usa el generador.</summary>
-        public void Configure(ShopHours hours, Vector3 roomCenter, Vector3 roomSize, Transform clerkPost)
+        public void Configure(ShopHours hours, Vector3 roomCenter, Vector3 roomSize, Transform clerkPost, bool defends = false)
         {
+            this.defends = defends;
             this.hours = hours;
             this.roomCenter = roomCenter;
             this.roomSize = roomSize;

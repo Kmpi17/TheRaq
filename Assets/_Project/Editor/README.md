@@ -109,6 +109,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [tren.md](Docs/tren.md) | Tren elevado: `Train.cs` |
 | [cocheras.md](Docs/cocheras.md) | Cocheras: `RailYard.cs` |
 | [oeste-lejano.md](Docs/oeste-lejano.md) | Oeste lejano: `FarWest.cs` |
+| [armero.md](Docs/armero.md) | El armero en su sótano del oeste lejano: `Gunsmith.cs` |
 | [norte.md](Docs/norte.md) | Barrio norte: `North.cs`, `NorthBuildings.cs` (incluye `Prism`, para formas no alineadas con los ejes) |
 | [autopista.md](Docs/autopista.md) | Autopista hundida: `Highway.cs` |
 | [trafico.md](Docs/trafico.md) | Tráfico de la ciudad, tren de mercancías y ambiente: `Traffic.cs`, `Freight.cs`, `Ambient.cs` |

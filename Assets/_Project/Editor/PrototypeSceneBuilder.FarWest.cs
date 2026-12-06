@@ -91,7 +91,7 @@ namespace GTAChiraq.Editor
             // Entre D y E, espalda con espalda contra el callejón (la cancha ocupa x −249.5…−226).
             ("D_Norte_O", new Vector3(-205f, 0f, 139f), 0f, 42f, 17.5f, RowKind.Houses),        // x −226…−184
             ("D_Norte_E", new Vector3(-166f, 0f, 139f), 0f, 36f, 17.5f, RowKind.Houses),        // x −184…−148
-            ("D_Norte_Solar", new Vector3(-141f, 0f, 139f), 0f, 14f, 17.5f, RowKind.Vacant),    // x −148…−134
+            // x −148…−134: la casa del armero, con su sótano (Gunsmith.cs, 2026-12-06; antes un solar).
             ("D_Norte_Esq", new Vector3(-127f, 0f, 139f), 0f, 14f, 17.5f, RowKind.Houses),      // x −134…−120
             ("E_Sur_O", new Vector3(-208f, 0f, 178f), 180f, 36f, 16.5f, RowKind.Houses),        // x −226…−190
             ("E_Sur_Solar", new Vector3(-182f, 0f, 178f), 180f, 16f, 16.5f, RowKind.Overgrown), // x −190…−174
@@ -125,13 +125,17 @@ namespace GTAChiraq.Editor
         {
             var group = new GameObject("Barrio_Oeste_Lejano").transform;
             group.SetParent(world, false);
-            BuildHousesPatch(group, "Casas", 2011, FarWestRoads, FarWestAlleys, FarWestSidewalks, FarWestLawns, FarWestRows, FarWestStreetLife);
+            // El césped lleva el hueco de la escalera del sótano del armero (Gunsmith.cs).
+            var lawns = new System.Collections.Generic.List<Rect>();
+            foreach (var l in FarWestLawns) lawns.AddRange(RectMinus(l, new System.Collections.Generic.List<Rect> { GunsmithStairwell }));
+            BuildHousesPatch(group, "Casas", 2011, FarWestRoads, FarWestAlleys, FarWestSidewalks, lawns.ToArray(), FarWestRows, FarWestStreetLife);
         }
 
         static void FarWestStreetLife(Transform parent, System.Random rng)
         {
             FarWestShopsStrip(parent, rng);
             GasStation(parent, rng);
+            BuildGunsmith(parent); // la casa del armero con su sótano (Gunsmith.cs)
 
             var court = new GameObject("Cancha").transform;
             court.SetParent(parent, false);

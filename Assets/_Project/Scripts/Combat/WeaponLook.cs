@@ -68,7 +68,8 @@ namespace GTAChiraq
                         WeaponSlot.Side => new PartPlace(new Vector3(0.036f, 0.07f, 0.1f)),
                         WeaponSlot.Top => new PartPlace(new Vector3(0f, 0.09f, 0.02f)),
                         WeaponSlot.Magazine => new PartPlace(new Vector3(0f, -0.02f, 0.085f), -5f),
-                        WeaponSlot.Stock => new PartPlace(new Vector3(0f, 0.05f, -0.1f)),
+                        // El subfusil ya trae culata de varillas: la plegable va encima, con la cantonera sobre la suya.
+                        WeaponSlot.Stock => new PartPlace(new Vector3(0f, 0.05f, -0.025f)),
                         _ => null,
                     };
                 case ItemCatalog.CheapSmg:
@@ -120,6 +121,11 @@ namespace GTAChiraq
             _ => null,
         };
 
+        /// <summary>Inclinación de la cinta: la de la empuñadura, que va hacia atrás por abajo.</summary>
+        const float TapeRake = 15f;
+        /// <summary>La cinta cubre la empuñadura de arriba abajo: algo más arriba y adelante que el punto de empuñar, y más larga.</summary>
+        static readonly Vector3 TapeOffset = new(0f, 0.012f, 0.004f), TapeScale = new(1f, 1.6f, 0.95f);
+
         /// <summary>Cuánto oscurece la suciedad (1: nada). Se nota a partir de la mitad.</summary>
         public static float DirtDarkening(float dirt) => 1f - 0.45f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 1f, dirt));
 
@@ -152,10 +158,11 @@ namespace GTAChiraq
                 tape.gameObject.SetActive(tapeColor.HasValue);
                 if (tapeColor.HasValue)
                 {
-                    var grip = WeaponModels.GripPose(stack.Id);
-                    tape.localPosition = grip.position;
-                    tape.localRotation = grip.rotation * Quaternion.Euler(90f, 0f, 0f); // lo alto de la cinta sigue la empuñadura
-                    Tint(tape.GetComponentInChildren<Renderer>(), tapeColor.Value);
+                    tape.localPosition = WeaponModels.GripLocal + TapeOffset;
+                    tape.localRotation = Quaternion.Euler(TapeRake, 0f, 0f);
+                    tape.localScale = TapeScale;
+                    var tapeRenderer = tape.GetComponentInChildren<Renderer>();
+                    if (tapeRenderer) tapeRenderer.sharedMaterial = PlainMaterial(Originals(tapeRenderer)[0], stack.Tape, tapeColor.Value, 0.25f, 0f);
                 }
             }
 
@@ -197,15 +204,6 @@ namespace GTAChiraq
             return holder;
         }
 
-        static void Tint(Renderer r, Color color)
-        {
-            if (!r) return;
-            block ??= new MaterialPropertyBlock();
-            r.GetPropertyBlock(block);
-            block.SetColor("_BaseColor", color);
-            r.SetPropertyBlock(block);
-        }
-
         /// <summary>Las partes de metal del arma (pavonado, fosfatado, inoxidable, chapa): las que se cromán o se doran.</summary>
         static bool IsMetal(Material m) => m && (m.name.Contains("Pavonado") || m.name.Contains("Fosfatado") || m.name.Contains("Inox")
                                                 || m.name.Contains("Perforada") || m.name.Contains("ArmaMetal") || m.name.Contains("ArmaAcero"));
@@ -213,15 +211,11 @@ namespace GTAChiraq
         static void Finish(Renderer r, string metal, float dirt)
         {
             if (!r) return;
-            if (!originals.TryGetValue(r, out var baseMats))
-            {
-                baseMats = r.sharedMaterials;
-                originals[r] = baseMats;
-            }
-            var mats = (Material[])baseMats.Clone();
+            var mats = (Material[])Originals(r).Clone();
             if (metal is WeaponParts.Chrome or WeaponParts.Gold)
                 for (int i = 0; i < mats.Length; i++)
-                    if (IsMetal(mats[i])) mats[i] = MetalMaterial(mats[i], metal);
+                    if (IsMetal(mats[i]))
+                        mats[i] = PlainMaterial(mats[i], metal, metal == WeaponParts.Gold ? new Color(0.95f, 0.74f, 0.3f) : new Color(0.85f, 0.86f, 0.9f), 0.8f, 0.25f);
             r.sharedMaterials = mats;
 
             // Sucia: más oscura y mate, submalla a submalla (cada una con su color).
@@ -240,17 +234,32 @@ namespace GTAChiraq
             }
         }
 
-        /// <summary>El material de metal en cromo u oro: el mismo, sin textura, con su color y brillo.</summary>
-        static Material MetalMaterial(Material source, string metal)
+        /// <summary>Los materiales de serie del renderer (antes de ponerle ningún acabado).</summary>
+        static Material[] Originals(Renderer r)
         {
-            if (metalMaterials.TryGetValue((source, metal), out var m) && m) return m;
-            m = new Material(source) { name = source.name + "_" + metal };
+            if (!originals.TryGetValue(r, out var mats))
+            {
+                mats = r.sharedMaterials;
+                originals[r] = mats;
+            }
+            return mats;
+        }
+
+        /// <summary>
+        /// El material liso de un acabado (cromo, oro o el color de la cinta): el mismo, sin textura, con su color y brillo.
+        /// Poco metálico: con el cielo gris, un metal del todo sale casi negro.
+        /// </summary>
+        static Material PlainMaterial(Material source, string finish, Color color, float smoothness, float metallic)
+        {
+            if (!source) return null;
+            if (metalMaterials.TryGetValue((source, finish), out var m) && m) return m;
+            m = new Material(source) { name = source.name + "_" + finish };
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", null);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", null);
-            m.SetColor("_BaseColor", metal == WeaponParts.Gold ? new Color(0.83f, 0.64f, 0.22f) : new Color(0.78f, 0.79f, 0.82f));
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.55f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.75f);
-            metalMaterials[(source, metal)] = m;
+            m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            metalMaterials[(source, finish)] = m;
             return m;
         }
     }
