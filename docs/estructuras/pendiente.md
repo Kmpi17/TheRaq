@@ -3,7 +3,7 @@
 ## Plan por fases (pedido el 2026-12-03)
 Una fase cada vez; al acabar, informe y **esperar el OK del usuario** antes de la siguiente (ver `CLAUDE.md`, *Planes por fases*). Petición entera en [peticiones/2026-12.md](peticiones/2026-12.md).
 1. ~~Animaciones e interacciones: puertas de las trap houses con bisagras, puertas de coche, subir, bajar y forzar.~~ Hecha (2026-12-03 a 06), pendiente del OK del usuario.
-2. Trap houses rediseñadas: más grandes (cuartos y pasillos), por tipos (plantación con lámparas de cultivo, almacén con paquetes y estanterías, vivienda normal limpia o deteriorada, de actividad con gente entrando y saliendo), sin repetir muebles, luz coherente y todo transitable.
+2. Pisos trap rediseñados (no las casas trap, 2026-12-07; plan en el mapa de GitHub #27): más grandes (cuartos y pasillos), por tipos (plantación con lámparas de cultivo, almacén con paquetes y estanterías, vivienda normal limpia o deteriorada, de actividad con gente entrando y saliendo), sin repetir muebles, luz coherente y todo transitable.
 3. Interiores de los bloques altos: pasillos anchos, puertas de pisos, luz de techo, escaleras y zonas comunes, con NPC hablando, apoyados, entrando y saliendo y vendiendo.
 4. Yonquis: sentados o apoyados, vagando, cerca de las trap houses, entrando y saliendo, que reaccionen al jugador; variedad y buen rendimiento.
 5. Edificios: two-flats al nivel del resto (con vegetación de invierno), tejados a cuatro aguas, balcones de hormigón, porches de madera traseros y torre en chaflán (ya estaban abajo en esta lista).
