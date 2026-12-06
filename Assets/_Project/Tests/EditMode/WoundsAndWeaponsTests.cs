@@ -138,7 +138,9 @@ namespace GTAChiraq.Tests
         {
             Assert.AreEqual(ItemCatalog.Pistol, NpcMath.RollWeapon(0f, false));
             Assert.AreEqual(ItemCatalog.Pistol, NpcMath.RollWeapon(0.41f, false));
-            Assert.AreEqual(ItemCatalog.LongMagPistol, NpcMath.RollWeapon(0.45f, false));
+            Assert.AreEqual(ItemCatalog.Pistol, NpcMath.RollWeapon(0.45f, false), "la pistola con cargador largo");
+            Assert.AreEqual(ItemCatalog.PartLongMag, NpcMath.RollWeaponStack(0.45f, false).Mod(WeaponSlot.Magazine), "lleva el cargador largo puesto");
+            Assert.IsNull(NpcMath.RollWeaponStack(0.41f, false).Mods, "la de siempre, de serie");
             Assert.AreEqual(ItemCatalog.Revolver, NpcMath.RollWeapon(0.55f, false));
             Assert.AreEqual(ItemCatalog.AutoPistol, NpcMath.RollWeapon(0.65f, false));
             Assert.AreEqual(ItemCatalog.Shotgun, NpcMath.RollWeapon(0.9f, false));

@@ -433,7 +433,6 @@ def build_bottle(broken=False):
 WEAPONS = {
     "pistola": lambda: build_pistol(),
     "pistola_auto": lambda: build_pistol("auto"),
-    "pistola_cargador_largo": lambda: build_pistol("largo"),
     "revolver": build_revolver,
     "subfusil": build_smg,
     "subfusil_barato": build_cheap_smg,

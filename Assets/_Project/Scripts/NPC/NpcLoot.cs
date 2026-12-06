@@ -18,6 +18,10 @@ namespace GTAChiraq
 
         /// <summary>Como el otro, con el arma que llevaba (<paramref name="weaponId"/>: pistola, automática, subfusil o escopeta) y su munición.</summary>
         public static Stash Roll(NpcRole role, bool armed, bool raider, int bulletsLeft, float armorLeft, System.Random rng, string weaponId)
+            => Roll(role, armed, raider, bulletsLeft, armorLeft, rng, weaponId, null);
+
+        /// <summary>Como el otro, con las piezas del arma (<paramref name="weaponMods"/>): se quedan en ella, en el cuerpo.</summary>
+        public static Stash Roll(NpcRole role, bool armed, bool raider, int bulletsLeft, float armorLeft, System.Random rng, string weaponId, string weaponMods)
         {
             var s = new Stash(Slots);
             bool gang = role == NpcRole.Gang;
@@ -32,7 +36,7 @@ namespace GTAChiraq
             if (armed)
             {
                 var weapon = ItemCatalog.Get(weaponId) ?? ItemCatalog.Get(ItemCatalog.Pistol);
-                s.Items.Add(weapon.Id, 1);
+                s.Items.AddStack(new ItemStack { Id = weapon.Id, Count = 1, Mods = weapon.Id == weaponId ? weaponMods : null });
                 int ammo = bulletsLeft + rng.Next(0, weapon.MagazineSize + 1);
                 if (ammo > 0) s.Items.Add(weapon.AmmoId, ammo);
             }

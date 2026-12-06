@@ -93,7 +93,41 @@ namespace GTAChiraq
                     case "rep": d.Reputation = value; break;
                 }
             }
+            if (any) d.UpgradeLegacyWeapons();
             return any ? d : null;
+        }
+
+        /// <summary>
+        /// Una partida de antes con la «Pistola con cargador largo»: pasa a ser una pistola 9 mm con el cargador largo
+        /// montado. Como entonces no había datos por arma, se crean aquí, en el orden de las casillas, con el cargador
+        /// que tenía cada tipo de arma (así la pistola de siempre y la convertida no se cambian los datos).
+        /// </summary>
+        void UpgradeLegacyWeapons()
+        {
+            bool legacy = Items.Exists(it => it.id == WeaponState.LegacyLongMagPistol)
+                          || WeaponStates.Exists(w => w.Id == WeaponState.LegacyLongMagPistol);
+            if (!legacy) return;
+            if (WeaponStates.Count == 0)
+                foreach (var (id, n) in Items)
+                {
+                    if (ItemCatalog.Get(id)?.Kind != ItemKind.Weapon && id != WeaponState.LegacyLongMagPistol) continue;
+                    Magazines.TryGetValue(id, out int rounds);
+                    for (int k = 0; k < n; k++)
+                        WeaponStates.Add(WeaponState.Upgrade(new ItemStack { Id = id, Count = 1, Rounds = rounds }));
+                }
+            for (int i = 0; i < Items.Count; i++)
+                if (Items[i].id == WeaponState.LegacyLongMagPistol) Items[i] = (ItemCatalog.Pistol, Items[i].count);
+            if (Equipped == WeaponState.LegacyLongMagPistol)
+            {
+                Equipped = ItemCatalog.Pistol;
+                EquippedIndex = 0;
+                foreach (var w in WeaponStates) // la convertida va en la mano: cuántas pistolas hay antes que ella
+                {
+                    if (w.Id != ItemCatalog.Pistol) continue;
+                    if (w.Mod(WeaponSlot.Magazine) == ItemCatalog.PartLongMag) break;
+                    EquippedIndex++;
+                }
+            }
         }
 
         static IEnumerable<(string, int)> Pairs(string value)

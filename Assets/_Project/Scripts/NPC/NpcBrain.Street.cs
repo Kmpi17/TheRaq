@@ -97,6 +97,7 @@ namespace GTAChiraq
             {
                 Armed = true;
                 WeaponId = ItemCatalog.Pistol;
+                WeaponMods = null;
                 rounds = MagazineSize;
                 MeleeId = null;
                 if (pistolModel) WeaponModels.Show(pistolModel.transform, muzzle, WeaponId);

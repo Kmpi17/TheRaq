@@ -48,6 +48,10 @@ Qué acepta cada arma (`ItemDef.PartSlots`; un arma nueva declara los suyos):
 - Suena apagado: `ProceduralSfx.GunshotFor(id, suppressed: true)`.
 - Tests: `SuppressorTests` (EditMode).
 
+## La «Pistola con cargador largo» (2026-12-06)
+
+Ya no es un arma aparte: es la pistola 9 mm con el cargador largo. La casa de empeños la vende así (`ShopItem.Mods`, 450 + 150), sale en el botín de las trap houses (`LootTables`), la llevan algunos NPC (`NpcMath.RollWeaponStack`; las piezas del arma de un NPC, `NpcBrain.WeaponMods`, pasan a su cuerpo y al desarmarlo) y las partidas, cajas fuertes y almacenes que la tengan la convierten al cargar (`WeaponState.Upgrade`).
+
 ## Acabados
 
 Solo aspecto. Metal: ninguno, `cromo` u `oro`; cinta: ninguna, `negra`, `blanca` o `roja` (`WeaponParts.Metals`/`Tapes`). Precio en el armero: `ShopCatalog.FinishPrice` (cinta 20, cromo 300, oro 1.000).

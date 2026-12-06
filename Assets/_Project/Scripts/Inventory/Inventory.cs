@@ -96,7 +96,7 @@ namespace GTAChiraq
             AutoPistol = "pistola_auto", Smg = "subfusil", Shotgun = "escopeta", Shells = "cartuchos", Bandage = "venda",
             // Armas callejeras (2026-11-28, petición del usuario): genéricas, sin marcas.
             Revolver = "revolver", Ammo38 = "municion_38", AkPistol = "ak_corta", Ammo762 = "municion_762",
-            CheapSmg = "subfusil_barato", MachinePistol = "subfusil_bolsillo", LongMagPistol = "pistola_cargador_largo",
+            CheapSmg = "subfusil_barato", MachinePistol = "subfusil_bolsillo",
             Bat = "bate", Knife = "navaja", Bottle = "botella", BrokenBottle = "botella_rota",
             // Para vender en las esquinas (2026-11-29): se compran al proveedor por el móvil (Scripts/Street).
             Weed = "hierba", Pills = "pastillas",
@@ -185,15 +185,6 @@ namespace GTAChiraq
                 AmmoId = Ammo9mm, MagazineSize = 32, Damage = 42f, Automatic = true, JamChance = 0.01f,
                 FireInterval = 0.042f, Range = 45f,
                 Spread = 1.4f, Bloom = 1.2f, MaxBloom = 12f, Recoil = 1f, ReloadSeconds = 1.9f,
-            });
-            Add(new ItemDef
-            {
-                Id = LongMagPistol, Name = "Pistola con cargador largo", Kind = ItemKind.Weapon, Color = new Color(0.22f, 0.22f, 0.25f),
-                PartSlots = new[] { WeaponSlot.Muzzle, WeaponSlot.Side, WeaponSlot.Top },
-                Description = "Semiautomática con un cargador de 30 que asoma un palmo. Muchos tiros sin recargar.",
-                AmmoId = Ammo9mm, MagazineSize = 30, Damage = 50f,
-                FireInterval = 0.2f, Range = 70f,
-                Spread = 0.7f, Bloom = 1.3f, MaxBloom = 6f, Recoil = 1.7f, ReloadSeconds = 1.8f,
             });
             Add(new ItemDef { Id = Ammo38, Name = "Munición .38", Kind = ItemKind.Ammo, MaxStack = 60, Color = new Color(0.8f, 0.7f, 0.35f),
                 Description = "Balas para el revólver." });

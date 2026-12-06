@@ -138,7 +138,7 @@ namespace GTAChiraq
             {
                 var s = Contents.Items[i];
                 if (s.IsEmpty || (category.HasValue && s.Def.Category != category.Value)) continue;
-                v += MarketMath.StackOffer(buyer, s.Def, s.Count);
+                v += MarketMath.StackOffer(buyer, s);
             }
             return v;
         }
@@ -157,7 +157,7 @@ namespace GTAChiraq
             {
                 var s = Contents.Items[i];
                 if (s.IsEmpty || (category.HasValue && s.Def.Category != category.Value)) continue;
-                int price = MarketMath.Offer(BuyerKind.Courier, s.Def);
+                int price = MarketMath.Offer(BuyerKind.Courier, s);
                 if (price <= 0) continue;
                 earned += price * s.Count;
                 units += s.Count;
@@ -203,7 +203,7 @@ namespace GTAChiraq
             }
             var cat = Filter;
             if ((clicked = ItemGridGui.Grid(Contents.Items, rightX, top, whCols, cell, gap, d => !cat.HasValue || d.Category == cat.Value,
-                    s => $"${MarketMath.StackOffer(BuyerKind.Fence, s.Def, s.Count)}")) >= 0)
+                    s => $"${MarketMath.StackOffer(BuyerKind.Fence, s)}")) >= 0)
                 Withdraw(inventory, clicked);
 
             float gridH = ItemGridGui.Height(Contents.Items.SlotCount, whCols, cell, gap);

@@ -353,7 +353,6 @@ namespace GTAChiraq
             ItemCatalog.MachinePistol => new GunshotSound(105, 0.2f, 0.8f, 32f, 140f, 36f, 0.45f, 0.04f),
             ItemCatalog.AutoPistol => new GunshotSound(106, 0.28f, 0.85f, 22f, 105f, 26f, 0.6f, 0.06f),
             ItemCatalog.Smg => new GunshotSound(107, 0.3f, 0.85f, 20f, 95f, 24f, 0.6f, 0.06f),
-            ItemCatalog.LongMagPistol => new GunshotSound(108, 0.38f, 0.9f, 17f, 88f, 21f, 0.7f, 0.08f),
             _ => new GunshotSound(1, 0.4f, 0.9f, 16f, 85f, 22f, 0.7f, 0.08f), // pistola de 9 mm
         };
     }

@@ -114,7 +114,7 @@ namespace GTAChiraq
         public int OfferFor(PlayerInventory inv, int slot)
         {
             if (!inv || slot < 0 || slot >= inv.Items.SlotCount || inv.Items[slot].IsEmpty) return 0;
-            return MarketMath.Offer(buyer, inv.Items[slot].Def, mood.Mood);
+            return MarketMath.Offer(buyer, inv.Items[slot], mood.Mood);
         }
 
         /// <summary>Vende el montón entero a <paramref name="multiplier"/> veces la oferta. Devuelve lo cobrado.</summary>

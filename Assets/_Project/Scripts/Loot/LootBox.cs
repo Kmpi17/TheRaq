@@ -38,7 +38,7 @@ namespace GTAChiraq
                 for (int i = 0; i < Contents.Items.SlotCount; i++)
                 {
                     var s = Contents.Items[i];
-                    if (!s.IsEmpty) v += MarketMath.StackOffer(BuyerKind.Fence, s.Def, s.Count);
+                    if (!s.IsEmpty) v += MarketMath.StackOffer(BuyerKind.Fence, s);
                 }
                 return v;
             }
@@ -110,7 +110,7 @@ namespace GTAChiraq
             GUI.Label(new Rect(area.x + 20, area.y + 42, w - 40, 24), $"Dinero: ${Contents.Money}      Llevas ${inventory.Money} · {free} casillas libres", Text);
             float top = area.y + 70f, left = area.x + 20f;
             int clicked = ItemGridGui.Grid(Contents.Items, left, top, cols, cell, gap,
-                extra: s => MarketMath.BaseValue(s.Def) > 0 ? $"~${MarketMath.StackOffer(BuyerKind.Fence, s.Def, s.Count)}" : null);
+                extra: s => MarketMath.BaseValue(s) > 0 ? $"~${MarketMath.StackOffer(BuyerKind.Fence, s)}" : null);
             if (clicked >= 0) Take(inventory, clicked);
 
             float y = top + gridH + 8f;

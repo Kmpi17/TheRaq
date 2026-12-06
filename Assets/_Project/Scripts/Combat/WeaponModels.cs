@@ -29,13 +29,13 @@ namespace GTAChiraq
         static Material woodMat, darkMat, steelMat, glassMat, batMat;
 
         /// <summary>Las que usan el cuerpo de la pistola del generador (con o sin añadidos).</summary>
-        static bool UsesPistolBody(string id) => id is null or ItemCatalog.Pistol or ItemCatalog.AutoPistol or ItemCatalog.LongMagPistol;
+        static bool UsesPistolBody(string id) => id is null or ItemCatalog.Pistol or ItemCatalog.AutoPistol;
 
         /// <summary>Las que tienen grupo propio (o añadidos a la pistola).</summary>
         static readonly string[] Groups =
         {
             ItemCatalog.AutoPistol, ItemCatalog.Smg, ItemCatalog.Shotgun, ItemCatalog.Revolver, ItemCatalog.AkPistol,
-            ItemCatalog.CheapSmg, ItemCatalog.MachinePistol, ItemCatalog.LongMagPistol, ItemCatalog.Bat, ItemCatalog.Knife,
+            ItemCatalog.CheapSmg, ItemCatalog.MachinePistol, ItemCatalog.Bat, ItemCatalog.Knife,
             ItemCatalog.Bottle, ItemCatalog.BrokenBottle,
         };
 
@@ -182,10 +182,6 @@ namespace GTAChiraq
                     parts.Add((PrimitiveType.Cube, "Guardamanos", new Vector3(0f, 0.02f, 0.17f), new Vector3(0.05f, 0.03f, 0.14f), Vector3.zero, woodMat));
                     parts.Add((PrimitiveType.Cube, "Caja", new Vector3(0f, 0.04f, -0.01f), new Vector3(0.055f, 0.07f, 0.09f), Vector3.zero, darkMat));
                     parts.Add((PrimitiveType.Cube, "EmpunaduraMadera", new Vector3(0f, -0.04f, -0.07f), new Vector3(0.045f, 0.13f, 0.06f), new Vector3(-25f, 0f, 0f), woodMat));
-                    break;
-                case ItemCatalog.LongMagPistol:
-                    // La pistola del generador con un cargador de 30 que asoma un palmo (sin selector: semiautomática).
-                    parts.Add((PrimitiveType.Cube, "CargadorLargo", new Vector3(0f, -0.2f, -0.075f), new Vector3(0.033f, 0.22f, 0.042f), new Vector3(-15f, 0f, 0f), darkMat));
                     break;
                 case ItemCatalog.Revolver:
                     parts.Add((PrimitiveType.Cylinder, "Canon", new Vector3(0f, 0.06f, 0.11f), new Vector3(0.022f, 0.09f, 0.022f), new Vector3(90f, 0f, 0f), steelMat));

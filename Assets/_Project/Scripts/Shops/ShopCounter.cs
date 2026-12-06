@@ -94,7 +94,8 @@ namespace GTAChiraq
             else
             {
                 int units = ShopCatalog.UnitsPerPurchase(item.Id);
-                inv.Pickup(item.Id, units);
+                if (item.Mods != null) inv.Pickup(item.Stack); // un arma con piezas
+                else inv.Pickup(item.Id, units);
             }
             return null;
         }
@@ -104,7 +105,7 @@ namespace GTAChiraq
         {
             if (stock != ShopStock.Pawn || !inv || slot < 0 || slot >= inv.Items.SlotCount || inv.Items[slot].IsEmpty) return 0;
             string id = inv.Items[slot].Id;
-            int price = ShopCatalog.SellPrice(id);
+            int price = ShopCatalog.SellPrice(inv.Items[slot]); // un arma, con sus piezas
             if (price <= 0) return 0;
             if (ItemCatalog.Get(id)?.Kind == ItemKind.Weapon) inv.UnloadForStorage(slot); // las balas del cargador se quedan contigo
             inv.Items.RemoveAt(slot, 1);
@@ -190,7 +191,7 @@ namespace GTAChiraq
                 }
                 Swatch(new Rect(row.x + 4, row.y + 6, 18, 18), st.Def.Color);
                 GUI.Label(new Rect(row.x + 30, row.y + 4, width - 170, rowH), $"{st.Def.Name} ×{st.Count}", small);
-                int price = ShopCatalog.SellPrice(st.Id);
+                int price = ShopCatalog.SellPrice(st);
                 var sell = new Rect(row.xMax - 130, row.y, 126, rowH - 6);
                 if (price <= 0) GUI.Label(sell, "No lo quieren", small);
                 else if (GUI.Button(sell, $"Vender ${price}"))

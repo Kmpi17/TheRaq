@@ -270,13 +270,18 @@ namespace GTAChiraq
         /// Le quitan el arma de un empujón: se queda sin ella (y sin ánimo) y huye. Devuelve qué arma era y cuántas
         /// balas le quedaban en el cargador (null si no llevaba).
         /// </summary>
-        public (string id, int rounds) Disarm(GameObject by)
+        public (string id, int rounds) Disarm(GameObject by) => Disarm(by, out _);
+
+        /// <summary>Como el otro, y en <paramref name="weapon"/> el arma con sus piezas.</summary>
+        public (string id, int rounds) Disarm(GameObject by, out ItemStack weapon)
         {
+            weapon = WeaponStack;
             if (!Armed || WeaponId == null) return (null, 0);
             var id = WeaponId;
             int left = rounds;
             Armed = false;
             WeaponId = null;
+            WeaponMods = null;
             Aiming = false;
             rounds = 0;
             if (pistolModel) pistolModel.SetActive(false);

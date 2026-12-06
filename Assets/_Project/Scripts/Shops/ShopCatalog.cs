@@ -25,15 +25,30 @@ namespace GTAChiraq
         public readonly string Id;
         public readonly bool Clothing;
         public readonly int Price;
+        /// <summary>Un arma que se vende con piezas ya montadas (<see cref="ItemStack.Mods"/>); null: de serie.</summary>
+        public readonly string Mods;
 
-        public ShopItem(string id, bool clothing, int price)
+        public ShopItem(string id, bool clothing, int price, string mods = null)
         {
             Id = id;
             Clothing = clothing;
             Price = price;
+            Mods = mods;
         }
 
-        public string Name => Clothing ? ClothingCatalog.Get(Id)?.Name ?? Id : ItemCatalog.DisplayName(Id);
+        /// <summary>Lo que te llevas: un arma con sus piezas, si las trae.</summary>
+        public ItemStack Stack => new() { Id = Id, Count = 1, Mods = Mods };
+
+        public string Name
+        {
+            get
+            {
+                if (Clothing) return ClothingCatalog.Get(Id)?.Name ?? Id;
+                string name = ItemCatalog.DisplayName(Id);
+                foreach (var part in WeaponParts.Mounted(Stack)) name += " + " + ItemCatalog.DisplayName(part).ToLowerInvariant();
+                return name;
+            }
+        }
     }
 
     /// <summary>
@@ -60,7 +75,6 @@ namespace GTAChiraq
             [ItemCatalog.AkPistol] = 1800,
             [ItemCatalog.CheapSmg] = 700,
             [ItemCatalog.MachinePistol] = 950,
-            [ItemCatalog.LongMagPistol] = 600,
             [ItemCatalog.Ammo38] = 1,
             [ItemCatalog.Ammo762] = 2,
             [ItemCatalog.Bat] = 35,
@@ -129,6 +143,9 @@ namespace GTAChiraq
         /// <summary>Lo que da la casa de empeños por una unidad de este objeto (0: no lo quiere).</summary>
         public static int SellPrice(string id) => MarketMath.Offer(BuyerKind.Pawn, ItemCatalog.Get(id));
 
+        /// <summary>Lo que da por una unidad de esta casilla: un arma, con sus piezas y su metal.</summary>
+        public static int SellPrice(ItemStack stack) => MarketMath.Offer(BuyerKind.Pawn, stack);
+
         /// <summary>Lo que vende un local, en orden de estantería.</summary>
         public static List<ShopItem> Stock(ShopStock stock)
         {
@@ -158,7 +175,9 @@ namespace GTAChiraq
                     Item(ItemCatalog.AutoPistol);
                     Item(ItemCatalog.Smg);
                     Item(ItemCatalog.Revolver);
-                    Item(ItemCatalog.LongMagPistol);
+                    // La de siempre con el cargador largo puesto (antes «Pistola con cargador largo», 600).
+                    list.Add(new ShopItem(ItemCatalog.Pistol, false, ItemPrice(ItemCatalog.Pistol) + ItemPrice(ItemCatalog.PartLongMag),
+                        new ItemStack { Id = ItemCatalog.Pistol }.WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag).Mods));
                     Item(ItemCatalog.CheapSmg);
                     Item(ItemCatalog.MachinePistol);
                     Item(ItemCatalog.AkPistol);

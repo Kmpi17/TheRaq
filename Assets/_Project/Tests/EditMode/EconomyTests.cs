@@ -9,6 +9,21 @@ namespace GTAChiraq.Tests
     /// </summary>
     public class EconomyTests
     {
+        [Test]
+        public void ModdedWeapon_IsWorthItsPiecesAndMetal_NotTheTape()
+        {
+            var plain = new ItemStack { Id = ItemCatalog.Pistol, Count = 1 };
+            var gold = new ItemStack { Id = ItemCatalog.Pistol, Count = 1, Metal = WeaponParts.Gold }.WithMod(WeaponSlot.Muzzle, ItemCatalog.PartSuppressor);
+            Assert.AreEqual(450, MarketMath.BaseValue(plain));
+            Assert.AreEqual(1850, MarketMath.BaseValue(gold), "pistola + silenciador + oro");
+            Assert.AreEqual(647, ShopCatalog.SellPrice(gold), "la casa de empeños paga el 35 %");
+            Assert.AreEqual(832, MarketMath.Offer(BuyerKind.Fence, gold), "el perista, el 45 %");
+            gold.Tape = WeaponParts.TapeRed;
+            Assert.AreEqual(1850, MarketMath.BaseValue(gold), "la cinta no suma");
+            Assert.AreEqual(MarketMath.Offer(BuyerKind.Pawn, ItemCatalog.Get(ItemCatalog.Ammo9mm)) * 12,
+                MarketMath.StackOffer(BuyerKind.Pawn, new ItemStack { Id = ItemCatalog.Ammo9mm, Count = 12 }), "lo demás, igual que antes");
+        }
+
         [TearDown]
         public void TearDown()
         {

@@ -76,6 +76,12 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(0f, inv.Items[pistol].Dirt);
             Assert.IsNull(inv.Items[pistol].Mods);
             Assert.AreEqual(pistol, inv.EquippedSlot);
+            inv.Restore(SaveData.Deserialize("dinero=5\nobjetos=pistola_cargador_largo:1,\ncargadores=pistola_cargador_largo:25,\narma=pistola_cargador_largo\n"));
+            int converted = inv.Items.FirstSlotOf(ItemCatalog.Pistol);
+            Assert.GreaterOrEqual(converted, 0, "la pistola con cargador largo de antes llega como pistola 9 mm");
+            Assert.AreEqual(ItemCatalog.PartLongMag, inv.Items[converted].Mod(WeaponSlot.Magazine));
+            Assert.AreEqual(25, inv.MagazineAt(converted), "con sus 25 balas (caben 30)");
+            Assert.AreEqual(converted, inv.EquippedSlot);
         }
 
         [UnityTest]

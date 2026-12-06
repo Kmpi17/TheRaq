@@ -71,7 +71,7 @@ namespace GTAChiraq.Tests
         [Test]
         public void StreetWeaponsAreDefinedAndUseTheirAmmo()
         {
-            foreach (var id in new[] { ItemCatalog.Revolver, ItemCatalog.AkPistol, ItemCatalog.CheapSmg, ItemCatalog.MachinePistol, ItemCatalog.LongMagPistol })
+            foreach (var id in new[] { ItemCatalog.Revolver, ItemCatalog.AkPistol, ItemCatalog.CheapSmg, ItemCatalog.MachinePistol })
             {
                 var w = ItemCatalog.Get(id);
                 Assert.IsNotNull(w, id);
@@ -85,7 +85,12 @@ namespace GTAChiraq.Tests
             Assert.Greater(ItemCatalog.Get(ItemCatalog.AkPistol).Damage, ItemCatalog.Get(ItemCatalog.Pistol).Damage);
             Assert.Greater(ItemCatalog.Get(ItemCatalog.CheapSmg).JamChance, 0f, "las baratas se encasquillan");
             Assert.AreEqual(0f, ItemCatalog.Get(ItemCatalog.Revolver).JamChance, "el revólver no");
-            Assert.IsFalse(ItemCatalog.Get(ItemCatalog.LongMagPistol).Automatic);
+            // La «pistola con cargador largo» es ahora la 9 mm con la pieza: semiautomática, 30 balas y a la venta.
+            var longMag = new ItemStack { Id = ItemCatalog.Pistol, Count = 1 }.WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag);
+            Assert.IsFalse(WeaponParts.Effective(longMag).Automatic);
+            Assert.AreEqual(30, WeaponParts.Effective(longMag).MagazineSize);
+            Assert.IsTrue(ShopCatalog.Stock(ShopStock.Pawn).Exists(i => i.Mods == longMag.Mods && i.Price > 0), "se vende en la casa de empeños");
+            Assert.IsNull(ItemCatalog.Get(WeaponState.LegacyLongMagPistol), "ya no es un arma aparte");
             Assert.IsTrue(WeaponModels.SupportLocal(ItemCatalog.AkPistol).HasValue, "la AK va a dos manos");
         }
 

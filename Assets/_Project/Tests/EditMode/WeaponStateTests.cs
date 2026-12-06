@@ -101,5 +101,23 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(0.4f, back.Items[0].Dirt, 1e-3f);
             Assert.AreEqual("laser", back.Items[0].Mod(WeaponSlot.Side));
         }
+
+        [Test]
+        public void OldSaveWithTheLongMagPistol_LoadsA9mmWithTheLongMag()
+        {
+            var d = SaveData.Deserialize("dinero=10\nobjetos=pistola:1,pistola_cargador_largo:1,\ncargadores=pistola:7,pistola_cargador_largo:25,\narma=pistola_cargador_largo\n");
+            CollectionAssert.AreEqual(new[] { (ItemCatalog.Pistol, 1), (ItemCatalog.Pistol, 1) }, d.Items);
+            Assert.AreEqual(2, d.WeaponStates.Count);
+            Assert.IsNull(d.WeaponStates[0].Mods, "la pistola de siempre sigue de serie");
+            Assert.AreEqual(7, d.WeaponStates[0].Rounds);
+            Assert.AreEqual(ItemCatalog.PartLongMag, d.WeaponStates[1].Mod(WeaponSlot.Magazine), "la vieja pasa a 9 mm con cargador largo");
+            Assert.AreEqual(25, d.WeaponStates[1].Rounds, "con sus balas");
+            Assert.AreEqual(ItemCatalog.Pistol, d.Equipped);
+            Assert.AreEqual(1, d.EquippedIndex, "en la mano, la convertida");
+
+            var safe = Stash.Deserialize("dinero=0;pistola_cargador_largo:1,", 4);
+            Assert.AreEqual(ItemCatalog.Pistol, safe.Items[0].Id, "también en la caja fuerte y el almacén");
+            Assert.AreEqual(ItemCatalog.PartLongMag, safe.Items[0].Mod(WeaponSlot.Magazine));
+        }
     }
 }

@@ -11,3 +11,7 @@ Petición del usuario (2026-12-01): lo robado tiene valor, hay compradores con p
 Las rejillas de objetos de los paneles (caja fuerte, almacén, botín) son `Inventory/ItemGridGui.cs`; el estilo, `UI/UiTheme.cs`.
 
 **Limitaciones**: los precios no cambian con la oferta y la demanda; solo hay un perista.
+
+## Armas con piezas (2026-12-06)
+
+`MarketMath.BaseValue(ItemStack)` y `Offer`/`StackOffer` con la casilla: un arma vale lo suyo más el precio de sus piezas y de su metal (cromo 300, oro 1.000); la cinta no suma. Cada comprador paga su parte de siempre (casa de empeños 35 %, perista 45 %): pistola + silenciador + oro = 1.850, la casa de empeños paga 647. Las piezas sueltas (`ItemKind.Part`) se pagan como un arma. Lo usan la casa de empeños (`ShopCatalog.SellPrice(stack)`), el perista, el almacén y el botín.

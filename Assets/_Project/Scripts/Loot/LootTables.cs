@@ -75,18 +75,20 @@ namespace GTAChiraq
             bool P(double p) => rng.NextDouble() < p;
             int R(int a, int b) => a + rng.Next(System.Math.Max(1, b - a + 1));
             void Add(string id, int n) { if (n > 0) s.Items.Add(id, n); }
-            string Gun()
+            ItemStack Gun()
             {
                 double r = rng.NextDouble();
-                if (tier >= 3 && r < 0.25) return ItemCatalog.AutoPistol;
-                if (tier >= 2 && r < 0.45) return ItemCatalog.LongMagPistol;
-                return r < 0.7 ? ItemCatalog.Pistol : ItemCatalog.Revolver;
+                ItemStack Plain(string id) => new() { Id = id, Count = 1 };
+                if (tier >= 3 && r < 0.25) return Plain(ItemCatalog.AutoPistol);
+                // La pistola con el cargador largo puesto (antes, la «pistola con cargador largo»).
+                if (tier >= 2 && r < 0.45) return Plain(ItemCatalog.Pistol).WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag);
+                return Plain(r < 0.7 ? ItemCatalog.Pistol : ItemCatalog.Revolver);
             }
             void GunWithAmmo()
             {
                 var g = Gun();
-                Add(g, 1);
-                var def = ItemCatalog.Get(g);
+                s.Items.AddStack(g);
+                var def = g.Def;
                 if (def != null && def.AmmoId != null) Add(def.AmmoId, R(6, 18));
             }
 

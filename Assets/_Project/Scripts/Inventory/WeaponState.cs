@@ -25,6 +25,20 @@ namespace GTAChiraq
         const char SlotSeparator = '.';
         const int WeaponFieldCount = 7;
 
+        /// <summary>
+        /// La «Pistola con cargador largo» de antes del 2026-12-06: ya no es un arma, es la pistola 9 mm con la pieza
+        /// cargador largo. Las partidas, la caja fuerte y el almacén que la tengan la convierten al leerse.
+        /// </summary>
+        public const string LegacyLongMagPistol = "pistola_cargador_largo";
+
+        /// <summary>Convierte lo que ya no existe en lo que es ahora (la pistola con cargador largo).</summary>
+        public static ItemStack Upgrade(ItemStack stack)
+        {
+            if (stack.Id != LegacyLongMagPistol) return stack;
+            stack.Id = ItemCatalog.Pistol;
+            return stack.WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag);
+        }
+
         static readonly Dictionary<WeaponSlot, string> SlotKeys = new()
         {
             [WeaponSlot.Magazine] = "cargador",
@@ -84,13 +98,18 @@ namespace GTAChiraq
             var f = text.Split(FieldSeparator);
             if (f.Length < 2 || f[0].Length == 0 || !int.TryParse(f[1], out int count) || count <= 0) return false;
             stack = new ItemStack { Id = f[0], Count = count };
-            if (f.Length < WeaponFieldCount) return true;
+            if (f.Length < WeaponFieldCount)
+            {
+                stack = Upgrade(stack);
+                return true;
+            }
             hasWeaponFields = true;
             if (int.TryParse(f[2], out int rounds)) stack.Rounds = Mathf.Max(0, rounds);
             if (float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float dirt)) stack.Dirt = Mathf.Clamp01(dirt);
             stack.Metal = f[4].Length > 0 ? f[4] : null;
             stack.Tape = f[5].Length > 0 ? f[5] : null;
             stack.Mods = f[6].Length > 0 ? f[6] : null;
+            stack = Upgrade(stack);
             return true;
         }
     }

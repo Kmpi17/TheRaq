@@ -30,11 +30,29 @@ namespace GTAChiraq
 
         /// <summary>El arma que lleva (null sin arma).</summary>
         public string WeaponId { get; private set; }
+        /// <summary>Piezas del arma (<see cref="ItemStack.Mods"/>; null: de serie). Se quedan en ella si cae en tus manos.</summary>
+        public string WeaponMods { get; private set; }
         /// <summary>Arma blanca (bate, navaja, botella), solo de los pandilleros sin pistola; null si pega con los puños.</summary>
         public string MeleeId { get; private set; }
         ItemDef MeleeDef => MeleeId != null ? ItemCatalog.Get(MeleeId) : null;
         float nextBottleThrow;
-        ItemDef WeaponDef => ItemCatalog.Get(WeaponId ?? ItemCatalog.Pistol);
+        ItemDef WeaponDef
+        {
+            get
+            {
+                string key = (WeaponId ?? ItemCatalog.Pistol) + "|" + WeaponMods;
+                if (key == weaponDefKey) return weaponDefCache;
+                weaponDefKey = key;
+                weaponDefCache = WeaponParts.Effective(new ItemStack { Id = WeaponId ?? ItemCatalog.Pistol, Count = 1, Mods = WeaponMods });
+                return weaponDefCache;
+            }
+        }
+
+        ItemDef weaponDefCache;
+        string weaponDefKey;
+
+        /// <summary>El arma que lleva como casilla de inventario (con sus piezas), para el botín y el desarme.</summary>
+        public ItemStack WeaponStack => WeaponId == null ? default : new ItemStack { Id = WeaponId, Count = 1, Mods = WeaponMods };
         int MagazineSize => Mathf.Max(1, WeaponDef?.MagazineSize ?? magazine);
         int burstLength;
 
@@ -78,7 +96,9 @@ namespace GTAChiraq
         /// <summary>Al sacarlo: arma, cargador y ánimo.</summary>
         void InitFight()
         {
-            WeaponId = Armed ? (Role == NpcRole.Police ? ItemCatalog.Pistol : NpcMath.RollWeapon(Random.value, Raider)) : null;
+            var weapon = Armed ? (Role == NpcRole.Police ? new ItemStack { Id = ItemCatalog.Pistol, Count = 1 } : NpcMath.RollWeaponStack(Random.value, Raider)) : default;
+            WeaponId = weapon.IsEmpty ? null : weapon.Id;
+            WeaponMods = weapon.Mods;
             rounds = MagazineSize;
             Morale = Mathf.Clamp01(NpcMath.StartMorale(Role, skill, Raider) * PersonalityMath.MoraleFactor(Personality));
             Suppression = 0f;
@@ -93,6 +113,7 @@ namespace GTAChiraq
         {
             if (!Armed || ItemCatalog.Get(id) == null) return;
             WeaponId = id;
+            WeaponMods = null;
             rounds = MagazineSize;
             if (pistolModel) WeaponModels.Show(pistolModel.transform, muzzle, id);
         }

@@ -151,16 +151,25 @@ namespace GTAChiraq
         /// incursión), el subfusil de bolsillo y el barato el 6 % cada uno; escopeta recortada el 7 %, subfusil el 5 % y la
         /// AK corta el 4 % (10 % en incursión).
         /// </summary>
-        public static string RollWeapon(float roll, bool raider)
+        public static string RollWeapon(float roll, bool raider) => RollWeaponStack(roll, raider).Id;
+
+        /// <summary>Como <see cref="RollWeapon"/>, con las piezas que trae el arma (el cargador largo de la pistola).</summary>
+        public static ItemStack RollWeaponStack(float roll, bool raider)
         {
             var table = raider ? RaidWeapons : StreetWeapons;
             float acc = 0f;
+            string picked = table[^1].id;
             foreach (var (id, share) in table)
             {
                 acc += share;
-                if (roll < acc) return id;
+                if (roll < acc)
+                {
+                    picked = id;
+                    break;
+                }
             }
-            return table[^1].id;
+            var stack = new ItemStack { Id = picked == LongMagPistol ? ItemCatalog.Pistol : picked, Count = 1 };
+            return picked == LongMagPistol ? stack.WithMod(WeaponSlot.Magazine, ItemCatalog.PartLongMag) : stack;
         }
 
         /// <summary>
@@ -173,16 +182,19 @@ namespace GTAChiraq
         /// <summary>Distancia (m) a la que un NPC con una botella puede tirarla.</summary>
         public const float BottleThrowMin = 4.5f, BottleThrowMax = 14f;
 
+        /// <summary>La pistola 9 mm con el cargador largo (antes, la «pistola con cargador largo»).</summary>
+        const string LongMagPistol = "pistola+cargador_largo";
+
         static readonly (string id, float share)[] StreetWeapons =
         {
-            (ItemCatalog.Pistol, 0.42f), (ItemCatalog.LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
+            (ItemCatalog.Pistol, 0.42f), (LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
             (ItemCatalog.AutoPistol, 0.12f), (ItemCatalog.MachinePistol, 0.06f), (ItemCatalog.CheapSmg, 0.06f),
             (ItemCatalog.Shotgun, 0.07f), (ItemCatalog.Smg, 0.05f), (ItemCatalog.AkPistol, 0.04f),
         };
 
         static readonly (string id, float share)[] RaidWeapons =
         {
-            (ItemCatalog.Pistol, 0.28f), (ItemCatalog.LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
+            (ItemCatalog.Pistol, 0.28f), (LongMagPistol, 0.10f), (ItemCatalog.Revolver, 0.08f),
             (ItemCatalog.AutoPistol, 0.20f), (ItemCatalog.MachinePistol, 0.06f), (ItemCatalog.CheapSmg, 0.06f),
             (ItemCatalog.Shotgun, 0.07f), (ItemCatalog.Smg, 0.05f), (ItemCatalog.AkPistol, 0.10f),
         };

@@ -30,6 +30,19 @@ namespace GTAChiraq
             return def.Value > 0 ? def.Value : ShopCatalog.ItemPrice(def.Id);
         }
 
+        /// <summary>
+        /// Lo que vale una unidad de esta casilla (2026-12-06): un arma vale además lo que cuestan sus piezas y su acabado
+        /// metálico (cromo, oro); la cinta no suma. Pistola (450) + silenciador (400) + oro (1.000) = 1.850.
+        /// </summary>
+        public static int BaseValue(ItemStack stack)
+        {
+            var def = stack.Def;
+            int value = BaseValue(def);
+            if (def == null || def.Kind != ItemKind.Weapon) return value;
+            foreach (var part in WeaponParts.Mounted(stack)) value += ShopCatalog.ItemPrice(part);
+            return value + ShopCatalog.FinishPrice(stack.Metal);
+        }
+
         /// <summary>Parte del valor que paga cada comprador (0: no lo quiere).</summary>
         public static float Share(BuyerKind buyer, ItemDef def)
         {
@@ -64,6 +77,13 @@ namespace GTAChiraq
 
         /// <summary>Lo que vale un montón entero para un comprador.</summary>
         public static int StackOffer(BuyerKind buyer, ItemDef def, int count, float mood = 1f) => Offer(buyer, def, mood) * Mathf.Max(0, count);
+
+        /// <summary>Lo que ofrece por una unidad de esta casilla: un arma, con sus piezas y su metal (<see cref="BaseValue(ItemStack)"/>).</summary>
+        public static int Offer(BuyerKind buyer, ItemStack stack, float mood = 1f) =>
+            Mathf.Max(0, Mathf.FloorToInt(BaseValue(stack) * Share(buyer, stack.Def) * Mathf.Clamp(mood, 0.5f, 1.3f)));
+
+        /// <summary>Lo que vale la casilla entera para un comprador.</summary>
+        public static int StackOffer(BuyerKind buyer, ItemStack stack, float mood = 1f) => Offer(buyer, stack, mood) * Mathf.Max(0, stack.Count);
 
         // ---------- Regateo ----------
 

@@ -683,7 +683,7 @@ namespace GTAChiraq
             if (flash) flash.enabled = false;
             // El cuerpo se queda con lo que llevaba: se registra con F (CorpseLoot), no se tira nada al suelo.
             RegisterCorpse(); // NpcBrain.Squad.cs
-            var loot = NpcLoot.Roll(Role, Armed, Raider, Armed ? rounds : 0, health.Pool.Armor, new System.Random(Random.Range(0, int.MaxValue)), WeaponId);
+            var loot = NpcLoot.Roll(Role, Armed, Raider, Armed ? rounds : 0, health.Pool.Armor, new System.Random(Random.Range(0, int.MaxValue)), WeaponId, WeaponMods);
             gameObject.AddComponent<CorpseLoot>().Fill(loot);
             if (Owner) Owner.OnNpcDied(this);
         }

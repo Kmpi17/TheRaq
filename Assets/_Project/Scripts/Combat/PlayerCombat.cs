@@ -647,10 +647,10 @@ namespace GTAChiraq
             bool facing = Vector3.Angle(npc.transform.forward, -push) < 60f;
             if (npc.PistolOut && facing && Random.value < CombatMath.DisarmChance(npc.Aiming, vitals ? vitals.Stamina.Current / vitals.Stamina.Max : 1f))
             {
-                var (id, rounds) = npc.Disarm(gameObject);
+                var (id, rounds) = npc.Disarm(gameObject, out var taken);
                 if (id != null && inventory)
                 {
-                    inventory.Items.AddStack(new ItemStack { Id = id, Count = 1 }, out int slot);
+                    inventory.Items.AddStack(taken, out int slot); // con sus piezas
                     inventory.SetMagazineAt(slot, rounds);
                     inventory.EquipSlot(slot);
                 }
