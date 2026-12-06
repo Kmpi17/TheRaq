@@ -46,7 +46,27 @@ namespace GTAChiraq
         public string EquippedId => EquippedSlot >= 0 ? equippedId : null; // null: puños
         public bool IsOpen { get; private set; }
 
-        public ItemDef EquippedWeapon => EquippedId != null ? ItemCatalog.Get(EquippedId) : null;
+        /// <summary>El arma en la mano tal como dispara, con sus piezas (<see cref="WeaponParts.Effective"/>); null: puños.</summary>
+        public ItemDef EquippedWeapon => EquippedSlot >= 0 ? WeaponAt(EquippedSlot) : null;
+
+        ItemDef cachedWeapon;
+        string cachedWeaponKey;
+
+        /// <summary>El arma de la casilla tal como dispara, con sus piezas (null si no hay un arma).</summary>
+        public ItemDef WeaponAt(int slot)
+        {
+            if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return null;
+            var stack = Items[slot];
+            if (stack.Def?.Kind != ItemKind.Weapon) return null;
+            if (string.IsNullOrEmpty(stack.Mods)) return stack.Def;
+            string key = stack.Id + "|" + stack.Mods; // se rehace solo si cambian las piezas
+            if (key != cachedWeaponKey)
+            {
+                cachedWeapon = WeaponParts.Effective(stack);
+                cachedWeaponKey = key;
+            }
+            return cachedWeapon;
+        }
         public string Message => Time.unscaledTime < messageUntil ? message : null;
 
         void Awake()
@@ -62,7 +82,7 @@ namespace GTAChiraq
                 Items.Add(parts[0], n);
             }
             Money = startingMoney;
-            foreach (int slot in Items.WeaponSlots()) SetMagazineAt(slot, Items[slot].Def.MagazineSize); // las armas iniciales vienen cargadas
+            foreach (int slot in Items.WeaponSlots()) SetMagazineAt(slot, WeaponAt(slot).MagazineSize); // las armas iniciales vienen cargadas
         }
 
         void OnDisable()
@@ -186,15 +206,15 @@ namespace GTAChiraq
         {
             if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return;
             var state = Items[slot];
-            state.Rounds = Mathf.Clamp(rounds, 0, state.Def?.MagazineSize ?? 0);
+            state.Rounds = Mathf.Clamp(rounds, 0, WeaponAt(slot)?.MagazineSize ?? 0); // con cargador largo caben más
             Items.SetWeaponState(slot, state);
         }
 
         /// <summary>Llena el cargador con la munición del inventario. Devuelve cuántas balas ha metido.</summary>
         public int Reload(string weaponId)
         {
-            var def = ItemCatalog.Get(weaponId);
             int slot = SlotOf(weaponId);
+            var def = WeaponAt(slot);
             if (def == null || !def.UsesAmmo || slot < 0) return 0;
             int need = def.MagazineSize - MagazineAt(slot);
             int taken = need > 0 ? Items.Remove(def.AmmoId, need) : 0;
@@ -276,6 +296,9 @@ namespace GTAChiraq
                     return false;
                 case ItemKind.Goods:
                     Say("Esto se vende en tus esquinas (quédate en una y vendrán clientes) o al perista");
+                    return false;
+                case ItemKind.Part:
+                    Say("Esta pieza se monta en el armero o en la mesa de trabajo");
                     return false;
                 case ItemKind.Valuable:
                     if (def.Id == ItemCatalog.CashStack)

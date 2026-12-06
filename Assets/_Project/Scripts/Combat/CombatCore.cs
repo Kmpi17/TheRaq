@@ -202,6 +202,16 @@ namespace GTAChiraq
         public const float CrouchSpreadFactor = 0.7f;
 
         /// <summary>
+        /// Dispersión con las piezas del arma (<see cref="WeaponParts"/>): apuntando y asentado se aplica la mira de
+        /// punto rojo; sin apuntar, el láser. Mientras la mira aún no ha asentado, dispara como sin apuntar.
+        /// </summary>
+        public static float PartSpread(ItemDef weapon, bool aiming, bool aimSettled, float speed, float bloom, bool crouched = false)
+        {
+            bool settled = aiming && aimSettled;
+            return Spread(weapon.Spread, settled, speed, bloom, crouched) * (settled ? weapon.AimSpreadScale : weapon.HipSpreadScale);
+        }
+
+        /// <summary>
         /// Dispersión disparando desde el coche (drive-by): algo más que apuntando a pie y crece con la velocidad, pero
         /// con tope (a 20 m/s ya no empeora), para que se pueda acertar pasando despacio por delante.
         /// </summary>

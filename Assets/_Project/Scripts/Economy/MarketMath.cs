@@ -46,7 +46,7 @@ namespace GTAChiraq
                     {
                         ItemKind.Valuable => 0.6f,
                         ItemKind.Goods => 0.6f,
-                        ItemKind.Weapon => 0.45f,
+                        ItemKind.Weapon or ItemKind.Part => 0.45f, // las piezas sueltas, como las armas
                         ItemKind.Ammo => 0.3f,
                         _ => 0f,
                     };

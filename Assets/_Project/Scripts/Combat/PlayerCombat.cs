@@ -46,6 +46,10 @@ namespace GTAChiraq
         AudioClip shotClip, punchClip, clickClip;
         Light flash;
         float flashUntil, nextShot, bloom, hipFireUntil, blindUntil;
+        // Piezas (WeaponParts): cuándo se puede disparar tras sacar el arma, desde cuándo se apunta, y el haz del láser.
+        float drawReadyAt, aimingSince = -1f;
+        int drawnSlot = -2;
+        LineRenderer laserBeam;
         string reloadingId, jammedId;
         ItemDef swingWeapon; // el arma blanca del golpe en curso (null: puños)
         static AudioClip glassClip;
@@ -170,15 +174,19 @@ namespace GTAChiraq
                 cover.Peeking = IsAiming && cover.InCover;
                 cover.NeedsRoom = cover.Peeking && WeaponObstruction > 0.25f;
             }
-            if (followCamera) followCamera.SetAiming(IsAiming);
+            if (followCamera) followCamera.SetAiming(IsAiming, weapon != null ? weapon.AimFovScale : 1f);
+            if (IsAiming && aimingSince < 0f) aimingSince = Time.time;
+            else if (!IsAiming) aimingSince = -1f;
+            TrackDraw(weapon);
             // En cobertura, al apuntar se gira hacia la mira deprisa pero sin saltos (2026-12-02: transiciones suaves).
             if (IsAiming && cover && cover.InCover)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, movement.AimYaw, 0f), 900f * Time.deltaTime);
 
             bloom = Mathf.MoveTowards(bloom, 0f, 6f * Time.deltaTime);
             float speed = movement ? movement.PlanarVelocity.magnitude : 0f;
-            CurrentSpread = weapon != null && !weapon.Melee ? CombatMath.Spread(weapon.Spread, IsAiming, speed, bloom, movement && movement.Crouching) * WoundSpread : 0f;
+            CurrentSpread = weapon != null && !weapon.Melee ? CombatMath.PartSpread(weapon, IsAiming, AimSettled(weapon), speed, bloom, movement && movement.Crouching) * WoundSpread : 0f;
             flash.enabled = Time.time < flashUntil;
+            UpdateLaser(weapon);
             UpdateReload(weapon);
             UpdateVisuals(weapon);
             if (!can)
@@ -359,9 +367,47 @@ namespace GTAChiraq
             return true;
         }
 
+        /// <summary>Apuntando y ya asentado (la mira de punto rojo tarda <see cref="ItemDef.AimSeconds"/>).</summary>
+        bool AimSettled(ItemDef weapon) => IsAiming && aimingSince >= 0f && Time.time - aimingSince >= weapon.AimSeconds;
+
+        /// <summary>Al sacar otra arma, no dispara hasta pasado su <see cref="ItemDef.DrawSeconds"/> (la culata plegable).</summary>
+        void TrackDraw(ItemDef weapon)
+        {
+            int slot = inventory ? inventory.EquippedSlot : -1;
+            if (slot == drawnSlot) return;
+            drawnSlot = slot;
+            drawReadyAt = Time.time + (weapon != null ? weapon.DrawSeconds : 0f);
+        }
+
+        /// <summary>El láser: de noche, el haz se ve desde el cañón hasta donde apunta (la pega del láser).</summary>
+        void UpdateLaser(ItemDef weapon)
+        {
+            bool night = WeatherSystem.Instance && DayCycleMath.Daylight(WeatherSystem.Instance.Hour) < 0.35f;
+            bool show = weapon != null && weapon.Laser && night && (IsAiming || DriveByAiming) && muzzle;
+            if (!show)
+            {
+                if (laserBeam) laserBeam.enabled = false;
+                return;
+            }
+            if (!laserBeam)
+            {
+                laserBeam = new GameObject("HazLaser").AddComponent<LineRenderer>();
+                laserBeam.positionCount = 2;
+                laserBeam.startWidth = laserBeam.endWidth = 0.008f;
+                laserBeam.material = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+                laserBeam.material.color = new Color(1f, 0.1f, 0.08f);
+                laserBeam.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            var ray = followCamera ? followCamera.AimRay : new Ray(muzzle.position, muzzle.forward);
+            var end = Physics.Raycast(ray, out var hit, weapon.Range, mask, QueryTriggerInteraction.Ignore) ? hit.point : ray.GetPoint(weapon.Range);
+            laserBeam.enabled = true;
+            laserBeam.SetPosition(0, muzzle.position);
+            laserBeam.SetPosition(1, end);
+        }
+
         void Fire(ItemDef weapon, bool blind = false)
         {
-            if (Reloading || Time.time < nextShot || JamCheck(weapon)) return;
+            if (Reloading || Time.time < nextShot || Time.time < drawReadyAt || JamCheck(weapon)) return;
             // Sin sitio para el arma (pegado a la pared, en medio de una cobertura alta): no sale el tiro.
             if (!blind && WeaponObstruction >= ObstructedAt) return;
             int rounds = inventory.Magazine(weapon.Id);

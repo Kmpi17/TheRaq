@@ -128,3 +128,7 @@ Cada disparo del jugador llama a `NpcAlerts.Gunshot(posición, jugador, aQuienAp
 
 ## El arma no atraviesa paredes (2026-12-02)
 `PlayerCombat.MeasureObstruction`: un SphereCast (radio 5 cm) desde el hombro en la dirección de la mira, del largo del brazo más el arma (sin contar el propio jugador ni lo que lleve `Health`). `WeaponObstruction` (0–1, suavizado; `CombatMath.WeaponObstruction`) recoge el arma hacia el pecho y levanta la boca hasta 70°. Con 0.6 o más (`WeaponBlocked`) **no dispara** (salvo a ciegas desde la cobertura) y el HUD lo dice; a cubierto, con más de 0.25 pide sitio (`PlayerCover.NeedsRoom`: se asoma 0.35 m más) y gira hacia la mira suave (900°/s) en vez de saltar.
+
+## Piezas y acabados (2026-12-06)
+
+`WeaponParts.cs`: las cinco piezas (cargador largo, silenciador, láser, mira de punto rojo, culata plegable), qué arma acepta cada una y lo que cambian al disparar (`Effective`). Detalle en [Docs/piezas.md](Docs/piezas.md).

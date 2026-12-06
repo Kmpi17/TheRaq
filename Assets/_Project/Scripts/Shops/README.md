@@ -48,3 +48,7 @@ Horario: de 8:00 a 21:00 (`NpcMath.ShopOpensAt`, `ShopClosesAt`); la de licores,
 ## Barbería y bar (2026-11-29)
 
 `ShopInterior` también lo llevan la barbería (sin `ShopCounter`: el «dependiente» es el barbero, detrás del primer sillón) y el bar «LOUNGE» (`ShopStock.Food`, abierto siempre). La gente de dentro sale de `NpcSpot` atados al horario del local (`NpcSpot.SetShop`). Cómo se generan: `Editor/Docs/interiores.md`.
+
+## Piezas de las armas (2026-12-06)
+
+`ShopCatalog.ItemPrice` tiene las cinco piezas (láser 100, cargador largo 150, mira 200, culata 200, silenciador 400) y `FinishPrice` los acabados (cinta 20, cromo 300, oro 1.000). Las vende el armero (`Scripts/Combat/Docs/piezas.md`).

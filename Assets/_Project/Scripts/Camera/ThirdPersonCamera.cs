@@ -102,7 +102,16 @@ namespace GTAChiraq
         /// <summary>Rayo por el centro de la pantalla (donde está la mira).</summary>
         public Ray AimRay => new(transform.position, steadyRotation * Vector3.forward);
 
-        public void SetAiming(bool on) => aiming = on && mode == Mode.OnFoot;
+        public void SetAiming(bool on) => SetAiming(on, 1f);
+
+        /// <summary>Apuntar; <paramref name="fovScale"/> acerca la cámara (la mira de punto rojo, menos de 1).</summary>
+        public void SetAiming(bool on, float fovScale)
+        {
+            aiming = on && mode == Mode.OnFoot;
+            aimFovScale = Mathf.Clamp(fovScale, 0.5f, 1f);
+        }
+
+        float aimFovScale = 1f;
 
         /// <summary>Campo de visión con la velocidad, vaivén de los pasos al esprintar y sacudida.</summary>
         void Feel(Quaternion rotation, out Vector3 offset, out Quaternion extra)
@@ -224,7 +233,7 @@ namespace GTAChiraq
             if (cameraComponent)
             {
                 if (baseFieldOfView < 0f) baseFieldOfView = cameraComponent.fieldOfView;
-                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView + options.FovOffset, aimFieldOfView, Mathf.SmoothStep(0f, 1f, aimBlend))
+                cameraComponent.fieldOfView = Mathf.Lerp(baseFieldOfView + options.FovOffset, aimFieldOfView * aimFovScale, Mathf.SmoothStep(0f, 1f, aimBlend))
                                               + speedFov * (1f - aimBlend);
             }
 

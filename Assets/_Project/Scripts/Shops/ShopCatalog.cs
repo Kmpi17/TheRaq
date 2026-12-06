@@ -66,6 +66,21 @@ namespace GTAChiraq
             [ItemCatalog.Bat] = 35,
             [ItemCatalog.Knife] = 25,
             [ItemCatalog.Bottle] = 3,
+            // Piezas de las armas (2026-12-06, mapa «personalizar las armas de fuego»): baratas; el oro, caro.
+            [ItemCatalog.PartLaser] = 100,
+            [ItemCatalog.PartLongMag] = 150,
+            [ItemCatalog.PartRedDot] = 200,
+            [ItemCatalog.PartStock] = 200,
+            [ItemCatalog.PartSuppressor] = 400,
+        };
+
+        /// <summary>Precio de un acabado en el armero: cinta ~20, cromo ~300, oro ~1.000 (0: ninguno).</summary>
+        public static int FinishPrice(string finish) => finish switch
+        {
+            WeaponParts.TapeBlack or WeaponParts.TapeWhite or WeaponParts.TapeRed => 20,
+            WeaponParts.Chrome => 300,
+            WeaponParts.Gold => 1000,
+            _ => 0,
         };
 
         /// <summary>Balas por compra: un cargador.</summary>
