@@ -31,6 +31,17 @@ namespace GTAChiraq
         Sleeper,
         /// <summary>El que manda: junto a la caja fuerte, con la mejor arma.</summary>
         Boss,
+        // Papeles de trabajo de los pisos trap (2026-12-07). El que se mueve lleva un WorkRound en su puesto.
+        /// <summary>Cuida las plantas, de fila en fila; casi nunca va armado.</summary>
+        Grower,
+        /// <summary>Empaqueta en la mesa larga.</summary>
+        Packer,
+        /// <summary>Mueve cajas entre las estanterías.</summary>
+        Hauler,
+        /// <summary>Prepara lo que sale en el cuarto de carga.</summary>
+        Loader,
+        /// <summary>Llena bolsitas en el cuarto de preparar.</summary>
+        Prepper,
     }
 
     /// <summary>
@@ -83,7 +94,7 @@ namespace GTAChiraq
             _ => 0f,
         };
 
-        /// <summary>Cuántos de los puestos se ocupan según la dificultad y el estado.</summary>
+        /// <summary>Casas de la calle: cuántos de los puestos se ocupan según la dificultad y el estado.</summary>
         public static int Occupants(int posts, int tier, TrapState state)
         {
             if (state == TrapState.Looted) return 0;
@@ -92,7 +103,21 @@ namespace GTAChiraq
             return state == TrapState.Recovering ? Mathf.Max(1, n / 2) : n;
         }
 
-        /// <summary>Dificultad con la que se rehace (una menos mientras se recupera).</summary>
+        /// <summary>
+        /// Pisos: la gente va por tipo, nunca 8 (petición del usuario, 2026-12-07); la dificultad solo cambia las armas.
+        /// Rehaciéndose, la mitad redondeando hacia arriba y sin jefe (<see cref="OnDuty"/>).
+        /// </summary>
+        public static int Occupants(TrapFlatKind kind, TrapState state)
+        {
+            if (state == TrapState.Looted) return 0;
+            int n = kind switch { TrapFlatKind.Home => 4, TrapFlatKind.Grow => 5, TrapFlatKind.Warehouse => 6, _ => 7 };
+            return state == TrapState.Recovering ? (n + 1) / 2 : n;
+        }
+
+        /// <summary>Pisos: ¿está este papel con el piso en este estado? El jefe no vuelve hasta que funciona del todo.</summary>
+        public static bool OnDuty(OccupantRole role, TrapState state) => role != OccupantRole.Boss || state != TrapState.Recovering;
+
+        /// <summary>Dificultad con la que se rehace: una menos mientras se recupera (el botín, y en las casas también la gente).</summary>
         public static int EffectiveTier(int tier, TrapState state) => state == TrapState.Recovering ? Mathf.Max(1, tier - 1) : tier;
 
         /// <summary>Probabilidad de que vaya armado.</summary>
@@ -101,6 +126,8 @@ namespace GTAChiraq
             OccupantRole.Guard or OccupantRole.Boss => 1f,
             OccupantRole.Seller => 0.45f + 0.15f * tier,
             OccupantRole.Lounger => 0.3f + 0.15f * tier,
+            OccupantRole.Packer or OccupantRole.Hauler or OccupantRole.Loader or OccupantRole.Prepper => 0.2f + 0.15f * tier,
+            OccupantRole.Grower => 0.05f + 0.05f * tier,
             _ => 0.15f + 0.1f * tier,
         };
 
@@ -109,8 +136,14 @@ namespace GTAChiraq
         {
             OccupantRole.Sleeper => Mathf.Lerp(2.5f, 5f, roll01),
             OccupantRole.Lounger => Mathf.Lerp(0.6f, 1.6f, roll01),
+            OccupantRole.Grower or OccupantRole.Packer or OccupantRole.Hauler or OccupantRole.Loader or OccupantRole.Prepper
+                => Mathf.Lerp(0.4f, 1.2f, roll01), // tiene que soltar lo que lleva entre manos
             _ => Mathf.Lerp(0.2f, 0.6f, roll01),
         };
+
+        /// <summary>Segundos que trabaja en cada parada de su recorrido (<see cref="WorkRound"/>): el cultivador, con calma.</summary>
+        public static float WorkSeconds(OccupantRole role, float roll01)
+            => role == OccupantRole.Grower ? Mathf.Lerp(8f, 16f, roll01) : Mathf.Lerp(4f, 9f, roll01);
 
         /// <summary>Segundos que la casa sigue con sospecha tras un ruido (atentos, más rápidos en verte).</summary>
         public const float SuspiciousSeconds = 40f;
@@ -138,8 +171,11 @@ namespace GTAChiraq
         /// <summary>Cuántos van a buscarte con la casa en alerta (los demás aguantan): 1, y 2 desde la dificultad 2.</summary>
         public static int Hunters(int tier, int awake) => Mathf.Clamp(tier >= 2 ? 2 : 1, 0, Mathf.Max(0, awake - 1));
 
-        /// <summary>¿Puede este papel salir a buscar? El jefe guarda la caja; el que duerme bastante tiene con despertarse.</summary>
-        public static bool CanHunt(OccupantRole role) => role is OccupantRole.Lounger or OccupantRole.Seller or OccupantRole.Guard;
+        /// <summary>
+        /// ¿Puede este papel ir a buscarte por la casa? El jefe guarda la caja, el que duerme bastante tiene con despertarse
+        /// y el cultivador casi nunca va armado.
+        /// </summary>
+        public static bool CanHunt(OccupantRole role) => role is not (OccupantRole.Boss or OccupantRole.Sleeper or OccupantRole.Grower);
 
         /// <summary>Patadas que aguanta la puerta.</summary>
         public static int DoorKicks(int tier) => 1; // de una patada (petición del usuario, 2026-12-01)

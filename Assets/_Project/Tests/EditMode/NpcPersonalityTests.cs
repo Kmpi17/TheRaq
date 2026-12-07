@@ -99,7 +99,9 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(0, TrapHouseMath.Hunters(3, 1), "si queda uno, aguanta");
             Assert.IsFalse(TrapHouseMath.CanHunt(OccupantRole.Boss));
             Assert.IsFalse(TrapHouseMath.CanHunt(OccupantRole.Sleeper));
+            Assert.IsFalse(TrapHouseMath.CanHunt(OccupantRole.Grower), "casi nunca va armado");
             Assert.IsTrue(TrapHouseMath.CanHunt(OccupantRole.Lounger));
+            Assert.IsTrue(TrapHouseMath.CanHunt(OccupantRole.Packer));
         }
     }
 

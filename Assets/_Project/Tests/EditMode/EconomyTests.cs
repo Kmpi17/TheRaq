@@ -176,6 +176,45 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(1, TrapHouseMath.DoorKicks(3), "la puerta cae de una patada");
         }
 
+        [TestCase(TrapFlatKind.Home, 4, 2)]
+        [TestCase(TrapFlatKind.Grow, 5, 3)]
+        [TestCase(TrapFlatKind.Warehouse, 6, 3)]
+        [TestCase(TrapFlatKind.Activity, 7, 4)]
+        public void FlatPeopleDependOnTheKind(TrapFlatKind kind, int full, int recovering)
+        {
+            Assert.AreEqual(full, TrapHouseMath.Occupants(kind, TrapState.Available));
+            Assert.AreEqual(full, TrapHouseMath.Occupants(kind, TrapState.Discovered));
+            Assert.AreEqual(recovering, TrapHouseMath.Occupants(kind, TrapState.Recovering), "rehaciéndose, la mitad hacia arriba");
+            Assert.AreEqual(0, TrapHouseMath.Occupants(kind, TrapState.Looted), "saqueado: vacío");
+        }
+
+        [Test]
+        public void OnlyTheBossIsMissingWhileAFlatRecovers([Values] OccupantRole role)
+        {
+            Assert.IsTrue(TrapHouseMath.OnDuty(role, TrapState.Discovered));
+            Assert.AreEqual(role != OccupantRole.Boss, TrapHouseMath.OnDuty(role, TrapState.Recovering));
+        }
+
+        [TestCase(1, 3)]
+        [TestCase(2, 4)]
+        [TestCase(3, 6)]
+        public void StreetHousePeopleStillDependOnTheTier(int tier, int people)
+            => Assert.AreEqual(people, TrapHouseMath.Occupants(8, tier, TrapState.Discovered));
+
+        [Test]
+        public void WorkersCarryFewerGunsThanGuardsAndGrowersAlmostNone([Values(1, 2, 3)] int tier)
+        {
+            float grower = TrapHouseMath.ArmedChance(OccupantRole.Grower, tier);
+            Assert.LessOrEqual(grower, 0.2f);
+            foreach (var role in new[] { OccupantRole.Packer, OccupantRole.Hauler, OccupantRole.Loader, OccupantRole.Prepper })
+            {
+                float chance = TrapHouseMath.ArmedChance(role, tier);
+                Assert.Greater(chance, grower, role.ToString());
+                Assert.Less(chance, TrapHouseMath.ArmedChance(OccupantRole.Guard, tier), role.ToString());
+                if (tier > 1) Assert.Greater(chance, TrapHouseMath.ArmedChance(role, tier - 1), $"{role}: más estrellas, más armas");
+            }
+        }
+
         [Test]
         public void TrapStatesSurviveTheSaveText()
         {

@@ -44,6 +44,7 @@ namespace GTAChiraq
         readonly List<NpcBrain> occupants = new();
         Transform player;
         Health playerHealth;
+        TrapFlat flat; // solo en los pisos
         float nextCheck, stateSince, alertUntil = -1f, initialValue = -1f, suspiciousUntil = -1f, huntersPickedAt = -10f;
         readonly List<NpcBrain> hunters = new();
         Vector3 huntersPickedFor;
@@ -86,6 +87,8 @@ namespace GTAChiraq
             this.containers = containers;
             this.door = door;
         }
+
+        void Awake() => flat = GetComponent<TrapFlat>();
 
         void OnEnable()
         {
@@ -154,19 +157,22 @@ namespace GTAChiraq
 
         // ---------- Gente ----------
 
+        /// <summary>Ocupa los puestos por orden hasta llegar a la gente que toca: los primeros son los que quedan al rehacerse.</summary>
         public void Populate()
         {
             var pop = NpcPopulation.Instance;
             if (!pop) return;
-            int want = TrapHouseMath.Occupants(posts.Length, TrapHouseMath.EffectiveTier(tier, State), State);
             var gang = Owner == Faction.None ? Faction.Dunmore : Owner;
-            int effTier = TrapHouseMath.EffectiveTier(tier, State);
+            // En los pisos, rehacerse quita gente, pero no armas.
+            int armsTier = flat ? tier : TrapHouseMath.EffectiveTier(tier, State);
+            int want = flat ? TrapHouseMath.Occupants(flat.Kind, State) : TrapHouseMath.Occupants(posts.Length, armsTier, State);
             for (int i = 0; i < posts.Length && occupants.Count < want; i++)
             {
                 var post = posts[i];
                 if (!post) continue;
                 var role = i < roles.Length ? roles[i] : OccupantRole.Lounger;
-                bool armed = Random.value < TrapHouseMath.ArmedChance(role, effTier);
+                if (flat && !TrapHouseMath.OnDuty(role, State)) continue;
+                bool armed = Random.value < TrapHouseMath.ArmedChance(role, armsTier);
                 var b = pop.Spawn(gang, NpcRole.Gang, armed, post.transform.position, false, default, post.transform.eulerAngles.y);
                 if (!b) continue;
                 b.Pinned = true;

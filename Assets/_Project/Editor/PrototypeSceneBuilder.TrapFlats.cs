@@ -90,6 +90,16 @@ namespace GTAChiraq.Editor
             public void Post(OccupantRole role, float x, float z, float yaw, NpcActivity activity)
                 => PostAt(Content, Posts, Roles, role, P(x, 0f, z), Yaw(yaw), activity);
 
+            /// <summary>Puesto de trabajo con recorrido (<see cref="WorkRound"/>): va a cada parada por orden y vuelve al puesto. De pie, no sentado.</summary>
+            public void WorkPost(OccupantRole role, float x, float z, float yaw, NpcActivity activity, params (float x, float z, float yaw)[] stops)
+            {
+                Post(role, x, z, yaw, activity);
+                var nodes = new Transform[stops.Length];
+                for (int i = 0; i < stops.Length; i++)
+                    nodes[i] = Node(Content, $"Parada_{role}_{i + 1}", P(stops[i].x, 0f, stops[i].z), Yaw(stops[i].yaw));
+                Posts[^1].gameObject.AddComponent<WorkRound>().Configure(nodes);
+            }
+
             /// <summary>Sitio que registrar: (x, z) es donde se pone el jugador y <paramref name="hands"/>, el punto de las manos (del plano).</summary>
             public void Search(string name, float x, float z, Vector3 hands, LootSpot spot)
                 => LootAt(Content, House, Loot, name, P(x, 0f, z), P(hands.x, hands.y, hands.z), spot, Tier);

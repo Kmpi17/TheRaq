@@ -26,8 +26,14 @@ El fallo: los de dentro usaban la percepción de calle (encararse → ir hacia t
 - **Estados de la casa** (`HouseAwareness`): tranquila → sospecha (40 s) → alerta. Cada ocupante: patrulla entre puestos (algunos guardias), vigila (Hold, mirando a la amenaza), investiga (va a mirar y vuelve), encara (Stare) o pelea.
 - **Detección gradual**: la sospecha sube con `TrapHouseMath.NoticeRate` (distancia, campo de visión de 120°, desde fuera ×0.6, agachado ×0.55, corriendo ×1.3, más en alerta) y la personalidad.
 - **Desde fuera** te miran y avisan, pero **nadie sale**; solo pelean si entras (o si la casa ya está en alerta).
-- **Ruido, puerta, tiros**: 1–2 (`TrapHouseMath.Hunters`: los del sofá, vendedores o guardias, nunca el jefe ni el que duerme) van a investigar la última posición conocida; el resto vuelve a su puesto y vigila.
+- **Ruido, puerta, tiros**: 1–2 (`TrapHouseMath.Hunters`: los del sofá, vendedores, guardias o los que trabajan en un piso; nunca el jefe, el que duerme ni el cultivador) van a investigar la última posición conocida; el resto vuelve a su puesto y vigila.
 - **Correa**: no salen más de 3 m de la casa (`HouseLeashBlocks`); pierden de vista 3 s → investigan dónde te vieron por última vez.
+
+### Los que trabajan en los pisos trap (2026-12-07)
+- **Papeles**: cultivador, empaquetador, el que mueve cajas, el de carga y el que prepara. Cuántos hay por tipo de piso y cuántos van armados: `Scripts/TrapHouses/README.md`. Todos son adultos: **nunca hay niños como NPC**.
+- **Tranquilos**: en su puesto; el cultivador y el que mueve cajas van de parada en parada (`WorkRound`) y vuelven.
+- **Alarma**: dejan el trabajo en 0.4–1.2 s; uno o dos van a mirar y el resto aguanta en su puesto. Al acabar, vuelven a lo suyo.
+- **Si te ven dentro**: el armado pelea con la misma correa. El desarmado que huye se esconde en otro cuarto del piso y se agacha; no sale al pasillo del edificio (vale para todos los de los pisos; en las casas de la calle pueden huir fuera, como antes).
 
 ## Peatones y coches (`NpcBrain.Vehicles.cs`, `NpcMath.Evade`)
 Antes, a 110 km/h reaccionaban a 40 m (horizonte fijo de 1.3 s). Ahora se mira la trayectoria (`NpcMath.CarApproach`: tiempo al punto más cercano y a cuánto pasa), la distancia (nada a más de 28 m), un tiempo de reacción por persona (0.12–0.4 s) y si hay algo sólido entre medias:

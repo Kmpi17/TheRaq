@@ -9,7 +9,8 @@ namespace GTAChiraq
     /// comportamiento más defensivo»). Cada uno en su puesto (<see cref="NpcSpot"/> de la casa) y con estos estados:
     /// <list type="bullet">
     /// <item><b>Vigilancia</b> (<see cref="State.AtSpot"/>) o <b>ronda</b> (algunos guardias van de un puesto a otro de la
-    /// casa y vuelven).</item>
+    /// casa y vuelven). Los que trabajan en un piso trap y tienen recorrido (<see cref="WorkRound"/>: el cultivador entre
+    /// las filas, el que mueve cajas) van de parada en parada y vuelven a su puesto.</item>
     /// <item><b>Sospecha</b>: te ven poco a poco (campo de visión, distancia, agachado, <see cref="TrapHouseMath.NoticeRate"/>).
     /// Desde fuera (en la puerta, por la ventana) solo te miran y te avisan; nadie sale a por ti. Un ruido hace que uno o
     /// dos vayan a mirar (<see cref="State.Investigate"/>) y los demás se queden atentos con el arma
@@ -18,7 +19,8 @@ namespace GTAChiraq
     /// (<see cref="TrapHouse.Report"/>); uno o dos te buscan donde te vieron por última vez y el resto aguanta su puesto
     /// (<see cref="TrapHouse.TaskFor"/>). El que duerme tarda en espabilar.</item>
     /// <item><b>Combate</b>: el de siempre (<c>NpcBrain.Fight.cs</c>), pero sin salir de la casa
-    /// (<see cref="TrapHouseMath.LeashMargin"/>); si te pierden de vista, van a mirar donde te vieron y vuelven.</item>
+    /// (<see cref="TrapHouseMath.LeashMargin"/>); si te pierden de vista, van a mirar donde te vieron y vuelven.
+    /// En los pisos, el que huye se esconde en otro cuarto.</item>
     /// </list>
     /// </summary>
     public sealed partial class NpcBrain
@@ -32,7 +34,12 @@ namespace GTAChiraq
         float houseReactAt = -1f, investigateLookUntil, nextPatrolAt, warnedAt = -100f;
         Vector3 investigatePos, houseFacing;
         bool investigating, investigateArrived, patroller, patrolling;
+        WorkRound round;
+        int roundStop = -1; // parada del recorrido a la que va o en la que está; -1, su puesto
         static PlayerMovement playerMovement;
+
+        bool AtWorkStop => round && roundStop >= 0;
+        Transform WorkStop => round.Stops[roundStop];
 
         /// <summary>Lo llama la casa al sacarlo: va a su puesto y se queda.</summary>
         public void InitOccupant(TrapHouse house, NpcSpot post, OccupantRole role)
@@ -42,6 +49,8 @@ namespace GTAChiraq
             housePost = post;
             HouseSuspicion = 0f;
             investigating = patrolling = false;
+            round = post ? post.GetComponent<WorkRound>() : null;
+            roundStop = -1;
             ReleaseSpot();
             if (post)
             {
@@ -54,7 +63,7 @@ namespace GTAChiraq
             stateUntil = float.MaxValue;
             // Algunos guardias hacen la ronda por la casa.
             patroller = role == OccupantRole.Guard && house.Posts.Length > 2 && Random.value < 0.45f;
-            nextPatrolAt = Time.time + Random.Range(8f, 20f);
+            nextPatrolAt = Time.time + (round ? TrapHouseMath.WorkSeconds(role, Random.value) : Random.Range(8f, 20f));
             // El jefe y los guardias, con lo mejor que haya.
             if (Armed && role is OccupantRole.Boss or OccupantRole.Guard && house.Tier >= 2 && Random.value < 0.5f)
                 GiveWeapon(house.Tier >= 3 ? ItemCatalog.AkPistol : ItemCatalog.Smg);
@@ -194,8 +203,9 @@ namespace GTAChiraq
                 return;
             }
             // Aguantar: en su puesto (vuelve si se había movido), mirando hacia la amenaza.
-            if (housePost && (transform.position - housePost.transform.position).sqrMagnitude > 2.5f * 2.5f && Current != State.Walking)
+            if (housePost && (transform.position - housePost.transform.position).sqrMagnitude > 2.5f * 2.5f && (Current != State.Walking || AtWorkStop))
             {
+                roundStop = -1; // deja el trabajo
                 spot = housePost;
                 slot = FreeSlot(housePost.Claim(this));
                 agent.speed = runSpeed * 0.8f;
@@ -282,6 +292,7 @@ namespace GTAChiraq
         void ReturnToPost(float now)
         {
             investigating = patrolling = false;
+            roundStop = -1;
             if (House.Awareness == HouseAwareness.Calm && pistolModel && !Raider) pistolModel.SetActive(false);
             if (!housePost)
             {
@@ -318,7 +329,7 @@ namespace GTAChiraq
                 Current = State.AtSpot;
                 stateUntil = float.MaxValue;
                 if (agent.enabled) agent.ResetPath();
-                nextPatrolAt = now + Random.Range(10f, 22f);
+                nextPatrolAt = now + (round ? TrapHouseMath.WorkSeconds(HouseRole, Random.value) : Random.Range(10f, 22f));
                 return;
             }
             // De vuelta a su puesto (después de una pelea, o si se ha movido).
@@ -331,6 +342,11 @@ namespace GTAChiraq
             {
                 Current = State.AtSpot;
                 stateUntil = float.MaxValue;
+            }
+            if (round && Current == State.AtSpot && now > nextPatrolAt)
+            {
+                NextWorkStop(now);
+                return;
             }
             // La ronda: a otro puesto de la casa.
             if (patroller && Current == State.AtSpot && now > nextPatrolAt)
@@ -352,7 +368,50 @@ namespace GTAChiraq
             }
         }
 
+        /// <summary>A la parada siguiente de su recorrido; después de la última, a su puesto (que no suelta mientras tanto).</summary>
+        void NextWorkStop(float now)
+        {
+            int next = roundStop + 1;
+            if (next >= round.Stops.Count)
+            {
+                ReturnToPost(now);
+                return;
+            }
+            nextPatrolAt = now + TrapHouseMath.WorkSeconds(HouseRole, Random.value); // si no hay paso, lo intenta luego
+            if (!NavMesh.SamplePosition(round.Stops[next].position, out var hit, 1f, NavMesh.AllAreas) || !TryGo(hit.position)) return;
+            roundStop = next;
+            agent.speed = walkSpeed * 0.75f;
+            Current = State.Walking;
+            walkingSince = now;
+        }
+
         // ---------- Pelea en casa ----------
+
+        /// <summary>
+        /// En un piso trap no se huye a la calle: se esconde en el sitio del piso más lejos de <paramref name="from"/> al que
+        /// llegue; si no hay, se agacha donde está. False si no es de un piso (las casas, como siempre).
+        /// </summary>
+        bool HouseFlee(Vector3 from)
+        {
+            if (!House || House.Kind != TrapKind.Apartment) return false;
+            var me = transform.position;
+            var best = me;
+            float bestScore = 0f;
+            for (int i = 0; i < 16; i++)
+            {
+                var local = new Vector3(Random.Range(-0.5f, 0.5f) * House.Size.x, 0f, Random.Range(-0.5f, 0.5f) * House.Size.z);
+                var p = House.Center + House.transform.TransformDirection(local);
+                p.y = me.y;
+                if (!NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas) || !House.Contains(hit.position)) continue;
+                // Lejos de la amenaza y mejor sin cruzar todo el piso.
+                float score = Vector3.Distance(hit.position, from) - Vector3.Distance(me, from) - 0.3f * Vector3.Distance(hit.position, me);
+                if (score <= bestScore || !Reachable(hit.position)) continue;
+                best = hit.position;
+                bestScore = score;
+            }
+            if ((bestScore <= 0f || !TryGo(best)) && agent.enabled && agent.isOnNavMesh) agent.ResetPath();
+            return true;
+        }
 
         /// <summary>
         /// Desde CombatThink: si ha perdido de vista al jugador más de 3 s, deja de perseguirle; va a mirar donde le vio

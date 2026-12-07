@@ -176,9 +176,13 @@ namespace GTAChiraq.Tests
             foreach (float offset in Offsets)
                 yield return Cross(flat, p, offset, problems);
             foreach (var post in house.Posts) yield return WalkFromDoor(flat, post.transform.position, 0.4f, post.name, problems);
+            foreach (var stop in WorkStops(flat)) yield return WalkFromDoor(flat, stop.position, 0.4f, stop.name, problems);
             foreach (var c in house.Containers) yield return WalkFromDoor(flat, c.transform.position, 0.4f, c.name, problems);
             Assert.IsEmpty(problems, $"{house.Id} ({kind}):\n" + string.Join("\n", problems));
         }
+
+        /// <summary>Las paradas de los que trabajan con recorrido.</summary>
+        static IEnumerable<Transform> WorkStops(TrapFlat flat) => flat.GetComponentsInChildren<WorkRound>().SelectMany(r => r.Stops);
 
         /// <summary>Delante de la puerta, en el pasillo del edificio.</summary>
         static Vector3 Outside(TrapFlat flat) => flat.transform.TransformPoint(new Vector3(0f, 0.05f, 0.4f));
@@ -209,6 +213,7 @@ namespace GTAChiraq.Tests
             }
             Assert.Greater(free, 800, $"{flat.name}: casi no hay suelo libre");
             foreach (var p in house.Posts) Reach(p.transform.position, MeshMargin, p.name);
+            foreach (var s in WorkStops(flat)) Reach(s.position, MeshMargin, s.name);
             foreach (var c in house.Containers) Reach(c.transform.position, MeshMargin, c.name);
         }
 

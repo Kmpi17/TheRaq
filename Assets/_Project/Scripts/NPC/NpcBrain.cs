@@ -201,7 +201,7 @@ namespace GTAChiraq
                 else if (Current == State.Evade) EvadeFace(); // NpcBrain.Vehicles.cs
                 else if (Current is State.Stare or State.Confront or State.HeldUp && player) Face(player.position, 360f);
                 else if (Current is State.Hold or State.Investigate) HouseFace(); // NpcBrain.TrapHouse.cs
-                else if (Current == State.AtSpot && spot) Face(transform.position + spot.FacingFrom(slot), 180f);
+                else if (Current == State.AtSpot && spot) Face(transform.position + (AtWorkStop ? WorkStop.forward : spot.FacingFrom(slot)), 180f);
             }
             PunchExtend = Mathf.Sin(Mathf.Clamp01((now - punchStart) / 0.35f) * Mathf.PI);
             if (flash) flash.enabled = now < flashUntil;
@@ -579,6 +579,7 @@ namespace GTAChiraq
                 stateUntil = Time.time + 20f;
                 return;
             }
+            if (HouseFlee(from)) return; // NpcBrain.TrapHouse.cs: en un piso trap, a otro cuarto
             var away = transform.position - from;
             away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = Random.insideUnitSphere;
