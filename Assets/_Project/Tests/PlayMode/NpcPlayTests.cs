@@ -163,6 +163,9 @@ namespace GTAChiraq.Tests
             var center = new Vector3(0f, 0f, 0f); // Ash Block
             World(center);
             var npc = Npc(center + new Vector3(0f, 0f, 6f), Faction.AshBlock, NpcRole.Gang, armed: true);
+            // El carácter va al azar, y a un cobarde o nervioso un tiro puede bastarle para huir (MoraleBreak): aquí, uno con ánimo.
+            for (int i = 0; i < 200 && npc.Morale < 0.6f; i++) npc.Init(Faction.AshBlock, NpcRole.Gang, armed: true);
+            Assert.GreaterOrEqual(npc.Morale, 0.6f);
             yield return null;
             Assert.IsFalse(npc.HostileToPlayer);
             npc.Health.TakeDamage(new DamageInfo(10f, DamageKind.Bullet, npc.transform.position, Vector3.forward, player));
