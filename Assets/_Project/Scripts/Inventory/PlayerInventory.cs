@@ -307,7 +307,7 @@ namespace GTAChiraq
             GUI.Label(new Rect(r.x, r.y - 6, r.width, 20), $"Suciedad {dirt * 100f:0} %  (+{WeaponParts.DirtJamChance * dirt * 100f:0.0} % atascos)", style);
         }
 
-        /// <summary>Usa la casilla: equipa un arma, o consume un botiquín, comida, bebida o chaleco.</summary>
+        /// <summary>Usa la casilla: equipa un arma, abre un paquete prensado, o consume un botiquín, comida, bebida o chaleco.</summary>
         public bool Use(int slot)
         {
             if (slot < 0 || slot >= Items.SlotCount || Items[slot].IsEmpty) return false;
@@ -321,6 +321,12 @@ namespace GTAChiraq
                     Say("La munición se usa al recargar (R)");
                     return false;
                 case ItemKind.Goods:
+                    if (def.Id == ItemCatalog.Package)
+                    {
+                        bool opened = Items.OpenPackage(slot);
+                        Say(opened ? $"Abres el paquete: +{ItemCatalog.PackageWeed} de hierba" : "No te cabe la hierba: haz sitio antes de abrirlo");
+                        return opened;
+                    }
                     Say("Esto se vende en tus esquinas (quédate en una y vendrán clientes) o al perista");
                     return false;
                 case ItemKind.Part:
@@ -424,7 +430,7 @@ namespace GTAChiraq
                 var def = Items[selected].Def;
                 GUI.Label(new Rect(area.x + 14, y, w - 28, 50), $"{def.Name}: {def.Description}", info);
                 if (def.Kind == ItemKind.Weapon && !def.Melee) DrawDirtBar(new Rect(area.x + w - 214, y + 60, 200, 22), Items[selected].Dirt, info);
-                string useLabel = def.Kind == ItemKind.Weapon ? (EquippedSlot == selected ? "Guardar" : "Equipar") : "Usar";
+                string useLabel = def.Kind == ItemKind.Weapon ? (EquippedSlot == selected ? "Guardar" : "Equipar") : def.Id == ItemCatalog.Package ? "Abrir" : "Usar";
                 if (GUI.Button(new Rect(area.x + 14, y + 56, 120, 30), useLabel)) Use(selected);
                 if (GUI.Button(new Rect(area.x + 144, y + 56, 120, 30), "Tirar")) Drop(selected);
             }

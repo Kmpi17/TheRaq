@@ -99,13 +99,16 @@ namespace GTAChiraq
             CheapSmg = "subfusil_barato", MachinePistol = "subfusil_bolsillo",
             Bat = "bate", Knife = "navaja", Bottle = "botella", BrokenBottle = "botella_rota",
             // Para vender en las esquinas (2026-11-29): se compran al proveedor por el móvil (Scripts/Street).
-            Weed = "hierba", Pills = "pastillas",
+            Weed = "hierba", Pills = "pastillas", Package = "paquete",
             // Botín (2026-12-01, trap houses y atracos): objetos de valor que solo sirven para venderlos.
             Watch = "reloj", Jewelry = "joyas", Phone = "movil_robado", Laptop = "portatil", Console = "consola",
             Speaker = "altavoz", Scale = "bascula", Sneakers = "zapatillas_caja", CashStack = "fajo",
             // Piezas de las armas de fuego (2026-12-06): una por hueco (WeaponParts).
             PartLongMag = "pieza_cargador_largo", PartSuppressor = "pieza_silenciador", PartLaser = "pieza_laser",
             PartRedDot = "pieza_punto_rojo", PartStock = "pieza_culata";
+
+        /// <summary>Bolsitas de hierba que salen al abrir un paquete prensado (<see cref="Inventory.OpenPackage"/>).</summary>
+        public const int PackageWeed = 40;
 
         static readonly Dictionary<string, ItemDef> items = new();
 
@@ -212,6 +215,8 @@ namespace GTAChiraq
                 Description = "Cura 50 de vida, para el sangrado y venda los brazos y las piernas (cojeas y tiemblas la mitad)." });
             Add(new ItemDef { Id = Weed, Name = "Hierba", Kind = ItemKind.Goods, MaxStack = 40, Value = 25, Color = new Color(0.3f, 0.55f, 0.25f),
                 Description = "Bolsitas para vender en tus esquinas (20–30 $ cada una). La policía te la quita si te detiene." });
+            Add(new ItemDef { Id = Package, Name = "Paquete prensado", Kind = ItemKind.Goods, MaxStack = 1, Value = 1000, Color = new Color(0.62f, 0.56f, 0.36f),
+                Description = $"Un bloque de hierba prensada y envuelta en film. Ocupa una casilla entera. Abierto, salen {PackageWeed} bolsitas." });
             Add(new ItemDef { Id = Pills, Name = "Pastillas", Kind = ItemKind.Goods, MaxStack = 40, Value = 50, Color = new Color(0.85f, 0.55f, 0.8f),
                 Description = "Para vender en tus esquinas (40–60 $ cada una). La policía te las quita si te detiene." });
             // Objetos de valor (2026-12-01): ocupan sitio y no se usan; se venden al perista, en la casa de empeños o
@@ -412,6 +417,19 @@ namespace GTAChiraq
         }
 
         public bool Has(string id) => Count(id) > 0;
+
+        /// <summary>
+        /// Abre el paquete prensado de la casilla: se va y deja <see cref="ItemCatalog.PackageWeed"/> de hierba. La hierba
+        /// necesita su sitio con el paquete aún sin abrir; si no cabe entera, no se abre y no cambia nada.
+        /// </summary>
+        public bool OpenPackage(int index)
+        {
+            if (index < 0 || index >= slots.Length || slots[index].IsEmpty || slots[index].Id != ItemCatalog.Package) return false;
+            if (SpaceFor(ItemCatalog.Weed) < ItemCatalog.PackageWeed) return false;
+            RemoveAt(index, 1);
+            Add(ItemCatalog.Weed, ItemCatalog.PackageWeed);
+            return true;
+        }
 
         /// <summary>Cuántos más de <paramref name="id"/> caben.</summary>
         public int SpaceFor(string id)

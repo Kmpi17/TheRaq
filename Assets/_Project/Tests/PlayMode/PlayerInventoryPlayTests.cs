@@ -85,6 +85,17 @@ namespace GTAChiraq.Tests
         }
 
         [UnityTest]
+        public IEnumerator UsingAPackage_OpensIt()
+        {
+            var inv = MakeInventory();
+            yield return null;
+            inv.Pickup(ItemCatalog.Package, 1);
+            Assert.IsTrue(inv.Use(inv.Items.FirstSlotOf(ItemCatalog.Package)));
+            Assert.IsFalse(inv.Items.Has(ItemCatalog.Package));
+            Assert.AreEqual(40, inv.Items.Count(ItemCatalog.Weed));
+        }
+
+        [UnityTest]
         public IEnumerator StoringOrDroppingAWeapon_KeepsItsPieces_AndReturnsTheRounds()
         {
             var inv = MakeInventory();

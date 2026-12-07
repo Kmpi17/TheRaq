@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace GTAChiraq
 {
     /// <summary>Qué se registra (2026-12-01): cada tipo esconde cosas distintas y se tarda más o menos en mirarlo.</summary>
@@ -22,6 +24,21 @@ namespace GTAChiraq
         Box,
         /// <summary>Mueble de la tele y estanterías.</summary>
         Shelf,
+        // Sitios de los pisos trap (2026-12-07). Siempre al final: la escena guarda el número.
+        /// <summary>Plantación: las cuerdas con las plantas secándose; lo gordo del piso.</summary>
+        DryingLines,
+        /// <summary>Plantación: la mesa de recortar.</summary>
+        TrimTable,
+        /// <summary>Almacén: estantería con paquetes prensados.</summary>
+        PackageRack,
+        /// <summary>Almacén: bolsas de deporte listas para salir, con paquetes.</summary>
+        DuffelBags,
+        /// <summary>Almacén: la mesa larga de empaquetar.</summary>
+        PackingTable,
+        /// <summary>Almacén: la máquina de contar billetes del jefe.</summary>
+        BillCounter,
+        /// <summary>Actividad: la caja del puesto de venta, con billetes pequeños.</summary>
+        CashBox,
     }
 
     /// <summary>
@@ -35,12 +52,12 @@ namespace GTAChiraq
         /// <summary>Segundos registrando (manteniendo F).</summary>
         public static float SearchSeconds(LootSpot s) => s switch
         {
-            LootSpot.Fridge or LootSpot.Shelf or LootSpot.Table => 1f,
-            LootSpot.Drawer or LootSpot.Box => 1.3f,
+            LootSpot.Fridge or LootSpot.Shelf or LootSpot.Table or LootSpot.BillCounter => 1f,
+            LootSpot.Drawer or LootSpot.Box or LootSpot.TrimTable or LootSpot.PackingTable or LootSpot.CashBox => 1.3f,
             LootSpot.Couch => 1.6f,
-            LootSpot.Closet => 1.8f,
+            LootSpot.Closet or LootSpot.PackageRack or LootSpot.DuffelBags => 1.8f,
             LootSpot.Mattress => 2.3f,
-            LootSpot.Stash => 2.6f,
+            LootSpot.Stash or LootSpot.DryingLines => 2.6f,
             LootSpot.Safe => 5f,
             _ => 1.5f,
         };
@@ -49,7 +66,7 @@ namespace GTAChiraq
         public static float NoiseRadius(LootSpot s) => s == LootSpot.Safe ? 11f : s is LootSpot.Closet or LootSpot.Drawer ? 5f : 3.5f;
 
         /// <summary>Se registra agachado (está en el suelo).</summary>
-        public static bool Low(LootSpot s) => s is LootSpot.Mattress or LootSpot.Couch or LootSpot.Box or LootSpot.Stash or LootSpot.Safe;
+        public static bool Low(LootSpot s) => s is LootSpot.Mattress or LootSpot.Couch or LootSpot.Box or LootSpot.Stash or LootSpot.Safe or LootSpot.DuffelBags;
 
         public static string Label(LootSpot s) => s switch
         {
@@ -63,6 +80,13 @@ namespace GTAChiraq
             LootSpot.Table => "la mesa",
             LootSpot.Box => "las cajas",
             LootSpot.Shelf => "el mueble",
+            LootSpot.DryingLines => "las cuerdas de secado",
+            LootSpot.TrimTable => "la mesa de recortar",
+            LootSpot.PackageRack => "la estantería",
+            LootSpot.DuffelBags => "las bolsas de deporte",
+            LootSpot.PackingTable => "la mesa de empaquetar",
+            LootSpot.BillCounter => "la máquina de billetes",
+            LootSpot.CashBox => "la caja del dinero",
             _ => "esto",
         };
 
@@ -74,8 +98,24 @@ namespace GTAChiraq
             ItemCatalog.PartLongMag, ItemCatalog.PartSuppressor, ItemCatalog.PartLaser, ItemCatalog.PartRedDot, ItemCatalog.PartStock,
         };
 
-        /// <summary>Llena un sitio. Mismo <paramref name="rng"/>, mismo botín.</summary>
-        public static Stash Roll(LootSpot spot, int tier, System.Random rng)
+        /// <summary>
+        /// Los sitios que registrar de cada tipo de piso trap: con estos, el piso entero vale lo decidido con el usuario
+        /// (a nivel 2, en valor de calle: vivienda ~2.000 $, plantación ~3.500, actividad ~4.500, almacén ~6.000).
+        /// </summary>
+        public static IReadOnlyList<LootSpot> FlatSpots(TrapFlatKind kind) => kind switch
+        {
+            TrapFlatKind.Grow => new[] { LootSpot.DryingLines, LootSpot.TrimTable, LootSpot.Mattress, LootSpot.Safe },
+            TrapFlatKind.Warehouse => new[] { LootSpot.PackageRack, LootSpot.PackageRack, LootSpot.DuffelBags, LootSpot.PackingTable, LootSpot.BillCounter, LootSpot.Safe },
+            TrapFlatKind.Home => new[] { LootSpot.Drawer, LootSpot.Drawer, LootSpot.Closet, LootSpot.Shelf, LootSpot.Stash, LootSpot.Safe },
+            _ => new[] { LootSpot.CashBox, LootSpot.Table, LootSpot.Couch, LootSpot.Couch, LootSpot.Safe },
+        };
+
+        /// <summary>
+        /// Llena un sitio. Mismo <paramref name="rng"/>, mismo botín. En un piso trap, <paramref name="flat"/> es su tipo:
+        /// algunos sitios tienen ahí su propia tabla y los demás, la de siempre. <paramref name="worn"/>: vivienda
+        /// deteriorada, con la mitad de objetos de valor.
+        /// </summary>
+        public static Stash Roll(LootSpot spot, int tier, System.Random rng, TrapFlatKind? flat = null, bool worn = false)
         {
             var s = new Stash(Slots);
             bool trap = tier > 0;
@@ -102,8 +142,103 @@ namespace GTAChiraq
                 if (def != null && def.AmmoId != null) Add(def.AmmoId, R(6, 18));
             }
 
+            // De 1 a t paquetes, cada uno de más con probabilidad p.
+            void Packages(double p)
+            {
+                int n = 0;
+                for (int i = 0; i < t; i++) if (P(p)) n++;
+                Add(ItemCatalog.Package, System.Math.Max(1, n));
+            }
+            double nice = worn ? 0.5 : 1.0; // objetos de valor de la vivienda
+
             switch (spot)
             {
+                // ---------- Pisos trap: vivienda ----------
+                case LootSpot.Drawer when flat == TrapFlatKind.Home:
+                    if (P(0.7)) s.AddMoney(R(10, 50) * t);
+                    if (P(0.6 * nice)) Add(P(0.5) ? ItemCatalog.Watch : ItemCatalog.Jewelry, 1);
+                    if (P(0.3 * nice)) Add(ItemCatalog.Phone, 1);
+                    break;
+                case LootSpot.Closet when flat == TrapFlatKind.Home:
+                    if (P(0.8 * nice)) Add(ItemCatalog.Sneakers, R(1, 2));
+                    if (P(0.3)) s.AddMoney(R(10, 60) * t);
+                    if (P(PartChance)) Part();
+                    break;
+                case LootSpot.Shelf when flat == TrapFlatKind.Home:
+                    if (P(0.7 * nice)) Add(ItemCatalog.Console, 1);
+                    if (P(0.6 * nice)) Add(ItemCatalog.Laptop, 1);
+                    if (P(0.4 * nice)) Add(ItemCatalog.Speaker, 1);
+                    break;
+                case LootSpot.Stash when flat == TrapFlatKind.Home:
+                    Add(ItemCatalog.Weed, R(2, 5) * t);
+                    if (P(0.3)) Add(ItemCatalog.Pills, R(1, 3) * t);
+                    if (P(PartChance * 2)) Part();
+                    break;
+                case LootSpot.Safe when flat == TrapFlatKind.Home:
+                    s.AddMoney(R(150, 350) * t);
+                    if (P(0.5)) Add(ItemCatalog.CashStack, 1);
+                    if (P(0.6)) Add(ItemCatalog.Jewelry, 1);
+                    if (P(0.2)) GunWithAmmo();
+                    if (P(PartChance * 2)) Part();
+                    break;
+
+                // ---------- Pisos trap: plantación ----------
+                case LootSpot.DryingLines:
+                    Add(ItemCatalog.Weed, R(26, 38) * t);
+                    break;
+                case LootSpot.TrimTable:
+                    Add(ItemCatalog.Weed, R(10, 18) * t);
+                    if (P(0.8)) Add(ItemCatalog.Scale, 1);
+                    break;
+                case LootSpot.Safe when flat == TrapFlatKind.Grow:
+                    s.AddMoney(R(120, 260) * t);
+                    if (P(0.5)) Add(ItemCatalog.CashStack, 1);
+                    if (P(0.2)) GunWithAmmo();
+                    if (P(PartChance * 2)) Part();
+                    break;
+
+                // ---------- Pisos trap: almacén ----------
+                case LootSpot.PackageRack:
+                    Packages(0.75);
+                    break;
+                case LootSpot.DuffelBags:
+                    Packages(0.5);
+                    break;
+                case LootSpot.PackingTable:
+                    Add(ItemCatalog.Scale, R(1, 2));
+                    Add(ItemCatalog.Pills, R(2, 4) * t);
+                    break;
+                case LootSpot.BillCounter:
+                    s.AddMoney(R(80, 160) * t);
+                    break;
+                case LootSpot.Safe when flat == TrapFlatKind.Warehouse:
+                    s.AddMoney(R(150, 300) * t);
+                    Add(ItemCatalog.CashStack, R(1, t));
+                    if (P(0.2)) GunWithAmmo();
+                    if (P(PartChance * 2)) Part();
+                    break;
+
+                // ---------- Pisos trap: actividad ----------
+                case LootSpot.CashBox:
+                    s.AddMoney(R(250, 450) * t);
+                    break;
+                case LootSpot.Table when flat == TrapFlatKind.Activity:
+                    Add(ItemCatalog.Weed, R(5, 10) * t);
+                    Add(ItemCatalog.Pills, R(2, 5) * t);
+                    Add(ItemCatalog.Scale, 1);
+                    break;
+                case LootSpot.Couch when flat == TrapFlatKind.Activity:
+                    s.AddMoney(R(5, 40) * t);
+                    if (P(0.6)) Add(ItemCatalog.Phone, R(1, 2));
+                    break;
+                case LootSpot.Safe when flat == TrapFlatKind.Activity:
+                    s.AddMoney(R(300, 600) * t);
+                    Add(ItemCatalog.CashStack, R(2, 4) * t);
+                    if (P(0.2)) GunWithAmmo();
+                    if (P(PartChance * 2)) Part();
+                    break;
+
+                // ---------- Lo de siempre ----------
                 case LootSpot.Drawer:
                     if (P(0.55)) s.AddMoney(R(5, 40) * t);
                     if (P(0.3)) Add(P(0.5) ? ItemCatalog.Watch : ItemCatalog.Jewelry, 1);

@@ -29,7 +29,10 @@ namespace GTAChiraq
             }
         }
 
-        /// <summary>Lo que vale lo que queda dentro (dinero más lo que pagaría el perista).</summary>
+        /// <summary>
+        /// Lo que vale lo que queda dentro: dinero más el valor de calle de cada cosa. No es lo que paga el perista, que
+        /// no compra los fajos: un piso con los fajos dentro contaría como saqueado.
+        /// </summary>
         public int RemainingValue
         {
             get
@@ -38,7 +41,7 @@ namespace GTAChiraq
                 for (int i = 0; i < Contents.Items.SlotCount; i++)
                 {
                     var s = Contents.Items[i];
-                    if (!s.IsEmpty) v += MarketMath.StackOffer(BuyerKind.Fence, s);
+                    if (!s.IsEmpty) v += MarketMath.BaseValue(s) * s.Count;
                 }
                 return v;
             }

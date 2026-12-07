@@ -56,6 +56,8 @@ Tiendas: se compra y se vende en los mostradores de los locales (`Scripts/Shops/
 
 `ItemKind.Goods`: `ItemCatalog.Weed` (hierba) y `ItemCatalog.Pills` (pastillas), de 40 en 40. Se compran al proveedor por el móvil y se venden en tus esquinas (`Scripts/Street/README.md`); usarlas desde el inventario solo da una pista. La policía te las quita si te detiene.
 
+**Paquete prensado** (2026-12-07): `ItemCatalog.Package` (`paquete`, 1.000 $), del piso trap almacén. No se apila: uno por casilla. «Abrir» en el inventario (`Inventory.OpenPackage`) lo cambia por 40 de hierba (`PackageWeed`); la hierba necesita su sitio con el paquete aún sin abrir y, si no cabe entera, no se abre.
+
 ## Objetos de valor y categorías (2026-12-01)
 
 - `ItemKind.Valuable` y `ItemCategory` (armas, munición, suministros, mercancía, objetos de valor): la categoría sale del tipo (`ItemDef.Category`) y la usan el almacén y el perista.

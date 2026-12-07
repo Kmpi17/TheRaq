@@ -50,6 +50,31 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void PackagesDoNotStack()
+        {
+            var inv = new Inventory(3);
+            Assert.That(inv.Add(ItemCatalog.Package, 5), Is.EqualTo(3), "uno por casilla");
+            for (int i = 0; i < 3; i++) Assert.That(inv[i].Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OpeningAPackageGivesWeedOnlyIfItFits()
+        {
+            var inv = new Inventory(3);
+            inv.Add(ItemCatalog.Package, 2);
+            inv.Add(ItemCatalog.Weed, 1);
+            Assert.That(inv.OpenPackage(0), Is.False, "solo caben 39");
+            Assert.That(inv.Count(ItemCatalog.Package), Is.EqualTo(2));
+            Assert.That(inv.Count(ItemCatalog.Weed), Is.EqualTo(1));
+
+            inv.Remove(ItemCatalog.Weed, 1);
+            Assert.That(inv.OpenPackage(2), Is.False, "casilla vacía");
+            Assert.That(inv.OpenPackage(0), Is.True);
+            Assert.That(inv.Count(ItemCatalog.Package), Is.EqualTo(1));
+            Assert.That(inv.Count(ItemCatalog.Weed), Is.EqualTo(40));
+        }
+
+        [Test]
         public void ChangedFiresOnlyWhenSomethingChanges()
         {
             var inv = new Inventory(1);

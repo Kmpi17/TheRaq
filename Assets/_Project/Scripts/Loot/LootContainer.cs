@@ -58,7 +58,8 @@ namespace GTAChiraq
         {
             if (rolled) return;
             rolled = true;
-            Contents = LootTables.Roll(kind, tier, new System.Random(seed + Random.Range(0, 1 << 20)));
+            var flat = house ? house.GetComponent<TrapFlat>() : null; // en los pisos, el botín va por tipo
+            Contents = LootTables.Roll(kind, tier, new System.Random(seed + Random.Range(0, 1 << 20)), flat ? flat.Kind : null, flat && flat.Worn);
         }
 
         public override void Interact(PlayerInteractor player)

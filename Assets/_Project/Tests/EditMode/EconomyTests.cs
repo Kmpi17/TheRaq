@@ -158,6 +158,93 @@ namespace GTAChiraq.Tests
             }
         }
 
+        static int StreetValue(Stash s)
+        {
+            int v = s.Money;
+            for (int i = 0; i < s.Items.SlotCount; i++)
+                if (!s.Items[i].IsEmpty) v += MarketMath.BaseValue(s.Items[i]) * s.Items[i].Count;
+            return v;
+        }
+
+        /// <summary>Valor medio de un piso entero, con los sitios de su tipo.</summary>
+        static double FlatValue(TrapFlatKind kind, int tier, bool worn = false)
+        {
+            const int n = 3000;
+            var rng = new System.Random(39);
+            double sum = 0;
+            for (int i = 0; i < n; i++)
+                foreach (var spot in LootTables.FlatSpots(kind)) sum += StreetValue(LootTables.Roll(spot, tier, rng, kind, worn));
+            return sum / n;
+        }
+
+        [TestCase(TrapFlatKind.Home, false, 2000)]
+        [TestCase(TrapFlatKind.Home, true, 2000)]
+        [TestCase(TrapFlatKind.Grow, false, 3500)]
+        [TestCase(TrapFlatKind.Activity, false, 4500)]
+        [TestCase(TrapFlatKind.Warehouse, false, 6000)]
+        public void FlatLootIsWorthWhatItsKindPays(TrapFlatKind kind, bool worn, int target)
+        {
+            double value = FlatValue(kind, 2, worn);
+            TestContext.WriteLine($"{kind} (deteriorada: {worn}): {FlatValue(kind, 1, worn):0} / {value:0} / {FlatValue(kind, 3, worn):0} $");
+            Assert.AreEqual(target, value, target * 0.25, kind.ToString());
+            Assert.Less(FlatValue(kind, 1, worn), value, "más estrellas, más botín");
+            Assert.Greater(FlatValue(kind, 3, worn), value, "más estrellas, más botín");
+        }
+
+        [Test]
+        public void AContainerUsesItsFlatsLoot_AndCountsTheCashStacks()
+        {
+            var go = new GameObject("PisoDePrueba");
+            try
+            {
+                var house = go.AddComponent<TrapHouse>();
+                go.AddComponent<TrapFlat>().Configure(TrapFlatKind.Activity, false, new Rect[0], new Rect[0], new TrapFlat.Passage[0], new Light[0]);
+                LootContainer Container(LootSpot spot)
+                {
+                    var c = new GameObject(spot.ToString()).AddComponent<LootContainer>();
+                    c.transform.SetParent(go.transform);
+                    c.Configure(spot, 2, 1f, null, house);
+                    c.RollNow();
+                    return c;
+                }
+                Assert.AreEqual(0, Container(LootSpot.Table).Contents.Money, "la mesa de preparar no tiene dinero; la de una casa, siempre");
+                var safe = Container(LootSpot.Safe);
+                Assert.GreaterOrEqual(safe.Contents.Items.Count(ItemCatalog.CashStack), 4);
+                Assert.AreEqual(StreetValue(safe.Contents), safe.RemainingValue, "sin llevarte los fajos, el piso no está saqueado");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void CleanHomeHasMoreValuablesThanTheWornOne()
+        {
+            int Valuables(bool worn)
+            {
+                var rng = new System.Random(7);
+                int count = 0;
+                for (int n = 0; n < 1000; n++)
+                    foreach (var spot in LootTables.FlatSpots(TrapFlatKind.Home))
+                    {
+                        var items = LootTables.Roll(spot, 2, rng, TrapFlatKind.Home, worn).Items;
+                        for (int i = 0; i < items.SlotCount; i++)
+                            if (!items[i].IsEmpty && items[i].Def.Stolen) count += items[i].Count;
+                    }
+                return count;
+            }
+            Assert.Greater(Valuables(false), Valuables(true) * 1.4f);
+        }
+
+        [Test]
+        public void PackagesAreInTheWarehouseOnly([Values] TrapFlatKind kind)
+        {
+            var rng = new System.Random(5);
+            int packages = 0;
+            for (int n = 0; n < 300; n++)
+                foreach (var spot in LootTables.FlatSpots(kind)) packages += LootTables.Roll(spot, 2, rng, kind).Items.Count(ItemCatalog.Package);
+            if (kind == TrapFlatKind.Warehouse) Assert.GreaterOrEqual(packages, 300 * 3, "al menos uno en cada estantería y en las bolsas");
+            else Assert.AreEqual(0, packages);
+        }
+
         // ---------- Trap houses ----------
 
         [Test]
