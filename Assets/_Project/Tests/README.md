@@ -140,3 +140,7 @@ Luego se traen a `ingame/` las capturas que valgan. Después de tocar código, b
 
 - PlayMode `InteractionReachPlayTests` (escena real, vale en batchmode): todo lo que se usa con F y está fijo en el mundo tiene suelo libre a su alcance donde cabe el jugador, y desde ahí, mirándolo, el aviso que sale es el suyo; apunta las parejas cuyos alcances se pisan. Informe en `ingame/interaccion/<GTACHIRAQ_CAPTURA>/informe.txt`.
 - EditMode `GameSettingsTests`: las opciones se guardan y se leen igual, y lo que venga mal se acota. `PlayModeSetup` apaga también `GameSettings` (los tests no leen ni escriben las opciones del usuario).
+
+## Pisos trap (2026-12-07)
+
+- PlayMode `TrapFlatPlayTests` (escena real, vale en batchmode): un piso de cada tipo con la planta de 22 × 18 m y sus medidas; cada luz con una lámpara a menos de 0.6 m, la principal de cada cuarto con sombras y las pequeñas sin salir de su cuarto; y `EverythingIsWalkable(<tipo>)`, el recorrido de cada piso con el `PlayerMovement` de verdad y un mando simulado. Un solo piso: `-testFilter "GTAChiraq.Tests.TrapFlatPlayTests.EverythingIsWalkable(Home)"`. El acabado de la vivienda se elige al generar la escena (`-vivienda limpia` o `-vivienda deteriorada`).

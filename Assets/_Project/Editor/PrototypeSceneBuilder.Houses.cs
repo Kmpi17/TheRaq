@@ -578,8 +578,7 @@ namespace GTAChiraq.Editor
             Box("Escalon", root, new Vector3(portalX, 0.15f, s - 0.6f), new Vector3(2.4f, 0.3f, 1.2f), concreteMat);
             TexturedBox("Camino", root, new Vector3(portalX, 0.06f, (s - 1.2f) / 2f), new Vector3(1.8f, 0.12f, s - 1.2f), sidewalkMat, Vector2.one * ProceduralTextures.SidewalkTile, collider: false);
             // En algunos bloques de territorio rival, el portal lleva al pasillo de un piso trap (TrapHouses.cs, 2026-12-01).
-            var trapFlat = TrapApartmentHere(row, portalX, s);
-            if (trapFlat != null) TrapApartmentEntrance(root, trapFlat, portalX, s);
+            OfferTrapFlat(root, portalX, s);
 
             // Valla baja de hierro delante, con hueco en el portal.
             var tile = new Vector2(ProceduralTextures.IronFenceWidth, 1.1f);

@@ -132,6 +132,8 @@ namespace GTAChiraq
             EnsureVisuals(true);
             foreach (var l in FindObjectsByType<NightLight>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 l.Apply(DayCycleMath.Look(Hour, Rain, Snow).LampFactor);
+            foreach (var w in FindObjectsByType<WindowGlow>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                w.Apply(DayCycleMath.Look(Hour, Rain, Snow).LampFactor);
             Apply();
             FollowCamera();
             foreach (var fx in new[] { rainFx, snowFx })
@@ -149,7 +151,7 @@ namespace GTAChiraq
                 sun.intensity = look.SunIntensity;
                 sun.color = look.SunColor;
                 sun.transform.rotation = look.SunRotation;
-                sun.enabled = look.SunIntensity > 0.001f;
+                sun.enabled = look.SunIntensity > 0.001f && !(cam && TrapFlat.AnyAround(cam.transform.position)); // dentro de un piso trap no entra
             }
             RenderSettings.ambientLight = look.Ambient;
             RenderSettings.fogColor = look.Fog;
@@ -161,7 +163,11 @@ namespace GTAChiraq
                 skyInstance.SetColor(HorizonId, look.SkyHorizon);
                 skyInstance.SetColor(BottomId, look.SkyBottom);
             }
-            if (Application.isPlaying) NightLight.SetLevel(look.LampFactor);
+            if (Application.isPlaying)
+            {
+                NightLight.SetLevel(look.LampFactor);
+                WindowGlow.SetLevel(look.LampFactor); // ventanas falsas de los pisos trap
+            }
             var tint = new Color(look.ParticleTint, look.ParticleTint, look.ParticleTint * 1.05f, 1f);
             if (rainInstance) rainInstance.SetColor(BaseColorId, tint);
             if (snowInstance) snowInstance.SetColor(BaseColorId, tint + new Color(0.08f, 0.07f, 0.05f, 0f) * look.LampFactor); // copos algo anaranjados por las farolas

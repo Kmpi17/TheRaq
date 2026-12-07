@@ -276,31 +276,24 @@ namespace GTAChiraq.Editor
                 }
                 else
                 {
-                    var root = house.transform;
-                    // La variante en espejo tiene la barra de la cocina al otro lado: las vistas del piso, también en espejo.
-                    // El piso se llama Piso_<estilo>[_Pasillo] (2026-12-02: estilos y distribución de pasillo).
-                    Transform flat = null;
-                    foreach (Transform ch in root) if (ch.name.StartsWith("Piso")) flat = ch;
-                    bool railroad = flat && flat.name.EndsWith("_Pasillo");
-                    var bar = flat ? flat.Find(railroad ? "Encimera" : "BarraCocina") : null;
-                    float sx = bar && bar.localPosition.x < 0f ? -1f : 1f;
-                    Vector3 P(float x, float y, float z) => root.TransformPoint(new Vector3(x * sx, y, z));
-                    // Medidas del piso grande (2026-12-01): pasillo x −13…13, z −1.8…1.8; piso x ±6.8, z 1.8…13.8.
-                    yield return (tag + "_1_pasillo", root.TransformPoint(new Vector3(-11f, 1.6f, 0f)), root.TransformPoint(new Vector3(3f, 1.1f, 0.6f)));
-                    yield return (tag + "_2_puerta", root.TransformPoint(new Vector3(1.4f, 1.6f, -1.2f)), root.TransformPoint(new Vector3(0f, 1.1f, 1.9f)));
-                    if (railroad)
+                    // Planta común de los pisos (PrototypeSceneBuilder.TrapFlats.cs): el pasillo del edificio, la puerta, el
+                    // pasillo del piso y cada espacio desde la esquina de su vano hacia la de enfrente.
+                    var flat = house.GetComponent<TrapFlat>();
+                    tag += $"_{flat.Kind}{(flat.Worn ? "_deteriorado" : "")}".ToLowerInvariant();
+                    Vector3 P(float x, float y, float z) => house.transform.TransformPoint(new Vector3(x, y, z));
+                    yield return (tag + "_1_pasillo", P(-11f, 1.6f, 0f), P(3f, 1.1f, 0.6f));
+                    yield return (tag + "_2_puerta", P(1.4f, 1.6f, -1.2f), P(0f, 1.1f, 1.9f));
+                    var hall = flat.Spaces[0];
+                    yield return (tag + "_3_pasillo_interior", P(0f, 1.7f, hall.yMin + 0.5f), P(0f, 1.2f, hall.yMax));
+                    int view = 4;
+                    foreach (var space in flat.Spaces.Skip(1))
                     {
-                        // Pasillo central (x ±1) con los cuartos a los lados: salón y cocina delante, trastero y dormitorio, baño y jefe al fondo.
-                        yield return (tag + "_3_pasillo_interior", P(0f, 1.7f, 2.4f), P(0f, 1.0f, 13f));
-                        yield return (tag + "_4_salon", P(-1.3f, 1.8f, 6.8f), P(-5.5f, 0.7f, 3.2f));
-                        yield return (tag + "_5_cocina", P(1.4f, 1.8f, 5.8f), P(6f, 0.9f, 2.8f));
-                        yield return (tag + "_6_jefe", P(1.4f, 1.7f, 10.8f), P(5f, 0.6f, 13.4f));
-                        yield return (tag + "_7_trastero", P(-1.4f, 1.7f, 10f), P(-6f, 0.8f, 8.6f));
-                        continue;
+                        var rooms = string.Join("_", Enumerable.Range(1, 6).Where(n => space.Contains(flat.Rooms[n - 1].center)));
+                        bool east = space.center.x > 0f;
+                        yield return ($"{tag}_{view++}_cuarto_{rooms}", P(east ? space.xMin + 0.4f : space.xMax - 0.4f, 2f, space.yMin + 0.4f),
+                            P(east ? space.xMax - 1f : space.xMin + 1f, 0.8f, space.yMax - 1f));
                     }
-                    yield return (tag + "_3_piso", P(0.3f, 1.7f, 2.6f), P(-4f, 0.8f, 9f));
-                    yield return (tag + "_4_piso_cocina", P(-5f, 1.8f, 3f), P(5f, 0.9f, 5.5f));
-                    yield return (tag + "_5_dormitorio", P(2.6f, 1.7f, 6.4f), P(5f, 0.5f, 12.5f));
+                    yield return ($"{tag}_{view}_ventana_noche", P(0f, 1.7f, hall.yMax - 4f), P(0f, 1.5f, hall.yMax));
                 }
             }
         }
@@ -367,7 +360,7 @@ namespace GTAChiraq.Editor
                     foreach (var (suffix, hour, rain, snow) in states)
                     {
                         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from, Vector3.up));
-                        if (weather) weather.Preview(hour, rain, snow, camera);
+                        if (weather) weather.Preview(name.EndsWith("_noche") ? 23f : hour, rain, snow, camera); // una vista "…_noche" sale de noche
                         camera.Render();
                         RenderTexture.active = target;
                         readback.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);

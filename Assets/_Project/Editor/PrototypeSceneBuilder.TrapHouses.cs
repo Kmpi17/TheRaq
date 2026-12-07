@@ -14,8 +14,8 @@ namespace GTAChiraq.Editor
     /// dos plantas, escalera (rampa invisible para el jugador y la malla), gente en sus puestos, sitios que registrar y, a
     /// partir de dificultad 2, la puerta atrancada que hay que patear. Tres decorados: punto de venta, cocina y okupas.</item>
     /// <item><b>Pisos trap</b>: el portal de algunos bloques de 3 pisos lleva (fundido) a un pasillo lejos del mapa con
-    /// varias puertas; la del piso trap se revienta a patadas y dentro hay salón, cocina, dormitorio y baño. Dos plantas
-    /// distintas (una es la otra en espejo con otro reparto).</item>
+    /// varias puertas; la del piso trap se revienta a patadas. Hay cuatro, uno por tipo, con la planta común de
+    /// <c>PrototypeSceneBuilder.TrapFlats.cs</c>.</item>
     /// <item><b>Trasteros</b>: puerta en el vestíbulo de T2 con el almacén del jugador (<see cref="Warehouse"/>).</item>
     /// <item><b>Perista</b>: en la entrada del desguace (<see cref="BuyerCounter"/>).</item>
     /// </list>
@@ -28,18 +28,16 @@ namespace GTAChiraq.Editor
         const float TrapStairW = 1.8f, TrapStairRun = 3.6f;
         const float TrapPassW = 1.8f; // paso del tabique de arriba
         const float TrapLintel = 2.4f; // altura libre de los pasos interiores (el agente de la malla mide 2 m; con 2.1 no pasaba)
-        const int MaxTrapHouses = 9, MaxTrapHousesPerGang = 3, MaxTrapFlats = 3;
+        const int MaxTrapHouses = 9, MaxTrapHousesPerGang = 3, MaxTrapFlats = 4; // un piso de cada tipo
         static readonly Vector3 FarInteriorsOrigin = new(0f, 0f, -1100f); // al sur del mundo (z −500), tapado por la niebla y más allá de las siluetas lejanas (z −800…−610: en −800 una atravesaba el primer piso)
 
         static readonly string[] TrapHouseNames =
         {
             "El Horno", "La Cueva", "El Búnker", "La Ratonera", "Casa del Perro", "La Nevera", "El Garito", "El Agujero", "La Fábrica",
         };
-        static readonly string[] TrapFlatNames = { "Piso 3B", "Piso 2A", "Piso 3D" };
 
         static int trapHouseCount, trapFlatCount;
         static readonly Dictionary<Faction, int> trapHousesPerGang = new();
-        static readonly HashSet<Faction> trapFlatGangs = new();
         static Transform farInteriors;
 
         sealed class TrapSpec
@@ -53,7 +51,7 @@ namespace GTAChiraq.Editor
         {
             trapHouseCount = trapFlatCount = 0;
             trapHousesPerGang.Clear();
-            trapFlatGangs.Clear();
+            flatCandidates.Clear();
             farInteriors = null;
         }
 
@@ -84,28 +82,6 @@ namespace GTAChiraq.Editor
                 Seed = PositionHash(p, 97),
             };
             trapHouseCount++;
-            return spec;
-        }
-
-        static TrapSpec TrapApartmentHere(Transform row, float portalX, float s)
-        {
-            if (trapFlatCount >= MaxTrapFlats) return null;
-            var p = row.TransformPoint(new Vector3(portalX, 0f, s));
-            var gang = FactionCatalog.TerritoryAt(p);
-            if (gang == Faction.None || !FactionCatalog.Hostile(gang, FactionCatalog.PlayerFaction) || trapFlatGangs.Contains(gang)) return null;
-            var r = new System.Random(PositionHash(p, 131));
-            if (r.NextDouble() > 0.6) return null;
-            trapFlatGangs.Add(gang);
-            var spec = new TrapSpec
-            {
-                Id = $"piso_{Mathf.RoundToInt(p.x)}_{Mathf.RoundToInt(p.z)}",
-                Name = TrapFlatNames[trapFlatCount % TrapFlatNames.Length],
-                Faction = gang,
-                Tier = 2 + trapFlatCount % 2,
-                Variant = trapFlatCount % 2,
-                Seed = PositionHash(p, 211),
-            };
-            trapFlatCount++;
             return spec;
         }
 
@@ -651,11 +627,11 @@ namespace GTAChiraq.Editor
         /// Portal de un bloque de 3 pisos que lleva al pasillo de un piso trap: el aviso en la puerta, la entrada (para
         /// descubrirlo) y el ascensor de fundido (<see cref="Elevator"/>) en los dos sentidos.
         /// </summary>
-        static void TrapApartmentEntrance(Transform root, TrapSpec spec, float portalX, float s)
+        static void TrapApartmentEntrance(Transform root, TrapSpec spec, TrapFlatKind kind, float portalX, float s)
         {
             var outside = Node(root, "SalidaPisoTrap", new Vector3(portalX, 0.2f, s - 2.4f), 180f); // de cara a la calle
             var entrance = Node(root, "EntradaPisoTrap", new Vector3(portalX, 0.3f, s - 1.2f));
-            var corridorArrival = BuildTrapFlat(spec, outside, entrance);
+            var corridorArrival = BuildTrapFlat(spec, kind, outside, entrance);
             var portal = Node(root, "PortalPisoTrap", new Vector3(portalX, 0.3f, s - 0.9f)).gameObject.AddComponent<Elevator>();
             portal.Configure(corridorArrival, "F: entrar en el bloque", 2.6f); // amplio: costaba encontrar dónde pulsar
             // Algo que se ve desde la calle: el telefonillo arrancado y una bolsa de basura al lado del portal.
@@ -692,38 +668,17 @@ namespace GTAChiraq.Editor
 
         /// <summary>
         /// Pasillo ancho (26 × 3.6 m) con puertas a los dos lados y, en el centro del lado norte, la del piso trap, que se
-        /// patea. El piso (13.6 × 12 m, 3 m de alto): salón con el sofá y la mesa de contar, cocina abierta, dormitorio con
-        /// la caja fuerte y baño con el escondite en la cisterna. La variante 1 es la 0 en espejo, con otro reparto.
-        /// 2026-12-01: más grandes (antes 16 × 2 m y 9 × 8 m): en un tiroteo no había sitio para moverse ni cubrirse.
-        /// La distribución se escribe en las medidas viejas (x −4.6…4.6, z 1…9) y <c>P</c> la lleva a las nuevas: lo que
-        /// está a menos de 1 m de una pared sigue a la misma distancia de ella y lo de en medio se reparte.
+        /// patea; detrás, el piso de 22 × 18 m de su tipo (<see cref="BuildFlat"/>).
+        /// 2026-12-01: el pasillo, más grande (antes 16 × 2 m): en un tiroteo no había sitio para moverse ni cubrirse.
         /// </summary>
-        static Transform BuildTrapFlat(TrapSpec spec, Transform streetExit, Transform streetEntrance)
+        static Transform BuildTrapFlat(TrapSpec spec, TrapFlatKind kind, Transform streetExit, Transform streetEntrance)
         {
             var m = PrepareTrapMats();
             var rng = new System.Random(spec.Seed);
             var root = Node(FarInteriors(), "PisoTrap_" + spec.Id, new Vector3((trapFlatCount - 1) * 40f, 0f, 0f));
             var house = root.gameObject.AddComponent<TrapHouse>();
-            var posts = new List<NpcSpot>();
-            var roles = new List<OccupantRole>();
-            var loot = new List<LootContainer>();
             int tier = spec.Tier;
-            float sx = spec.Variant == 1 ? -1f : 1f; // espejo
-            const float H = 3f, CL = 13f, CW = 1.8f;         // pasillo: x −13…13, z −1.8…1.8
-            const float FX = 6.8f, FZ0 = CW, FZ1 = CW + 12f; // piso: x −6.8…6.8, z 1.8…13.8
-            const float OX = 4.6f, OZ0 = 1f, OZ1 = 9f;       // medidas viejas en que está escrita la distribución
-
-            // De las medidas viejas a las nuevas (ver el resumen).
-            static float Map(float v, float a, float b, float A, float B)
-            {
-                if (v <= a + 1f) return A + (v - a);
-                if (v >= b - 1f) return B - (b - v);
-                return A + 1f + (v - (a + 1f)) * ((B - 1f) - (A + 1f)) / ((b - 1f) - (a + 1f));
-            }
-            float MX(float x) => Map(x, -OX, OX, -FX, FX);
-            float MZ(float z) => Map(z, OZ0, OZ1, FZ0, FZ1);
-            Vector3 P(float x, float y, float z) => new(MX(x) * sx, y, MZ(z));
-            float Yaw(float yaw) => sx > 0f ? yaw : 360f - yaw;
+            const float H = FlatH, CL = 13f, CW = 1.8f; // pasillo: x −13…13, z −1.8…1.8
 
             // ---- Pasillo ----
             var corridor = Node(root, "Pasillo", Vector3.zero);
@@ -782,148 +737,24 @@ namespace GTAChiraq.Editor
 
             // La puerta del piso trap: cerrojos de más, mirilla, cámara y la luz por debajo.
             var doorGo = Node(corridor, "PuertaReventable", new Vector3(0f, 0f, CW - 0.8f));
-            // Bisagras del lado donde la hoja abierta no tapa nada: en la distribución de pasillo, contra la pared oeste
-            // del pasillo (donde el primer vano empieza más lejos); en la otra, del lado de la cocina, no del guardia.
-            float flatHinge = FlatIsRailroad(trapFlatCount) ? -sx : sx;
+            // La hoja abierta acaba contra la pared del pasillo del piso, antes del primer vano.
+            const float flatHinge = -1f;
             var flatHingeT = HingedLeaf(doorGo, new Vector3(0f, 0.01f, 0.9f), 1.66f, TrapLintel - 0.03f, 0.08f, spec.Variant == 1 ? m.Steel : m.DoorFlat, flatHinge, true, out var leaf);
             for (int i = 0; i < 3; i++)
                 Box("Cerrojo", leaf, new Vector3(-flatHinge * 0.45f, 1.3f - i * 0.15f, -0.05f), new Vector3(0.07f, 0.04f, 0.03f), m.Steel, collider: false);
             Primitive(PrimitiveType.Cylinder, "Mirilla", leaf, new Vector3(0f, 1.55f, -0.05f), new Vector3(0.03f, 0.02f, 0.03f), m.Steel, keepCollider: false)
                 .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var breach = doorGo.gameObject.AddComponent<BreachDoor>();
-            breach.Configure(flatHingeT, InwardSwing(flatHinge, 90f), house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
+            breach.Configure(flatHingeT, InwardSwing(flatHinge, FlatDoorSwing), house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
             Box("LuzBajoPuerta", corridor, new Vector3(0f, 0.01f, CW - 0.02f), new Vector3(1.1f, 0.015f, 0.04f), EmissiveMat("LuzBajoPuerta", new Color(0.6f, 0.3f, 1f), 3f), collider: false);
             Primitive(PrimitiveType.Sphere, "CamaraPuerta", corridor, new Vector3(0.9f, H - 0.12f, CW - 0.12f), new Vector3(0.18f, 0.12f, 0.18f), m.Black, keepCollider: false);
             GarbageBag(corridor, new Vector3(-1.3f, 0f, CW - 0.45f), rng);
 
             // ---- Piso ----
-            // Cada piso con su pintura y su suelo (los tres seguidos, distintos).
-            // 2026-12-02: según quién lo usa (almacén, habitado, laboratorio, okupa) y con dos distribuciones (PrototypeSceneBuilder.TrapFlats.cs).
-            var style = FlatStyleFor(trapFlatCount, spec.Variant);
-            bool railroad = FlatIsRailroad(trapFlatCount);
-            var (fwall, ffloor) = FlatStyleMats(m, style, trapFlatCount);
-            var floorSlots = new List<(Vector3 pos, float yaw)>();
-            var wallSpots = new List<(Vector3 pos, Vector3 normal)>();
-            var flat = Node(root, "Piso", Vector3.zero);
-            // El suelo empieza donde acaba el del pasillo (z = CW + 0.2): si se solapan, parpadean (se veía una mancha gris).
-            float floorZ0 = CW + 0.2f;
-            Box("Suelo", flat, new Vector3(0f, -0.1f, (floorZ0 + FZ1 + 0.2f) / 2f), new Vector3(2f * FX + 0.4f, 0.2f, FZ1 + 0.2f - floorZ0), ffloor);
-            Box("Techo", flat, new Vector3(0f, H + 0.1f, (floorZ0 + FZ1 + 0.2f) / 2f), new Vector3(2f * FX + 0.4f, 0.2f, FZ1 + 0.2f - floorZ0), m.Ceiling);
-            foreach (float e in new[] { -1f, 1f })
-                Box("ParedLado", flat, new Vector3(e * (FX + 0.1f), H / 2f, (FZ0 + FZ1) / 2f + 0.1f), new Vector3(0.2f, H, FZ1 - FZ0 + 0.2f), fwall);
-            Box("ParedFondo", flat, new Vector3(0f, H / 2f, FZ1 + 0.1f), new Vector3(2f * FX + 0.4f, H, 0.2f), fwall);
-
-            if (railroad) RailroadFlat(flat, m, house, posts, roles, loot, tier, sx, fwall, rng, floorSlots, wallSpots);
-            else
-            {
-            // Tabiques (en espejo con sx): la cocina abierta al este delante, el dormitorio al este detrás, el baño en el rincón oeste del fondo.
-            void Wall(float x0, float x1, float z0, float z1)
-            {
-                float a = Mathf.Min(MX(x0) * sx, MX(x1) * sx), b = Mathf.Max(MX(x0) * sx, MX(x1) * sx), c = MZ(z0), d = MZ(z1);
-                Box("Tabique", flat, new Vector3((a + b) / 2f, H / 2f, (c + d) / 2f), new Vector3(Mathf.Max(0.12f, b - a), H, Mathf.Max(0.12f, d - c)), fwall);
-            }
-            void Lintel(float x0, float x1, float z0, float z1)
-            {
-                float a = Mathf.Min(MX(x0) * sx, MX(x1) * sx), b = Mathf.Max(MX(x0) * sx, MX(x1) * sx), c = MZ(z0), d = MZ(z1);
-                Box("Dintel", flat, new Vector3((a + b) / 2f, (TrapLintel + H) / 2f, (c + d) / 2f), new Vector3(Mathf.Max(0.12f, b - a), H - TrapLintel, Mathf.Max(0.12f, d - c)), fwall);
-            }
-            // Dormitorio x 1…4.6, z 5…9: pared z = 5 con puerta en x 1.06…2.86, pared x = 1 de z 5 a 9.
-            Wall(2.86f, OX, 4.94f, 5.06f);
-            Lintel(1.06f, 2.86f, 4.94f, 5.06f);
-            Wall(0.94f, 1.06f, 5f, OZ1);
-            // Barra baja entre la cocina y el salón: por detrás queda paso.
-            Box("BarraCocina", flat, P(1.05f, 0.5f, 2.5f), new Vector3(0.5f, 1f, 1.4f), m.Wood);
-            // Baño x −4.6…−2.6, z 7…9: pared z = 7 y pared x = −2.6 con puerta en z 7.06…8.86.
-            Wall(-OX, -2.6f, 6.94f, 7.06f);
-            Wall(-2.66f, -2.54f, 8.86f, OZ1);
-            Lintel(-2.66f, -2.54f, 7.06f, 8.86f);
-
-            // Ventanas falsas en la fachada (pared del fondo): luz gris detrás de una sábana o persiana rota.
-            var windowGlow = EmissiveMat("VentanaPisoTrap", new Color(0.55f, 0.58f, 0.62f), 0.9f);
-            foreach (float x in new[] { -1.9f, 0.1f, 3f })
-            {
-                Box("Ventana", flat, P(x, 1.55f, OZ1 - 0.01f), new Vector3(1.3f, 1.1f, 0.02f), windowGlow, collider: false);
-                WindowBlanket(flat, m, P(x + 0.15f, 1.5f, OZ1 - 0.02f), Vector3.back, 1.0f, 1.0f, rng);
-            }
-
-            // Salón (x −4.6…1, z 1…7): sofá contra la pared oeste, tele, mesa de contar, colchón al fondo.
-            OldCouch(flat, m, P(-4.1f, 0f, 4.2f), Yaw(90f), 2.2f);
-            LootAt(flat, house, loot, "Sofa", P(-3.2f, 0f, 4.2f), P(-4.0f, 0.4f, 4.2f), LootSpot.Couch, tier);
-            TvCorner(flat, m, P(-1.2f, 0f, 4.2f), Yaw(270f));
-            CountingTable(flat, m, P(-2.2f, 0f, 2.2f), Yaw(0f), true, rng);
-            LootAt(flat, house, loot, "Mesa", P(-2.2f, 0f, 1.6f), P(-2.2f, 0.75f, 2.2f), LootSpot.Table, tier);
-            FloorMattress(flat, m, P(-1.2f, 0f, 6.1f), Yaw(90f), rng);
-            Box("Altavoz", flat, P(-4.3f, 0.35f, 6.4f), new Vector3(0.35f, 0.7f, 0.35f), m.Black);
-            // Cobertura en el salón: una pila de cajas de género y un sillón volcado.
-            for (int i = 0; i < 3; i++)
-                Box("CajaGenero", flat, P(-3.3f, 0f, 1.6f) + new Vector3((i == 2 ? 0.3f : i * 0.62f) * sx, 0.28f + (i == 2 ? 0.56f : 0f), 0f), new Vector3(0.6f, 0.56f, 0.55f), m.Cardboard)
-                    .transform.localRotation = Quaternion.Euler(0f, Range(rng, -8f, 8f), 0f);
-            Box("SillonVolcado", flat, P(-0.4f, 0.45f, 5.6f), new Vector3(0.9f, 0.9f, 0.8f), m.Couch)
-                .transform.localRotation = Quaternion.Euler(0f, Yaw(30f), 0f);
-            // Cocina (x 1…4.6, z 1…4.6): encimera contra la pared este, nevera en la esquina.
-            Box("Encimera", flat, P(4.3f, 0.45f, 2.7f), new Vector3(0.6f, 0.9f, 3.2f), m.Wood);
-            Box("EncimeraTapa", flat, P(4.29f, 0.92f, 2.7f), new Vector3(0.62f, 0.04f, 3.2f), m.Steel, collider: false);
-            TrapKitchenTop(flat, m, P(4.3f, 0.94f, 1.8f), new Vector3(0f, 0f, 1f), 2 + spec.Variant, rng);
-            Box("Nevera", flat, P(4.2f, 0.88f, 4.4f), new Vector3(0.75f, 1.75f, 0.7f), m.White);
-            LootAt(flat, house, loot, "Nevera", P(3.3f, 0f, 4.3f), P(3.9f, 1f, 4.3f), LootSpot.Fridge, tier);
-            LootAt(flat, house, loot, "Cajon", P(3.4f, 0f, 2.7f), P(4.0f, 0.75f, 2.7f), LootSpot.Drawer, tier);
-            Box("MesaCocina", flat, P(2.6f, 0.38f, 3.0f), new Vector3(1.1f, 0.76f, 0.8f), m.DarkWood);
-            Chair(flat, P(2.6f, 0f, 2.2f), Yaw(0f), m.DarkWood);
-            // Dormitorio: colchón, caja fuerte, armario y la silla del jefe.
-            FloorMattress(flat, m, P(3.7f, 0f, 7.6f), Yaw(0f), rng);
-            LootAt(flat, house, loot, "Colchon", P(2.8f, 0f, 7.6f), P(3.7f, 0.2f, 7.6f), LootSpot.Mattress, tier);
-            FloorSafe(flat, m, P(1.5f, 0f, 8.55f), Yaw(180f));
-            LootAt(flat, house, loot, "CajaFuerte", P(1.5f, 0f, 7.7f), P(1.5f, 0.5f, 8.2f), LootSpot.Safe, tier);
-            Box("Armario", flat, P(4.3f, 1.0f, 5.7f), new Vector3(0.6f, 2f, 1.2f), m.DarkWood);
-            LootAt(flat, house, loot, "Armario", P(3.5f, 0f, 5.7f), P(4.0f, 1.1f, 5.7f), LootSpot.Closet, tier);
-            Chair(flat, P(2.3f, 0f, 7.0f), Yaw(spec.Variant == 1 ? 90f : 180f), m.DarkWood);
-            // Baño: váter con el escondite en la cisterna y el lavabo.
-            var bathA = P(-OX, 0f, 7.06f);
-            var bathB = P(-2.6f, 0f, OZ1);
-            Box("Suelo", flat, new Vector3((bathA.x + bathB.x) / 2f, 0.01f, (bathA.z + bathB.z) / 2f), new Vector3(Mathf.Abs(bathB.x - bathA.x) - 0.1f, 0.02f, Mathf.Abs(bathB.z - bathA.z) - 0.1f), m.Tile, collider: false);
-            Box("Vater", flat, P(-4.25f, 0.22f, 8.3f), new Vector3(0.45f, 0.44f, 0.6f), m.White);
-            Box("Cisterna", flat, P(-4.45f, 0.65f, 8.3f), new Vector3(0.18f, 0.4f, 0.5f), m.White, collider: false);
-            LootAt(flat, house, loot, "Cisterna", P(-3.5f, 0f, 8.3f), P(-4.4f, 0.8f, 8.3f), LootSpot.Stash, tier);
-            Box("Lavabo", flat, P(-3.3f, 0.8f, 8.75f), new Vector3(0.5f, 0.15f, 0.4f), m.White, collider: false);
-
-            // Gente: el de la puerta, el de la mesa, los del sofá, el jefe en el dormitorio, el de la cocina y el que duerme.
-            bool alt = spec.Variant == 1;
-            PostAt(flat, posts, roles, OccupantRole.Guard, P(-0.8f, 0f, 2.0f), Yaw(160f), NpcActivity.Hangout);
-            PostAt(flat, posts, roles, OccupantRole.Seller, P(-2.2f, 0f, 2.85f), Yaw(180f), NpcActivity.Sell);
-            PostAt(flat, posts, roles, OccupantRole.Lounger, P(-3.95f, 0f, 3.7f), Yaw(90f), NpcActivity.Sit);
-            PostAt(flat, posts, roles, OccupantRole.Boss, P(2.3f, 0f, 7.0f), Yaw(alt ? 90f : 180f), NpcActivity.Sit);
-            PostAt(flat, posts, roles, OccupantRole.Guard, P(alt ? 2.0f : 3.2f, 0f, alt ? 4.2f : 3.8f), Yaw(alt ? 200f : 250f), NpcActivity.Hangout);
-            PostAt(flat, posts, roles, OccupantRole.Sleeper, P(-1.2f, 0f, 6.1f), Yaw(90f), NpcActivity.Sit);
-            PostAt(flat, posts, roles, OccupantRole.Lounger, P(-3.95f, 0f, 4.7f), Yaw(90f), NpcActivity.Sit);
-            PostAt(flat, posts, roles, OccupantRole.Guard, P(1.9f, 0f, 5.8f), Yaw(200f), NpcActivity.Hangout);
-
-            // Decorado: agujeros, basura, bombillas.
-            for (int i = 0; i < 3; i++) WallHole(flat, m, P(Range(rng, -2.4f, 0.5f), Range(rng, 0.4f, 1.7f), OZ1 - 0.01f), Vector3.back, Range(rng, 0.25f, 0.45f), rng);
-            Vector3 l0 = P(-4f, 0f, 1.5f), l1 = P(0.6f, 0f, 6.6f), l2 = P(1.4f, 0f, 5.4f), l3 = P(4f, 0f, 8.5f);
-            TrapLitter(flat, m, rng, Mathf.Min(l0.x, l1.x), Mathf.Max(l0.x, l1.x), l0.z, l1.z, 0f, 10);
-            TrapLitter(flat, m, rng, Mathf.Min(l2.x, l3.x), Mathf.Max(l2.x, l3.x), l2.z, l3.z, 0f, 4);
-            BareBulb(flat, m, P(-2.4f, H, 2.8f), 1.3f, new Color(1f, 0.78f, 0.5f));
-            BareBulb(flat, m, P(-1.6f, H, 5.6f), 1.0f, new Color(1f, 0.78f, 0.5f));
-            BareBulb(flat, m, P(3f, H, 2.8f), 1.0f, new Color(0.85f, 0.95f, 1f));
-            BareBulb(flat, m, P(2.8f, H, 7f), 0.8f, new Color(1f, 0.7f, 0.4f));
-            BareBulb(flat, m, P(-3.6f, H, 8f), 0.5f, new Color(0.9f, 0.95f, 1f));
-            Box("LuzVioleta", flat, P(-4.48f, 2.2f, 5.5f), new Vector3(0.04f, 0.04f, 1.6f), EmissiveMat("LuzBajoPuerta", new Color(0.6f, 0.3f, 1f), 3f), collider: false);
-            PointLight(flat, P(-4f, 2.1f, 5.5f), new Color(0.6f, 0.35f, 1f), 5f, 0.8f);
-
-            // Sitios libres para el estilo: contra la pared del fondo del salón, delante de la cocina y en el dormitorio.
-            floorSlots.Add((P(-0.9f, 0f, 8.75f), Yaw(180f)));
-            floorSlots.Add((P(2.9f, 0f, 1.45f), Yaw(0f)));
-            floorSlots.Add((P(1.25f, 0f, 6.0f), Yaw(90f)));
-            wallSpots.Add((P(-OX, 1.7f, 4.0f), new Vector3(sx, 0f, 0f)));
-            wallSpots.Add((P(OX, 1.7f, 2.7f), new Vector3(-sx, 0f, 0f)));
-            wallSpots.Add((P(OX, 1.6f, 7.6f), new Vector3(-sx, 0f, 0f)));
-            }
-            DecorateFlat(flat, m, style, floorSlots, wallSpots, rng, -FX, FX, FZ0 + 0.4f, FZ1);
-            flat.name = $"Piso_{style}{(railroad ? "_Pasillo" : "")}";
-
-            house.Configure(spec.Id, spec.Name, TrapKind.Apartment, tier, spec.Faction, new Vector3(0f, H / 2f, (FZ0 + FZ1) / 2f + 0.1f), new Vector3(2f * FX, H + 0.3f, FZ1 - FZ0),
-                streetEntrance, posts.ToArray(), roles.ToArray(), loot.ToArray(), breach);
-            root.gameObject.AddComponent<IndoorVolume>().Configure(new Vector3(0f, H / 2f, (FZ1 - CW) / 2f), new Vector3(2f * CL + 0.4f, H + 0.6f, FZ1 + CW + 0.4f));
+            var flat = BuildFlat(root, house, kind, tier, m, rng);
+            house.Configure(spec.Id, spec.Name, TrapKind.Apartment, tier, spec.Faction, new Vector3(0f, H / 2f, (FlatZ0 + FlatZ1) / 2f), new Vector3(2f * FlatHalfX, H + 0.3f, FlatZ1 - FlatZ0),
+                streetEntrance, flat.Posts.ToArray(), flat.Roles.ToArray(), flat.Loot.ToArray(), breach);
+            root.gameObject.AddComponent<IndoorVolume>().Configure(new Vector3(0f, H / 2f, (FlatZ1 - CW) / 2f), new Vector3(2f * CL + 0.4f, H + 0.6f, FlatZ1 + CW + 0.4f));
             return arrival;
         }
 
@@ -955,6 +786,7 @@ namespace GTAChiraq.Editor
             var m = PrepareTrapMats();
             Box("MesaPerista", root, new Vector3(1.1f, 0.36f, -0.3f), new Vector3(1.1f, 0.72f, 0.6f), m.Plastic);
             Box("CajaPerista", root, new Vector3(1.0f, 0.86f, -0.3f), new Vector3(0.45f, 0.28f, 0.35f), m.Cardboard, collider: false);
+            BuildTrapFlats(); // con todos los bloques ya hechos, para repartir un piso por banda
             if (farInteriors)
             {
                 // Sin sol (ver GameLayers.FarInterior): solo sus bombillas y la luz ambiente.

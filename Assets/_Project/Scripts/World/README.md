@@ -82,6 +82,11 @@ Va en el objeto `Tiempo` (lo crea `PrototypeSceneBuilder.Weather.cs`). Cada foto
 ## `NightLight`
 Va en las luces de calle. Su intensidad va de `dayLevel` (0: apagada y desactivada) a `nightLevel` (7) veces la de la escena, según cuánto es de noche. Hace falta tanto porque URP atenúa con la distancia al cuadrado. `NightLight.SetLevel(noche)` actualiza todas las activas y solo recorre la lista cuando el nivel cambia.
 
+## `WindowGlow`
+Va en el cristal de las ventanas falsas de los pisos trap (2026-12-07). El brillo del cristal y su luz siguen la hora con el mismo nivel que las farolas (`WindowGlow.SetLevel`, lo llama `WeatherSystem`): gris frío de día (`Day`) y naranja de farola de noche (`Night`), siempre por debajo de 0.8 para que no salga quemado.
+
+Dentro de un piso trap `WeatherSystem` apaga el sol (`TrapFlat.AnyAround`).
+
 **Limitaciones del tiempo:**
 - No hay charcos que se formen ni nieve que cuaje.
 - No hay sonido, rayos ni viento que mueva cosas.

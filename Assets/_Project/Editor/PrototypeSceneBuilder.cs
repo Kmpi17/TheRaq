@@ -114,6 +114,7 @@ namespace GTAChiraq.Editor
             if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset)
             {
                 UseForwardPlus(AssetDatabase.LoadAssetAtPath<UniversalRendererData>(SettingsDir + "/URP_Renderer.asset"));
+                EnableLampShadows(GraphicsSettings.defaultRenderPipeline);
                 return;
             }
 
@@ -124,6 +125,7 @@ namespace GTAChiraq.Editor
             var pipeline = UniversalRenderPipelineAsset.Create(rendererData);
             AssetDatabase.CreateAsset(pipeline, SettingsDir + "/URP_Pipeline.asset");
             GraphicsSettings.defaultRenderPipeline = pipeline;
+            EnableLampShadows(pipeline);
             AssetDatabase.SaveAssets();
             Debug.Log("[GTAChiraq] URP configurado como render pipeline por defecto.");
         }
@@ -137,6 +139,21 @@ namespace GTAChiraq.Editor
             if (!rendererData || rendererData.renderingMode == RenderingMode.ForwardPlus) return;
             rendererData.renderingMode = RenderingMode.ForwardPlus;
             EditorUtility.SetDirty(rendererData);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Sombras de las luces que no son el sol: las principales de los pisos trap, que sin ellas atraviesan las paredes
+        /// (TrapFlats.cs). Son puntuales, seis caras cada una: con un atlas de 4096 caben las ocho de un piso a 512.
+        /// Las demás luces del mundo van sin sombras y no cambian.
+        /// </summary>
+        static void EnableLampShadows(RenderPipelineAsset pipeline)
+        {
+            var so = new SerializedObject(pipeline);
+            so.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
+            so.FindProperty("m_AdditionalLightsShadowmapResolution").intValue = 4096;
+            if (!so.ApplyModifiedPropertiesWithoutUndo()) return;
+            EditorUtility.SetDirty(pipeline);
             AssetDatabase.SaveAssets();
         }
 

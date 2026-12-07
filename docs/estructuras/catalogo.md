@@ -16,6 +16,7 @@
 | Casita de ladrillo | 6.5–8.5 × 6 × 8–10.5 m, tejado a dos aguas | Barrio de casas | Hastial a la calle, escalones, garaje detrás si cabe. |
 | Greystone | 6.5–8.5 × 6–9 × 8–10.5 m | Barrio de casas | Piedra gris, cornisa, escalinata de 0.6 m con barandilla. |
 | Apartamentos de 3 pisos | 14–24 × 9.75 × ≤13 m | Barrio de casas | Miradores, portal de piedra, porches traseros de madera. |
+| Piso trap | 22 × 18 × 3 m; pasillo de 3.5 m y 6 cuartos de ~9 × 6 m, vanos de 1.8 × 2.4 m | Lejos del mapa (z −1100); se entra por el portal de 4 bloques de 3 pisos | Uno por tipo: plantación, almacén, vivienda (limpia o deteriorada) y actividad. Cada tipo une cuartos; unos salen en espejo. |
 | Solar con vegetación | 7–22 m de frente | Barrios de casas y ampliación oeste | Abierto, hierba alta, árboles grandes y matorral al fondo, losas rotas, atajo de barro. |
 | Garaje | 5.6×2.8×6 m | Barrio de casas | Puerta al callejón, tejado plano o a dos aguas. |
 | Tienda de esquina (casas) | 12×4.6×11 m | Barrio de casas, (182, 190) | Escaparate con rejas, letrero rojo. |

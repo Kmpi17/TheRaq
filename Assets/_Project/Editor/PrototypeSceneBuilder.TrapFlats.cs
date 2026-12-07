@@ -1,327 +1,451 @@
 using System.Collections.Generic;
+using System.Linq;
+using Unity.AI.Navigation;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace GTAChiraq.Editor
 {
     /// <summary>
-    /// Variedad en los pisos trap (2026-12-02, petición del usuario: «apartamentos con distribuciones interiores diferentes
-    /// … diferentes estados de conservación … decoración que refleje la personalidad de sus ocupantes … que no parezcan
-    /// copias»). Cada piso tiene:
-    /// <list type="bullet">
-    /// <item>una <b>distribución</b>: la de siempre (salón, cocina abierta, dormitorio y baño; en espejo según la variante)
-    /// o la de <b>pasillo</b> (<see cref="RailroadFlat"/>: pasillo central de 2 m con seis cuartos a los lados: salón,
-    /// cocina, trastero, baño, dormitorio y el cuarto del jefe);</item>
-    /// <item>un <b>estilo</b> según quién lo usa (<see cref="TrapFlatStyle"/>): almacén de la banda, piso donde vive gente,
-    /// laboratorio o piso okupa medio abandonado. Cambia la pintura y el suelo, lo que hay colgado en las paredes, unos
-    /// cuantos muebles en sitios libres de cada distribución (<c>slots</c>, siempre contra la pared para no cortar la malla)
-    /// y la luz.</item>
-    /// </list>
+    /// Base común de los pisos trap (2026-12-07, épica «Pisos trap más grandes y por tipos»): la planta de 22 × 18 m con
+    /// pasillo central y tres cuartos a cada lado, las ayudas de luz (principal con sombras, pequeñas sin sombras,
+    /// ventanas falsas) y el reparto de los cuatro pisos, uno por tipo, entre los bloques de las bandas enemigas.
+    /// Lo propio de cada tipo va en su archivo (<c>PrototypeSceneBuilder.TrapFlat&lt;Tipo&gt;.cs</c>): su distribución
+    /// (<see cref="FlatLayout"/>) y lo que pone dentro a partir de un <see cref="FlatBuild"/>.
+    /// <code>
+    ///            fachada (ventanas)
+    ///   +----------+-----+----------+  z = 20
+    ///   | cuarto 3 ]     [ cuarto 6 |
+    ///   +----------+  P  +----------+
+    ///   | cuarto 2 ]  A  [ cuarto 5 |
+    ///   +----------+  S  +----------+
+    ///   | cuarto 1 ]  .  [ cuarto 4 |
+    ///   +----------+--O--+----------+  z = 2
+    ///  x = −11        puerta        x = 11
+    /// </code>
     /// Diseño en <c>Editor/Docs/trap-houses.md</c>.
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
-        /// <summary>Quién usa el piso y cómo está.</summary>
-        enum TrapFlatStyle
+        const float FlatH = 3f;                        // alto del piso
+        const float FlatHalfX = 11f;                   // 22 m de ancho
+        const float FlatZ0 = 2f, FlatZ1 = 20f;         // 18 m de fondo, detrás del pasillo del edificio
+        const float FlatHallHalf = 1.75f;              // pasillo de 3.5 m
+        const float FlatWallT = 0.15f;
+        const float FlatRoomDepth = (FlatZ1 - FlatZ0) / 3f;
+        const float FlatDoorSwing = 118f;              // la hoja reventada acaba contra la pared del pasillo del piso
+        const float FlatLampY = 1.95f;                 // altura de la luz principal: más arriba quema el techo
+        const int NotWalkableArea = 1;                 // área «Not Walkable» de la malla
+        const int MediumShadowTier = 1;                // 512 px por cara en el atlas de sombras
+
+        /// <summary>La distribución que pide cada tipo sobre la planta común.</summary>
+        sealed class FlatLayout
         {
-            /// <summary>Almacén de la banda: cajas apiladas, bolsas de deporte, palés; paredes sucias.</summary>
-            Stash,
-            /// <summary>Vive gente: pintura limpia, alfombra, lámpara, fotos, zapatillas; la trap es un cuarto.</summary>
-            LivedIn,
-            /// <summary>Laboratorio: plásticos en las paredes, ventanas tapadas con papel de plata, mesas, ventiladores.</summary>
-            Lab,
-            /// <summary>Okupa, medio abandonado: ladrillo a la vista, manchas de humedad, techo caído, velas.</summary>
-            Squat,
+            /// <summary>En espejo: los cuartos 1–3 salen al este y los 4–6 al oeste.</summary>
+            public bool Mirror;
+            /// <summary>Cuartos unidos sin pared con el siguiente (2 = el 2 con el 3). Valen 1, 2, 4 y 5.</summary>
+            public int[] Joined = new int[0];
+            /// <summary>Pasos de 1.8 m de un cuarto al siguiente, con su distancia (centro) a la pared del pasillo.</summary>
+            public (int room, float fromHall)[] Passes = new (int, float)[0];
+            /// <summary>Cuánto se corre hacia la fachada el vano al pasillo de cada cuarto (0: centrado).</summary>
+            public float[] DoorShift = new float[6];
+            public Material Wall, Floor;
+            /// <summary>Con qué se tapan las ventanas (papel de plata, cartón); null: dan luz según la hora.</summary>
+            public Material WindowCover;
         }
 
-        /// <summary>El estilo de cada piso (por orden): los tres primeros, distintos; la variante desempata.</summary>
-        static TrapFlatStyle FlatStyleFor(int flatIndex, int variant)
+        enum FlatLamp { Bulb, Tube }
+
+        /// <summary>
+        /// Un piso a medio construir: lo que recibe cada tipo para poner sus cuartos. Las coordenadas son las del plano
+        /// (cuartos 1–3 en x negativa, 4–6 en x positiva); <see cref="P"/> y <see cref="Yaw"/> las llevan al espejo.
+        /// </summary>
+        sealed class FlatBuild
         {
-            int i = Mathf.Max(0, flatIndex - 1);
-            return (TrapFlatStyle)((i + (i >= 2 && variant == 1 ? 1 : 0)) % 4);
+            public TrapFlatKind Kind;
+            /// <summary>Solo en la vivienda: deteriorada en vez de limpia.</summary>
+            public bool Worn;
+            public int Tier;
+            public FlatLayout Layout;
+            public TrapMats M;
+            public System.Random Rng;
+            public TrapHouse House;
+            /// <summary>Aquí van muebles, luces, puestos y sitios: todo collider de aquí corta la malla (<see cref="SealFurniture"/>).</summary>
+            public Transform Content;
+            /// <summary>Los espacios del piso ya en su sitio (con el espejo): el pasillo, el primero.</summary>
+            public Rect[] Spaces;
+            public readonly List<NpcSpot> Posts = new();
+            public readonly List<OccupantRole> Roles = new();
+            public readonly List<LootContainer> Loot = new();
+
+            float Side => Layout.Mirror ? -1f : 1f;
+
+            public Vector3 P(float x, float y, float z) => new(x * Side, y, z);
+            public float Yaw(float yaw) => Layout.Mirror ? 360f - yaw : yaw;
+            /// <summary>Dirección del plano (la normal de una pared) llevada al espejo.</summary>
+            public Vector3 Dir(Vector3 plan) => new(plan.x * Side, plan.y, plan.z);
+
+            public void Post(OccupantRole role, float x, float z, float yaw, NpcActivity activity)
+                => PostAt(Content, Posts, Roles, role, P(x, 0f, z), Yaw(yaw), activity);
+
+            /// <summary>Sitio que registrar: (x, z) es donde se pone el jugador y <paramref name="hands"/>, el punto de las manos (del plano).</summary>
+            public void Search(string name, float x, float z, Vector3 hands, LootSpot spot)
+                => LootAt(Content, House, Loot, name, P(x, 0f, z), P(hands.x, hands.y, hands.z), spot, Tier);
         }
 
-        /// <summary>El segundo piso de la lista va con la distribución de pasillo; los demás, con la de siempre.</summary>
-        static bool FlatIsRailroad(int flatIndex) => flatIndex % 3 == 2;
-
-        /// <summary>Pintura y suelo del piso según su estilo.</summary>
-        static (Material wall, Material floor) FlatStyleMats(TrapMats m, TrapFlatStyle style, int index)
+        /// <summary>Un cuarto (1–6) en el plano, sin espejo: x, z de pared a pared.</summary>
+        static Rect FlatRoom(int room)
         {
-            return style switch
+            int row = (room - 1) % 3;
+            float z0 = FlatZ0 + row * FlatRoomDepth + (row > 0 ? FlatWallT / 2f : 0f);
+            float z1 = FlatZ0 + (row + 1) * FlatRoomDepth - (row < 2 ? FlatWallT / 2f : 0f);
+            float inner = FlatHallHalf + FlatWallT;
+            return room <= 3 ? Rect.MinMaxRect(-FlatHalfX, z0, -inner, z1) : Rect.MinMaxRect(inner, z0, FlatHalfX, z1);
+        }
+
+        static Rect MirrorRect(Rect r, bool mirror) => mirror ? Rect.MinMaxRect(-r.xMax, r.yMin, -r.xMin, r.yMax) : r;
+
+        // ---------- Qué piso va en cada bloque ----------
+
+        sealed class FlatCandidate
+        {
+            public Transform Root;
+            public float PortalX, S;
+            public Vector3 Position;
+            public Faction Gang;
+            /// <summary>Le toca por su posición; los demás solo valen si a la banda no le queda otro.</summary>
+            public bool Preferred;
+        }
+
+        // Por orden de construcción (del barrio de casas hacia el norte): lo más fácil, lo más cerca del inicio.
+        static readonly (TrapFlatKind kind, string name, int tier)[] FlatPlans =
+        {
+            (TrapFlatKind.Home, "Piso 3B", 1),
+            (TrapFlatKind.Grow, "Piso 2A", 2),
+            (TrapFlatKind.Activity, "Piso 3D", 2),
+            (TrapFlatKind.Warehouse, "Piso 2C", 3),
+        };
+
+        static readonly List<FlatCandidate> flatCandidates = new();
+
+        /// <summary>Apunta el portal de un bloque de 3 pisos si está en territorio enemigo; los pisos se reparten al final (<see cref="BuildTrapFlats"/>).</summary>
+        static void OfferTrapFlat(Transform root, float portalX, float s)
+        {
+            var p = root.TransformPoint(new Vector3(portalX, 0f, s));
+            var gang = FactionCatalog.TerritoryAt(p);
+            if (gang == Faction.None || !FactionCatalog.Hostile(gang, FactionCatalog.PlayerFaction)) return;
+            flatCandidates.Add(new FlatCandidate
             {
-                TrapFlatStyle.LivedIn => (Mat("ParedPisoHabitado", index % 2 == 0 ? new Color(0.74f, 0.68f, 0.56f) : new Color(0.6f, 0.68f, 0.72f)),
-                    TexturedMat("TarimaTrap", ProceduralTextures.FloorTiles("TarimaTrap", new Color(0.42f, 0.3f, 0.2f), new Color(0.36f, 0.26f, 0.17f), 919))),
-                TrapFlatStyle.Lab => (Mat("ParedLab", new Color(0.78f, 0.79f, 0.76f)), m.Floor),
-                TrapFlatStyle.Squat => (m.Dirty, TexturedMat("SueloLevantado", ProceduralTextures.FloorTiles("SueloLevantado", new Color(0.3f, 0.27f, 0.23f), new Color(0.22f, 0.2f, 0.17f), 931))),
-                _ => TrapRoomMats(m, index % 4, index % 3, true),
+                Root = root, PortalX = portalX, S = s, Position = p, Gang = gang,
+                Preferred = new System.Random(PositionHash(p, 131)).NextDouble() <= 0.6,
+            });
+        }
+
+        /// <summary>Un bloque por banda enemiga; si a alguna le falta bloque, otra tiene dos.</summary>
+        static List<FlatCandidate> PickFlatBlocks()
+        {
+            var byGang = flatCandidates.GroupBy(c => c.Gang).Select(g => g.OrderByDescending(c => c.Preferred).ToList()).ToList(); // orden estable
+            var picked = new List<FlatCandidate>();
+            for (int round = 0; picked.Count < MaxTrapFlats && byGang.Any(g => g.Count > round); round++)
+                picked.AddRange(byGang.Where(g => g.Count > round).Select(g => g[round]).Take(MaxTrapFlats - picked.Count).ToList());
+            return picked.OrderBy(c => flatCandidates.IndexOf(c)).ToList();
+        }
+
+        static void BuildTrapFlats()
+        {
+            var blocks = PickFlatBlocks();
+            if (blocks.Count < MaxTrapFlats)
+                throw new System.InvalidOperationException($"Solo hay {blocks.Count} bloques de bandas enemigas para {MaxTrapFlats} pisos trap.");
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                var b = blocks[i];
+                var (kind, name, tier) = FlatPlans[i];
+                var spec = new TrapSpec
+                {
+                    Id = $"piso_{Mathf.RoundToInt(b.Position.x)}_{Mathf.RoundToInt(b.Position.z)}",
+                    Name = name, Faction = b.Gang, Tier = tier, Variant = i % 2, Seed = PositionHash(b.Position, 211),
+                };
+                trapFlatCount++;
+                TrapApartmentEntrance(b.Root, spec, kind, b.PortalX, b.S);
+            }
+        }
+
+        /// <summary>
+        /// ¿Sale deteriorada la vivienda? Mitad y mitad cada vez que se genera la escena; <c>-vivienda limpia</c> o
+        /// <c>-vivienda deteriorada</c> en la línea de órdenes la fuerza (capturas y pruebas de los dos acabados).
+        /// </summary>
+        static bool RollWornHome()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-vivienda");
+            if (i < 0 || i + 1 >= args.Length) return new System.Random().NextDouble() < 0.5;
+            return args[i + 1] switch
+            {
+                "limpia" => false,
+                "deteriorada" => true,
+                _ => throw new System.ArgumentException($"-vivienda {args[i + 1]}: solo vale limpia o deteriorada."),
             };
         }
 
-        // ---------- Distribución de pasillo ----------
+        // ---------- La planta ----------
 
         /// <summary>
-        /// Piso de pasillo (13.6 × 12 m, 3 m de alto): pasillo central de 2 m desde la puerta hasta la fachada y seis cuartos
-        /// con vanos de 1.8 m (reglas de la malla). Oeste: salón, trastero y baño; este: cocina, dormitorio y el cuarto del
-        /// jefe con la caja fuerte. Apunta en <paramref name="floorSlots"/> y <paramref name="wallSpots"/> los sitios libres para el estilo.
+        /// El piso entero dentro de <paramref name="root"/> (detrás de la puerta del pasillo del edificio): la obra, las
+        /// ventanas y lo que ponga su tipo. Devuelve lo construido para configurar la <see cref="TrapHouse"/>.
         /// </summary>
-        static void RailroadFlat(Transform flat, TrapMats m, TrapHouse house, List<NpcSpot> posts, List<OccupantRole> roles, List<LootContainer> loot,
-            int tier, float sx, Material wall, System.Random rng, List<(Vector3 pos, float yaw)> floorSlots, List<(Vector3 pos, Vector3 normal)> wallSpots)
+        static FlatBuild BuildFlat(Transform root, TrapHouse house, TrapFlatKind kind, int tier, TrapMats m, System.Random rng)
         {
-            const float H = 3f, FX = 6.8f, FZ0 = 2.0f, FZ1 = 13.8f, HW = 1.0f, T = 0.12f;
-            Vector3 Q(float x, float y, float z) => new(x * sx, y, z);
-            float Yw(float yaw) => sx > 0f ? yaw : 360f - yaw;
+            bool worn = kind == TrapFlatKind.Home && RollWornHome();
+            var layout = kind switch
+            {
+                TrapFlatKind.Grow => GrowFlatLayout(m),
+                TrapFlatKind.Warehouse => WarehouseFlatLayout(m),
+                TrapFlatKind.Home => HomeFlatLayout(m, worn),
+                _ => ActivityFlatLayout(m),
+            };
+            var flat = Node(root, $"Piso_{kind}{(worn ? "_Deteriorado" : "")}", Vector3.zero);
+            var passages = FlatShell(Node(flat, "Obra", Vector3.zero), layout, m);
+            var rooms = Enumerable.Range(1, 6).Select(n => MirrorRect(FlatRoom(n), layout.Mirror)).ToArray();
+            var build = new FlatBuild
+            {
+                Kind = kind, Worn = worn, Tier = tier, Layout = layout, M = m, Rng = rng, House = house,
+                Content = Node(flat, "Contenido", Vector3.zero), Spaces = FlatSpaces(layout, rooms),
+            };
+            FlatFacadeWindows(build);
+            switch (kind)
+            {
+                case TrapFlatKind.Grow: FurnishGrowFlat(build); break;
+                case TrapFlatKind.Warehouse: FurnishWarehouseFlat(build); break;
+                case TrapFlatKind.Home: FurnishHomeFlat(build); break;
+                default: FurnishActivityFlat(build); break;
+            }
+            SealFurniture(build.Content);
+            root.gameObject.AddComponent<TrapFlat>().Configure(kind, worn, rooms, build.Spaces, passages, flat.GetComponentsInChildren<Light>(true));
+            return build;
+        }
 
-            // Paredes: a lo largo de z en x (con huecos) y a lo largo de x en z.
-            void WallZ(float x, float z0, float z1)
+        /// <summary>El pasillo y los cuartos, con los unidos en un solo rectángulo.</summary>
+        static Rect[] FlatSpaces(FlatLayout layout, Rect[] rooms)
+        {
+            var spaces = new List<Rect> { Rect.MinMaxRect(-FlatHallHalf, FlatZ0, FlatHallHalf, FlatZ1) };
+            for (int n = 1; n <= 6; n++)
             {
-                if (z1 - z0 < 0.05f) return;
-                Box("Tabique", flat, Q(x, H / 2f, (z0 + z1) / 2f), new Vector3(T, H, z1 - z0), wall);
+                var r = rooms[n - 1];
+                if (n != 1 && n != 4 && layout.Joined.Contains(n - 1))
+                    spaces[^1] = Rect.MinMaxRect(r.xMin, spaces[^1].yMin, r.xMax, r.yMax);
+                else spaces.Add(r);
             }
-            void LintelZ(float x, float z0, float z1) => Box("Dintel", flat, Q(x, (TrapLintel + H) / 2f, (z0 + z1) / 2f), new Vector3(T, H - TrapLintel, z1 - z0), wall);
-            void WallX(float z, float x0, float x1)
+            return spaces.ToArray();
+        }
+
+        /// <summary>Suelo, techo, paredes, vanos y pasos. Devuelve todos los pasos (la puerta del piso, el primero).</summary>
+        static TrapFlat.Passage[] FlatShell(Transform shell, FlatLayout layout, TrapMats m)
+        {
+            float side = layout.Mirror ? -1f : 1f, depth = FlatZ1 - FlatZ0, midZ = (FlatZ0 + FlatZ1) / 2f;
+            // El suelo empieza donde acaba el del pasillo del edificio: si se solapan, parpadean. Con la textura en metros
+            // (en una caja normal se estiraba a todo el piso y salían bandas borrosas).
+            TexturedBox("Suelo", shell, new Vector3(0f, -0.1f, midZ + 0.1f), new Vector3(2f * FlatHalfX + 0.4f, 0.2f, depth + 0.2f), layout.Floor, Vector2.one * ProceduralTextures.FloorTileSize);
+            Box("Techo", shell, new Vector3(0f, FlatH + 0.1f, midZ + 0.1f), new Vector3(2f * FlatHalfX + 0.4f, 0.2f, depth + 0.2f), m.Ceiling);
+            foreach (float e in new[] { -1f, 1f })
+                Box("ParedLado", shell, new Vector3(e * (FlatHalfX + 0.1f), FlatH / 2f, midZ + 0.1f), new Vector3(0.2f, FlatH, depth + 0.2f), layout.Wall);
+            Box("ParedFondo", shell, new Vector3(0f, FlatH / 2f, FlatZ1 + 0.1f), new Vector3(2f * FlatHalfX, FlatH, 0.2f), layout.Wall);
+            // La pared de la entrada es la del pasillo del edificio: por dentro, una capa con la pintura del piso.
+            const float skin = 0.02f;
+            float doorHalf = TrapDoorW / 2f;
+            foreach (float e in new[] { -1f, 1f })
+                Box("PinturaEntrada", shell, new Vector3(e * (FlatHalfX + doorHalf) / 2f, FlatH / 2f, FlatZ0 + skin / 2f), new Vector3(FlatHalfX - doorHalf, FlatH, skin), layout.Wall, collider: false);
+            Box("PinturaEntrada", shell, new Vector3(0f, (TrapLintel + FlatH) / 2f, FlatZ0 + skin / 2f), new Vector3(TrapDoorW, FlatH - TrapLintel, skin), layout.Wall, collider: false);
+
+            var passages = new List<TrapFlat.Passage>
             {
-                float a = Mathf.Min(x0, x1), b = Mathf.Max(x0, x1);
-                Box("Tabique", flat, Q((a + b) / 2f, H / 2f, z), new Vector3(b - a, H, T), wall);
-            }
-            // Pasillo: paredes en x = ±1 con los vanos de cada cuarto.
-            void HallSide(float x, (float a, float b)[] gaps)
+                new() { name = "PuertaPiso", center = new Vector3(0f, 0f, FlatZ0 - 0.1f), direction = Vector3.forward, width = TrapDoorW },
+            };
+
+            // Un tabique de a hasta b (a lo largo de x o de z) con vanos de 1.8 × 2.4 m centrados en gaps.
+            void Partition(float at, float a, float b, bool alongZ, IEnumerable<(string name, float center)> gaps)
             {
-                float z = FZ0;
-                foreach (var (a, b) in gaps)
+                void Piece(string name, float from, float to, float y0)
                 {
-                    WallZ(x, z, a);
-                    LintelZ(x, a, b);
-                    z = b;
+                    if (to - from < 0.01f) return;
+                    float mid = (from + to) / 2f, y = (y0 + FlatH) / 2f, h = FlatH - y0;
+                    Box(name, shell, alongZ ? new Vector3(at, y, mid) : new Vector3(mid, y, at),
+                        alongZ ? new Vector3(FlatWallT, h, to - from) : new Vector3(to - from, h, FlatWallT), layout.Wall);
                 }
-                WallZ(x, z, FZ1);
+                float done = a;
+                foreach (var (name, center) in gaps.OrderBy(g => g.center))
+                {
+                    float g0 = center - TrapPassW / 2f, g1 = center + TrapPassW / 2f;
+                    if (g0 < done || g1 > b) throw new System.InvalidOperationException($"{name}: no cabe en su pared.");
+                    Piece("Tabique", done, g0, 0f);
+                    Piece("Dintel", g0, g1, TrapLintel);
+                    passages.Add(new TrapFlat.Passage
+                    {
+                        name = name, width = TrapPassW,
+                        center = alongZ ? new Vector3(at, 0f, center) : new Vector3(center, 0f, at),
+                        direction = alongZ ? Vector3.right : Vector3.forward,
+                    });
+                    done = g1;
+                }
+                Piece("Tabique", done, b, 0f);
             }
-            HallSide(-HW, new[] { (3.4f, 5.2f), (8.3f, 10.1f), (10.75f, 12.55f) }); // salón, trastero, baño
-            HallSide(HW, new[] { (2.6f, 4.8f), (7.4f, 9.2f), (11.0f, 12.8f) });  // cocina (más ancha), dormitorio, jefe
-            WallX(7.8f, -FX, -HW);
-            WallX(10.6f, -FX, -HW);
-            WallX(6.4f, HW, FX);
-            WallX(10.2f, HW, FX);
-            Box("AlfombraPasillo", flat, Q(0f, 0.006f, (FZ0 + FZ1) / 2f), new Vector3(1.2f, 0.01f, FZ1 - FZ0 - 0.6f), m.Carpet, collider: false);
 
-            // Salón (x −6.8…−1, z 2…7.8): sofá contra la pared de la entrada, mesa en medio, tele al fondo.
-            OldCouch(flat, m, Q(-4.2f, 0f, 2.5f), Yw(0f), 2.4f);
-            LootAt(flat, house, loot, "Sofa", Q(-4.2f, 0f, 3.5f), Q(-4.2f, 0.4f, 2.5f), LootSpot.Couch, tier);
-            CountingTable(flat, m, Q(-4.2f, 0f, 5.0f), Yw(0f), true, rng);
-            LootAt(flat, house, loot, "Mesa", Q(-4.2f, 0f, 6.1f), Q(-4.2f, 0.75f, 5.0f), LootSpot.Table, tier);
-            TvCorner(flat, m, Q(-4.2f, 0f, 7.5f), Yw(180f));
-            floorSlots.Add((Q(-6.45f, 0f, 4.2f), Yw(90f)));
-            wallSpots.Add((Q(-FX, 1.7f, 3.4f), new Vector3(sx, 0f, 0f)));
-
-            // Cocina (x 1…6.8, z 2…6.4): encimera y nevera en la pared este, mesa con silla.
-            Box("Encimera", flat, Q(6.5f, 0.45f, 3.8f), new Vector3(0.6f, 0.9f, 3.4f), m.Wood);
-            Box("EncimeraTapa", flat, Q(6.49f, 0.92f, 3.8f), new Vector3(0.62f, 0.04f, 3.4f), m.Steel, collider: false);
-            TrapKitchenTop(flat, m, Q(6.5f, 0.94f, 2.9f), new Vector3(0f, 0f, 1f), 2, rng);
-            Box("Nevera", flat, Q(6.4f, 0.88f, 5.95f), new Vector3(0.75f, 1.75f, 0.7f), m.White);
-            LootAt(flat, house, loot, "Nevera", Q(5.2f, 0f, 5.7f), Q(6.0f, 1f, 5.9f), LootSpot.Fridge, tier);
-            LootAt(flat, house, loot, "Cajon", Q(5.4f, 0f, 3.4f), Q(6.2f, 0.75f, 3.4f), LootSpot.Drawer, tier);
-            Box("MesaCocina", flat, Q(3.6f, 0.38f, 3.4f), new Vector3(1.1f, 0.76f, 0.8f), m.DarkWood);
-            Chair(flat, Q(3.6f, 0f, 2.6f), Yw(0f), m.DarkWood);
-            floorSlots.Add((Q(1.6f, 0f, 5.6f), Yw(90f)));
-            wallSpots.Add((Q(FX, 1.7f, 3.8f), new Vector3(-sx, 0f, 0f)));
-
-            // Trastero (x −6.8…−1, z 7.8…10.6): lo que sea según el estilo (cajas de género o trastos); aquí, estanterías.
-            Box("Estanteria", flat, Q(-6.5f, 1.0f, 9.2f), new Vector3(0.5f, 2.0f, 2.2f), m.Steel);
-            for (int i = 0; i < 4; i++)
-                Box("CajaEstante", flat, Q(-6.5f, 0.35f + (i % 2) * 0.9f, 8.5f + (i / 2) * 1.3f), new Vector3(0.45f, 0.4f, 0.55f), m.Cardboard, collider: false);
-            LootAt(flat, house, loot, "Estanteria", Q(-4.9f, 0f, 9.2f), Q(-6.1f, 1.0f, 9.2f), LootSpot.Closet, tier);
-            floorSlots.Add((Q(-3.2f, 0f, 10.25f), Yw(180f)));
-
-            // Baño (x −6.8…−1, z 10.6…13.8).
-            Box("SueloBano", flat, Q(-3.9f, 0.01f, 12.2f), new Vector3(5.7f, 0.02f, 3.1f), m.Tile, collider: false);
-            Box("Vater", flat, Q(-6.45f, 0.22f, 13.2f), new Vector3(0.45f, 0.44f, 0.6f), m.White);
-            Box("Cisterna", flat, Q(-6.65f, 0.65f, 13.2f), new Vector3(0.18f, 0.4f, 0.5f), m.White, collider: false);
-            LootAt(flat, house, loot, "Cisterna", Q(-5.3f, 0f, 12.9f), Q(-6.6f, 0.8f, 13.2f), LootSpot.Stash, tier);
-            Box("Lavabo", flat, Q(-4.6f, 0.8f, 13.6f), new Vector3(0.5f, 0.15f, 0.4f), m.White, collider: false);
-            Box("Banera", flat, Q(-2.2f, 0.28f, 13.1f), new Vector3(1.7f, 0.56f, 0.75f), m.White);
-
-            // Dormitorio (x 1…6.8, z 6.4…10.2).
-            FloorMattress(flat, m, Q(4.2f, 0f, 8.0f), Yw(0f), rng);
-            LootAt(flat, house, loot, "Colchon", Q(2.7f, 0f, 8.0f), Q(4.2f, 0.2f, 8.0f), LootSpot.Mattress, tier);
-            Box("Armario", flat, Q(6.45f, 1.0f, 9.4f), new Vector3(0.6f, 2f, 1.2f), m.DarkWood);
-            LootAt(flat, house, loot, "Armario", Q(5.4f, 0f, 9.4f), Q(6.1f, 1.1f, 9.4f), LootSpot.Closet, tier);
-            wallSpots.Add((Q(FX, 1.6f, 8.0f), new Vector3(-sx, 0f, 0f)));
-
-            // Cuarto del jefe (x 1…6.8, z 10.2…13.8): caja fuerte, mesa y su silla.
-            FloorSafe(flat, m, Q(5.0f, 0f, 13.45f), Yw(180f));
-            LootAt(flat, house, loot, "CajaFuerte", Q(5.0f, 0f, 12.3f), Q(5.0f, 0.5f, 12.9f), LootSpot.Safe, tier);
-            Box("MesaJefe", flat, Q(3.2f, 0.38f, 13.2f), new Vector3(1.2f, 0.76f, 0.6f), m.DarkWood);
-            Chair(flat, Q(3.2f, 0f, 12.4f), Yw(0f), m.DarkWood);
-            wallSpots.Add((Q(FX, 1.6f, 12.0f), new Vector3(-sx, 0f, 0f)));
-
-            // Ventanas falsas en la fachada (pared del fondo y los lados), tapadas.
-            var windowGlow = EmissiveMat("VentanaPisoTrap", new Color(0.55f, 0.58f, 0.62f), 0.9f);
-            foreach (var (pos, n) in new[] { (Q(-3.9f, 1.55f, FZ1 - 0.01f), Vector3.back), (Q(3.9f, 1.55f, FZ1 - 0.01f), Vector3.back),
-                         (Q(-FX + 0.01f, 1.55f, 6.6f), new Vector3(sx, 0f, 0f)) })
+            foreach (int first in new[] { 1, 4 })
             {
-                var w = Box("Ventana", flat, pos, Vector3.one, windowGlow, collider: false);
-                w.transform.localRotation = Quaternion.LookRotation(n);
-                w.transform.localScale = new Vector3(1.3f, 1.1f, 0.02f);
-                WindowBlanket(flat, m, pos, n, 1.0f, 1.0f, rng);
+                float e = (first == 1 ? -1f : 1f) * side;
+                Partition(e * (FlatHallHalf + FlatWallT / 2f), FlatZ0, FlatZ1, true, Enumerable.Range(first, 3)
+                    .Select(n => ($"Vano_{n}", FlatZ0 + ((n - 1) % 3 + 0.5f) * FlatRoomDepth + layout.DoorShift[n - 1])));
+                foreach (int n in new[] { first, first + 1 })
+                {
+                    if (layout.Joined.Contains(n)) continue;
+                    float inner = FlatHallHalf + FlatWallT;
+                    Partition(FlatZ0 + ((n - 1) % 3 + 1) * FlatRoomDepth, e > 0f ? inner : -FlatHalfX, e > 0f ? FlatHalfX : -inner, false,
+                        layout.Passes.Where(p => p.room == n).Select(p => ($"Paso_{n}_{n + 1}", e * (inner + p.fromHall))));
+                }
             }
-
-            // Luces: fluorescente en el pasillo, bombillas en los cuartos.
-            Box("Fluorescente", flat, Q(0f, H - 0.04f, 7.5f), new Vector3(0.18f, 0.06f, 1.2f), EmissiveMat("Fluorescente", new Color(0.92f, 0.97f, 1f), 2.2f), collider: false);
-            PointLight(flat, Q(0f, H - 0.9f, 7.5f), new Color(0.9f, 0.96f, 1f), 7f, 0.9f);
-            BareBulb(flat, m, Q(-4.0f, H, 4.4f), 1.3f, new Color(1f, 0.78f, 0.5f));
-            BareBulb(flat, m, Q(3.8f, H, 4.0f), 1.0f, new Color(0.85f, 0.95f, 1f));
-            BareBulb(flat, m, Q(-4.0f, H, 9.2f), 0.7f, new Color(1f, 0.78f, 0.5f));
-            BareBulb(flat, m, Q(-4.0f, H, 12.2f), 0.5f, new Color(0.9f, 0.95f, 1f));
-            BareBulb(flat, m, Q(3.8f, H, 8.3f), 0.8f, new Color(1f, 0.7f, 0.4f));
-            BareBulb(flat, m, Q(3.8f, H, 12.0f), 0.9f, new Color(1f, 0.75f, 0.45f));
-            TrapLitter(flat, m, rng, -0.5f, 0.5f, 3f, 12f, 0f, 5);
-
-            // Gente (por orden: los primeros son los que salen en las casas pequeñas).
-            PostAt(flat, posts, roles, OccupantRole.Guard, Q(0f, 0f, 3.2f), Yw(180f), NpcActivity.Hangout);          // mirando la puerta
-            PostAt(flat, posts, roles, OccupantRole.Seller, Q(-2.0f, 0f, 4.3f), Yw(90f), NpcActivity.Sell);          // junto al vano del salón
-            PostAt(flat, posts, roles, OccupantRole.Lounger, Q(-4.8f, 0f, 2.6f), Yw(0f), NpcActivity.Sit);           // en el sofá
-            PostAt(flat, posts, roles, OccupantRole.Boss, Q(3.2f, 0f, 12.4f), Yw(0f), NpcActivity.Sit);              // en su cuarto
-            PostAt(flat, posts, roles, OccupantRole.Guard, Q(0f, 0f, 12.6f), Yw(180f), NpcActivity.Hangout);         // al fondo del pasillo
-            PostAt(flat, posts, roles, OccupantRole.Sleeper, Q(4.2f, 0f, 8.0f), Yw(0f), NpcActivity.Sit);           // durmiendo
-            PostAt(flat, posts, roles, OccupantRole.Lounger, Q(3.6f, 0f, 2.6f), Yw(0f), NpcActivity.Sit);            // en la cocina
-            PostAt(flat, posts, roles, OccupantRole.Guard, Q(-2.4f, 0f, 9.2f), Yw(90f), NpcActivity.Hangout);       // en el trastero
+            return passages.ToArray();
         }
-
-        // ---------- Estilos ----------
 
         /// <summary>
-        /// Lo que distingue a cada piso según quién lo usa (<see cref="TrapFlatStyle"/>): cosas en las paredes
-        /// (<paramref name="wallSpots"/>: punto de la pared y su normal hacia dentro) y muebles en los sitios libres
-        /// (<paramref name="floorSlots"/>: contra la pared, mirando hacia el cuarto), más el ambiente (luz y suciedad).
+        /// Los muebles con collider cortan la malla. El agente sube escalones de hasta 0.75 m, así que una mesa o una caja
+        /// fuerte eran para él un escalón: el camino pasaba por encima y el jugador y los NPC se atascaban contra el mueble.
         /// </summary>
-        static void DecorateFlat(Transform flat, TrapMats m, TrapFlatStyle style, List<(Vector3 pos, float yaw)> floorSlots,
-            List<(Vector3 pos, Vector3 normal)> wallSpots, System.Random rng, float xMin, float xMax, float zMin, float zMax)
+        static void SealFurniture(Transform content)
         {
-            var deco = new GameObject("Estilo_" + style).transform;
-            deco.SetParent(flat, false);
-            switch (style)
+            foreach (var c in content.GetComponentsInChildren<Collider>(true))
             {
-                case TrapFlatStyle.Stash:
-                    foreach (var (p, yaw) in floorSlots) CrateStack(deco, m, p, yaw, rng);
-                    foreach (var (p, n) in wallSpots) Poster(deco, p, n, Mat("CalendarioTaller", new Color(0.8f, 0.78f, 0.7f)), 0.5f, 0.7f, rng);
-                    for (int i = 0; i < 3; i++)
-                        Box("BolsaDeporte", deco, RandomFloor(rng, xMin, xMax, zMin, zMax) + Vector3.up * 0.15f, new Vector3(0.7f, 0.3f, 0.32f), Mat("BolsaDeporte", new Color(0.1f, 0.1f, 0.14f)), collider: false)
-                            .transform.localRotation = Quaternion.Euler(0f, Range(rng, 0f, 180f), 0f);
-                    break;
-                case TrapFlatStyle.LivedIn:
-                    var rug = Mat("AlfombraSalon", new Color(0.45f, 0.18f, 0.16f));
-                    foreach (var (p, yaw) in floorSlots)
-                    {
-                        var t = Node(deco, "Rincon", p, yaw);
-                        // Zapatero con zapatillas, una planta y una lámpara de pie (luz cálida).
-                        Box("Zapatero", t, new Vector3(0f, 0.3f, 0f), new Vector3(0.9f, 0.6f, 0.35f), m.DarkWood);
-                        for (int i = 0; i < 3; i++)
-                            Box("Zapatilla", t, new Vector3(-0.3f + i * 0.3f, 0.65f, 0f), new Vector3(0.12f, 0.1f, 0.28f), i % 2 == 0 ? m.White : Mat("ZapatillaRoja", new Color(0.7f, 0.1f, 0.12f)), collider: false);
-                        Primitive(PrimitiveType.Cylinder, "Maceta", t, new Vector3(0.7f, 0.2f, 0f), new Vector3(0.3f, 0.2f, 0.3f), Mat("MacetaBarro", new Color(0.55f, 0.3f, 0.2f)), keepCollider: false);
-                        Primitive(PrimitiveType.Sphere, "Planta", t, new Vector3(0.7f, 0.6f, 0f), new Vector3(0.5f, 0.55f, 0.5f), Mat("PlantaInterior", new Color(0.2f, 0.42f, 0.18f)), keepCollider: false);
-                        Strut("PieLampara", t, new Vector3(-0.75f, 0f, 0f), new Vector3(-0.75f, 1.5f, 0f), 0.03f, m.Steel);
-                        Primitive(PrimitiveType.Cylinder, "Pantalla", t, new Vector3(-0.75f, 1.55f, 0f), new Vector3(0.35f, 0.12f, 0.35f), EmissiveMat("PantallaLampara", new Color(1f, 0.85f, 0.6f), 1.2f), keepCollider: false);
-                        PointLight(t, new Vector3(-0.75f, 1.4f, 0.4f), new Color(1f, 0.8f, 0.55f), 4.5f, 0.7f);
-                    }
-                    foreach (var (p, n) in wallSpots)
-                    {
-                        // Cada pared, una cosa: fotos de familia, un póster, un espejo o un reloj (que no se repita igual en cada cuarto).
-                        var along = Vector3.Cross(Vector3.up, n);
-                        switch (rng.Next(4))
-                        {
-                            case 0:
-                                int photos = 2 + rng.Next(3);
-                                for (int i = 0; i < photos; i++)
-                                    Poster(deco, p + along * (-0.45f * (photos - 1) / 2f + i * 0.45f) + Vector3.up * Range(rng, -0.15f, 0.15f), n, Mat("MarcoFoto", new Color(0.15f, 0.12f, 0.1f)), Range(rng, 0.25f, 0.35f), Range(rng, 0.3f, 0.42f), rng);
-                                break;
-                            case 1:
-                                var posterColors = new[] { new Color(0.82f, 0.45f, 0.15f), new Color(0.15f, 0.25f, 0.55f), new Color(0.6f, 0.12f, 0.15f), new Color(0.12f, 0.12f, 0.12f) };
-                                int pc = rng.Next(posterColors.Length);
-                                Poster(deco, p + along * Range(rng, -0.6f, 0.6f), n, Mat($"PosterHabitado_{pc}", posterColors[pc]), 0.6f, 0.85f, rng);
-                                break;
-                            case 2:
-                                Poster(deco, p + along * Range(rng, -0.5f, 0.5f), n, Mat("Espejo", new Color(0.7f, 0.75f, 0.78f)), 0.5f, 1.0f, rng);
-                                break;
-                            default:
-                                Primitive(PrimitiveType.Cylinder, "Reloj", deco, p + n * 0.03f + Vector3.up * 0.3f, new Vector3(0.32f, 0.02f, 0.32f), m.White, keepCollider: false)
-                                    .transform.localRotation = Quaternion.LookRotation(n) * Quaternion.Euler(90f, 0f, 0f);
-                                break;
-                        }
-                    }
-                    Box("Alfombra", deco, RandomFloor(rng, xMin, xMax, zMin, zMax) + Vector3.up * 0.008f, new Vector3(2.2f, 0.012f, 1.5f), rug, collider: false)
-                        .transform.localRotation = Quaternion.Euler(0f, Range(rng, -10f, 10f), 0f);
-                    for (int i = 0; i < 2; i++)
-                        Box("RopaSuelo", deco, RandomFloor(rng, xMin, xMax, zMin, zMax) + Vector3.up * 0.05f, new Vector3(0.5f, 0.1f, 0.4f), rng.NextDouble() < 0.5 ? m.Sheet : m.Blanket, collider: false)
-                            .transform.localRotation = Quaternion.Euler(0f, Range(rng, 0f, 180f), 0f);
-                    break;
-                case TrapFlatStyle.Lab:
-                    var foil = Mat("PapelPlata", new Color(0.78f, 0.8f, 0.82f));
-                    var sheet = Mat("PlasticoPared", new Color(0.84f, 0.86f, 0.84f));
-                    foreach (var (p, yaw) in floorSlots)
-                    {
-                        // Mesa plegable con cubetas de plástico y un ventilador de caja.
-                        var t = Node(deco, "MesaLab", p, yaw);
-                        Box("Tablero", t, new Vector3(0f, 0.74f, 0.05f), new Vector3(1.1f, 0.04f, 0.55f), m.Plastic);
-                        foreach (float e in new[] { -0.48f, 0.48f })
-                            Box("Patas", t, new Vector3(e, 0.37f, 0.05f), new Vector3(0.04f, 0.74f, 0.45f), m.Steel, collider: false);
-                        for (int i = 0; i < 3; i++)
-                            Box("Cubeta", t, new Vector3(-0.35f + i * 0.35f, 0.82f, 0.05f), new Vector3(0.28f, 0.12f, 0.36f), Mat("CubetaAzul", new Color(0.25f, 0.45f, 0.7f)), collider: false);
-                        Box("Ventilador", t, new Vector3(0.75f, 0.3f, 0.1f), new Vector3(0.5f, 0.5f, 0.15f), m.Black, collider: false);
-                    }
-                    foreach (var (p, n) in wallSpots)
-                    {
-                        // Plásticos clavados en la pared y una mascarilla colgada.
-                        var s = Box("PlasticoPared", deco, p + n * 0.02f + Vector3.down * 0.2f, Vector3.one, sheet, collider: false);
-                        s.transform.localRotation = Quaternion.LookRotation(n);
-                        s.transform.localScale = new Vector3(2.2f, 2.4f, 0.01f);
-                        Box("Mascarilla", deco, p + n * 0.06f + Vector3.up * 0.3f, new Vector3(0.2f, 0.22f, 0.1f), m.Black, collider: false);
-                    }
-                    // Luz fría y fuerte de trabajo.
-                    PointLight(deco, new Vector3((xMin + xMax) / 2f, 2.3f, (zMin + zMax) / 2f), new Color(0.85f, 0.95f, 1f), 9f, 1.1f);
-                    foreach (var (p, n) in wallSpots)
-                        Box("PapelPlata", deco, p + n * 0.025f + Vector3.down * 0.15f, new Vector3(0.6f, 0.6f, 0.01f), foil, collider: false)
-                            .transform.localRotation = Quaternion.LookRotation(n);
-                    break;
-                case TrapFlatStyle.Squat:
-                    var brick = Mat("LadrilloVisto", new Color(0.48f, 0.26f, 0.2f));
-                    var stain = Mat("ManchaHumedad", new Color(0.33f, 0.31f, 0.25f));
-                    foreach (var (p, n) in wallSpots)
-                    {
-                        var b = Box("LadrilloVisto", deco, p + n * 0.012f + Vector3.down * Range(rng, 0.2f, 0.6f), Vector3.one, brick, collider: false);
-                        b.transform.localRotation = Quaternion.LookRotation(n) * Quaternion.Euler(0f, 0f, Range(rng, -6f, 6f));
-                        b.transform.localScale = new Vector3(Range(rng, 0.6f, 1.2f), Range(rng, 0.4f, 0.8f), 0.01f);
-                        var s = Box("Humedad", deco, p + n * 0.01f + Vector3.up * 0.9f, Vector3.one, stain, collider: false);
-                        s.transform.localRotation = Quaternion.LookRotation(n);
-                        s.transform.localScale = new Vector3(Range(rng, 0.8f, 1.6f), 0.5f, 0.01f);
-                    }
-                    foreach (var (p, yaw) in floorSlots)
-                    {
-                        // Saco de dormir, velas y una silla rota.
-                        var t = Node(deco, "RinconOkupa", p, yaw);
-                        Box("SacoDormir", t, new Vector3(0f, 0.08f, 0.15f), new Vector3(0.75f, 0.16f, 1.9f), Mat("SacoDormir", new Color(0.22f, 0.3f, 0.2f)), collider: false)
-                            .transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                        for (int i = 0; i < 2; i++)
-                        {
-                            Primitive(PrimitiveType.Cylinder, "Vela", t, new Vector3(0.8f + i * 0.12f, 0.06f, -0.1f), new Vector3(0.05f, 0.06f, 0.05f), m.White, keepCollider: false);
-                            Primitive(PrimitiveType.Sphere, "Llama", t, new Vector3(0.8f + i * 0.12f, 0.15f, -0.1f), Vector3.one * 0.025f, m.Bulb, keepCollider: false);
-                        }
-                        PointLight(t, new Vector3(0.85f, 0.4f, 0f), new Color(1f, 0.65f, 0.3f), 3f, 0.6f);
-                    }
-                    // Trozos del techo caídos y más basura.
-                    for (int i = 0; i < 5; i++)
-                        Box("Escombro", deco, RandomFloor(rng, xMin, xMax, zMin, zMax) + Vector3.up * 0.03f, new Vector3(Range(rng, 0.2f, 0.5f), 0.05f, Range(rng, 0.2f, 0.5f)), m.Ceiling, collider: false)
-                            .transform.localRotation = Quaternion.Euler(Range(rng, -8f, 8f), Range(rng, 0f, 180f), 0f);
-                    TrapLitter(deco, m, rng, xMin + 0.5f, xMax - 0.5f, zMin + 0.5f, zMax - 0.5f, 0f, 12);
-                    break;
+                if (c.GetComponent<NavMeshModifier>()) continue;
+                var modifier = c.gameObject.AddComponent<NavMeshModifier>();
+                modifier.overrideArea = true;
+                modifier.area = NotWalkableArea;
             }
         }
 
-        /// <summary>Pila de cajas de género contra la pared (con collider: sirve de cobertura).</summary>
-        static void CrateStack(Transform parent, TrapMats m, Vector3 floor, float yaw, System.Random rng)
+        // ---------- Luz ----------
+
+        /// <summary>
+        /// Pieza que brilla sola (bombilla, tubo, pantalla, cristal): color base negro, para que la luz que tiene al lado
+        /// no la queme. Con <paramref name="glow"/> por debajo de 1 se ve su color y no un blanco sin detalle.
+        /// </summary>
+        static Material GlowMat(string name, Color glow)
         {
-            var t = Node(parent, "PilaCajas", floor, yaw);
-            for (int i = 0; i < 3; i++)
-                Box("CajaGenero", t, new Vector3(-0.32f + (i == 2 ? 0.3f : i * 0.62f), 0.28f + (i == 2 ? 0.56f : 0f), 0f), new Vector3(0.6f, 0.56f, 0.5f), m.Cardboard)
-                    .transform.localRotation = Quaternion.Euler(0f, Range(rng, -6f, 6f), 0f);
+            var material = EmissiveMat(name, Color.black, 0f);
+            material.SetColor("_EmissionColor", glow);
+            EditorUtility.SetDirty(material);
+            return material;
         }
+
+        static void NoShadow(GameObject lampPart) => lampPart.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+        /// <summary>
+        /// Luz principal con sombras y su lámpara a la vista, colgada del techo en (x, z) del plano: bombilla desnuda o
+        /// tubo. Las sombras hacen que no atraviese las paredes; la lámpara no da sombra, porque taparía su propia luz.
+        /// </summary>
+        static Light FlatCeilingLight(FlatBuild f, float x, float z, FlatLamp lamp, Color color, float intensity, bool tubeAlongZ = false)
+        {
+            var node = Node(f.Content, "LuzPrincipal", f.P(x, 0f, z), tubeAlongZ ? 0f : 90f);
+            string tone = ColorUtility.ToHtmlStringRGB(color);
+            if (lamp == FlatLamp.Bulb)
+            {
+                const float bulbY = FlatLampY + 0.35f;
+                NoShadow(Strut("Cable", node, new Vector3(0f, FlatH, 0f), new Vector3(0f, bulbY + 0.05f, 0f), 0.012f, f.M.Black));
+                NoShadow(Primitive(PrimitiveType.Sphere, "Bombilla", node, new Vector3(0f, bulbY, 0f), Vector3.one * 0.12f, GlowMat($"BombillaPiso_{tone}", color), keepCollider: false));
+            }
+            else
+            {
+                const float tubeY = FlatLampY + 0.45f;
+                foreach (float e in new[] { -0.5f, 0.5f })
+                    NoShadow(Strut("Cadena", node, new Vector3(0f, FlatH, e), new Vector3(0f, tubeY + 0.08f, e), 0.012f, f.M.Steel));
+                NoShadow(Box("Regleta", node, new Vector3(0f, tubeY + 0.06f, 0f), new Vector3(0.2f, 0.05f, 1.3f), f.M.Steel, collider: false));
+                NoShadow(Box("Tubo", node, new Vector3(0f, tubeY, 0f), new Vector3(0.07f, 0.07f, 1.2f), GlowMat($"TuboPiso_{tone}", color), collider: false));
+            }
+            var light = FlatLight(node, new Vector3(0f, FlatLampY, 0f), color, intensity, 11f);
+            light.shadows = LightShadows.Hard;
+            var data = new SerializedObject(light.gameObject.AddComponent<UniversalAdditionalLightData>());
+            data.FindProperty("m_AdditionalLightsShadowResolutionTier").intValue = MediumShadowTier;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return light;
+        }
+
+        /// <summary>La luz principal de un cuarto (1–6), en su centro. Un espacio de dos cuartos unidos lleva las dos.</summary>
+        static Light FlatRoomLight(FlatBuild f, int room, FlatLamp lamp, Color color, float intensity = 2.8f)
+        {
+            var c = FlatRoom(room).center;
+            return FlatCeilingLight(f, c.x, c.y, lamp, color, intensity);
+        }
+
+        /// <summary>Las dos luces del pasillo del piso.</summary>
+        static void FlatHallLights(FlatBuild f, FlatLamp lamp, Color color, float intensity = 1.5f)
+        {
+            foreach (float k in new[] { 0.25f, 0.75f })
+                FlatCeilingLight(f, 0f, Mathf.Lerp(FlatZ0, FlatZ1, k), lamp, color, intensity, tubeAlongZ: true);
+        }
+
+        /// <summary>
+        /// Luz pequeña sin sombras (lámpara de pie, tele, vela, tira LED) en <paramref name="at"/> (local, ya con el
+        /// espejo), a menos de 0.6 m de la pieza que la da. El alcance se recorta para que no salga de su espacio.
+        /// </summary>
+        static Light FlatSmallLight(FlatBuild f, Vector3 at, Color color, float intensity, float range = 3.5f)
+        {
+            foreach (var s in f.Spaces)
+            {
+                if (!s.Contains(new Vector2(at.x, at.z))) continue;
+                // Solo las paredes que dan a otro sitio: detrás de las laterales y de la fachada no hay nada.
+                if (s.xMin > -FlatHalfX + 0.01f) range = Mathf.Min(range, at.x - s.xMin);
+                if (s.xMax < FlatHalfX - 0.01f) range = Mathf.Min(range, s.xMax - at.x);
+                range = Mathf.Min(range, at.z - s.yMin);
+                if (s.yMax < FlatZ1 - 0.01f) range = Mathf.Min(range, s.yMax - at.z);
+            }
+            return FlatLight(f.Content, at, color, intensity, range);
+        }
+
+        static Light FlatLight(Transform parent, Vector3 at, Color color, float intensity, float range)
+        {
+            PointLight(parent, at, color, range, intensity);
+            return parent.GetChild(parent.childCount - 1).GetComponent<Light>();
+        }
+
+        // ---------- Ventanas ----------
+
+        /// <summary>Ventanas de la fachada: dos en el cuarto 3, dos en el 6 y una al fondo del pasillo.</summary>
+        static void FlatFacadeWindows(FlatBuild f)
+        {
+            foreach (float x in new[] { -8.6f, -4.3f, 0f, 4.3f, 8.6f })
+                FlatWindow(f, new Vector3(x, 1.6f, FlatZ1), Vector3.back);
+        }
+
+        /// <summary>
+        /// Ventana falsa en el punto <paramref name="wall"/> de una pared del plano, con su marco. Da luz según la hora
+        /// (<see cref="WindowGlow"/>) o, si el tipo las lleva tapadas (<see cref="FlatLayout.WindowCover"/>), ninguna.
+        /// </summary>
+        static void FlatWindow(FlatBuild f, Vector3 wall, Vector3 normal)
+        {
+            const float w = 1.4f, h = 1.2f, bar = 0.07f;
+            var node = Node(f.Content, "Ventana", f.P(wall.x, wall.y, wall.z));
+            node.localRotation = Quaternion.LookRotation(f.Dir(normal)); // +Z, hacia dentro del cuarto
+            foreach (float e in new[] { -1f, 1f })
+            {
+                Box("Marco", node, new Vector3(e * (w + bar) / 2f, 0f, 0.03f), new Vector3(bar, h + 2f * bar, 0.06f), f.M.DarkWood, collider: false);
+                Box("Marco", node, new Vector3(0f, e * (h + bar) / 2f, 0.03f), new Vector3(w, bar, 0.06f), f.M.DarkWood, collider: false);
+            }
+            if (f.Layout.WindowCover)
+            {
+                Box("VentanaTapada", node, new Vector3(0f, 0f, 0.02f), new Vector3(w, h, 0.02f), f.Layout.WindowCover, collider: false);
+                return;
+            }
+            Box("Travesano", node, new Vector3(0f, 0f, 0.03f), new Vector3(w, 0.05f, 0.04f), f.M.DarkWood, collider: false);
+            var glass = Box("Cristal", node, new Vector3(0f, 0f, 0.01f), new Vector3(w, h, 0.02f), GlowMat("CristalPisoTrap", WindowGlow.Day), collider: false);
+            // Un foco muy abierto hacia dentro: con una luz puntual salía un cerco en la propia pared de la ventana.
+            var light = FlatSmallLight(f, f.P(wall.x, wall.y, wall.z) + f.Dir(normal) * 0.1f, WindowGlow.Day / WindowGlow.Day.maxColorComponent, 1.2f);
+            light.type = LightType.Spot;
+            light.spotAngle = 140f;
+            light.innerSpotAngle = 60f;
+            light.transform.localRotation = node.localRotation;
+            glass.AddComponent<WindowGlow>().Configure(light);
+        }
+
+        // ---------- Piezas sueltas ----------
 
         /// <summary>Algo plano colgado en la pared (póster, foto, calendario).</summary>
         static void Poster(Transform parent, Vector3 wallPoint, Vector3 normal, Material mat, float w, float h, System.Random rng)
@@ -331,7 +455,11 @@ namespace GTAChiraq.Editor
             p.transform.localScale = new Vector3(w, h, 0.01f);
         }
 
-        static Vector3 RandomFloor(System.Random rng, float x0, float x1, float z0, float z1)
-            => new(Range(rng, x0 + 0.8f, x1 - 0.8f), 0f, Range(rng, z0 + 0.8f, z1 - 0.8f));
+        /// <summary>Un punto del suelo de un cuarto del plano, a 1 m o más de sus paredes.</summary>
+        static Vector3 RandomFloor(FlatBuild f, int room)
+        {
+            var r = FlatRoom(room);
+            return f.P(Range(f.Rng, r.xMin + 1f, r.xMax - 1f), 0f, Range(f.Rng, r.yMin + 1f, r.yMax - 1f));
+        }
     }
 }

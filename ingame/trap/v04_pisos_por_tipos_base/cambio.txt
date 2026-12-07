@@ -1,0 +1,2 @@
+Fecha: 2026-12-07 16:24
+Cambio: pisos por tipos base

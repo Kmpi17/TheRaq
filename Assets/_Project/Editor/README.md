@@ -42,6 +42,7 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.Police.cs`: la policía (objeto `Policia` con `WantedSystem` y las dos patrullas plantilla; va después del tráfico).
 - `PrototypeSceneBuilder.StreetDetail.cs`: detalle vial de toda la ciudad (nombres de calle, semáforos, STOP, pasos de cebra, flechas, postes con cables, límites de velocidad y alcantarillado).
 - `PrototypeSceneBuilder.TrapHouses.cs` (2026-12-01): trap houses (desde `House()`), pisos trap (desde `Apartment()`, interiores en `InterioresLejos`), perista (`BuildUnderworld`) y trasteros (`LobbyStorage`). Ver `Docs/trap-houses.md`.
+- `PrototypeSceneBuilder.TrapFlats.cs` (2026-12-07): planta común de los pisos trap (22 × 18 m), luces y ventanas, y qué piso va en cada bloque. Lo de cada tipo, en `.TrapFlatGrow.cs`, `.TrapFlatWarehouse.cs`, `.TrapFlatHome.cs` y `.TrapFlatActivity.cs`. Ver `Docs/trap-houses.md`.
 
 Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes/Prototype.unity` desde cero. Se puede ejecutar todas las veces que quieras: sobrescribe la escena y reutiliza los materiales.
 
@@ -50,6 +51,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 ## Qué hace `Build()`, en orden
 0. **`PrepareCars()`**: materiales de los coches (los usan todas las zonas).
 1. **`EnsureUrp()`**: si `GraphicsSettings.defaultRenderPipeline` no es URP, crea `Settings/URP_Renderer.asset` y `Settings/URP_Pipeline.asset` y los asigna.
+   `EnableLampShadows` activa en él las sombras de las luces puntuales (atlas de 4096), que usan las lámparas de los pisos trap.
 2. **`SetupLighting()`**: la luz de mediodía de `DayCycleMath.Look(12, 0, 0)`: luz direccional fría y suave (cielo nublado), ambiente plano gris, niebla lineal de 25 a 260 m y el cielo gris degradado (`CieloGris.mat`, shader `GTAChiraq/CieloGris` de `Assets/_Project/Shaders/`), sin reflejos del cielo (`DefaultReflectionMode.Custom`). En juego la cambia `WeatherSystem` con la hora y el tiempo. `EnsureUrp()` pone el renderer en **Forward+** (sin límite de luces por objeto: con Forward, las aceras y calzadas largas solo recibían 4 farolas).
 3. **Mundo** (todo bajo el objeto `Mundo` y marcado como estático):
    - `BuildStreets`: suelo de asfalto liso (de x −275 a 300: encima de la autopista, el suelo lo ponen los puentes y el techo del túnel), aceras de enfrente y, con `BuildMainRoads`, las calzadas texturizadas de las calles grandes (ver *Calles grandes*). La acera norte se corta en la entrada del aparcamiento de los negocios y en el pasaje al callejón (`ShopsLotDriveway`, `ShopsAlleyLink`). El césped y la acera de la manzana central los pone `BuildTowersBlock`.

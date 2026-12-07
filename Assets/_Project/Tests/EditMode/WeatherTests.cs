@@ -15,6 +15,17 @@ namespace GTAChiraq.Tests
         static float Brightness(Color c) => (c.r + c.g + c.b) / 3f;
 
         [Test]
+        public void IndoorWindows_AreColdGrayByDayAndSodiumOrangeByNight_NeverBurnt()
+        {
+            Color day = WindowGlow.ColorAt(DayCycleMath.Look(12f, 0f, 0f).LampFactor), night = WindowGlow.ColorAt(DayCycleMath.Look(23f, 0f, 0f).LampFactor);
+            Assert.Greater(day.b, day.r, "de día, fría");
+            Assert.Greater(night.r, night.b * 2f, "de noche, naranja");
+            Assert.Less(Brightness(night), Brightness(day), "de noche entra menos luz");
+            for (float hour = 0f; hour < 24f; hour += 0.5f)
+                Assert.Less(WindowGlow.ColorAt(DayCycleMath.Look(hour, 0f, 0f).LampFactor).maxColorComponent, 0.8f, $"a las {hour} sale quemada");
+        }
+
+        [Test]
         public void NoonWithoutWeather_IsTheOriginalDayLook()
         {
             var look = DayCycleMath.Look(12f, 0f, 0f);
