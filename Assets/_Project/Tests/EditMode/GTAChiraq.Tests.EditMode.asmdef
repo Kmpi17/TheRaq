@@ -3,6 +3,7 @@
     "rootNamespace": "GTAChiraq.Tests",
     "references": [
         "GTAChiraq.Runtime",
+        "GTAChiraq.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

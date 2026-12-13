@@ -8,6 +8,8 @@
   4. Ciclos: `cycleMotion` (lo que avanza por vuelta, de `averageSpeed` o, si falla, del paso de los pies), `phaseOffset` (fotograma con el pie izquierdo adelante) y se quita la deriva de la pelvis.
   5. Guarda `Assets/_Project/Resources/Animaciones/<nombre del FBX>.asset` (`JointClip`). Se versionan.
 
+- **`BlenderClipImport`** (2026-12-13): después de los FBX, `BakeAll` pasa también los JSON de `Assets/animations/blender/` (los escribe `blender/animaciones/clips_unity.py` desde el `Esqueleto` de Blender, ya en los 15 huesos y en ejes de Unity) a `JointClip`, **sin retargeting**. Si uno se llama como un FBX, lo sustituye. Los ciclos sacan zancada, fase y pelvis sin deriva con lo mismo que los de Mixamo (`AnimationBaker.FinishLoop`, con los pies de `SampleFeet`). Un JSON con otro esqueleto, otros fps o datos incompletos da un error en la consola y se salta. Detalle y convenios: [`blender/animaciones/README.md`](../../../../blender/animaciones/README.md).
+
 Uso en juego: ver [`Scripts/Player/Docs/animacion.md`](../../Scripts/Player/Docs/animacion.md). Si cambian las posiciones de las articulaciones del cuerpo, hay que cambiarlas también en el esqueleto del horneador y volver a hornear.
 
 ## Pose T de los FBX de Mixamo: `MixamoTPose.cs` (2026-11-30)

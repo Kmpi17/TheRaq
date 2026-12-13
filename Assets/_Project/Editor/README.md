@@ -93,7 +93,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 
 | Archivo | Tema |
 |---|---|
-| [animaciones.md](Docs/animaciones.md) | Clips de Mixamo: `AnimationImport.cs`, `MixamoTPose.cs` (pose T), `AnimationBaker.cs` (hornear a `Resources/Animaciones`) y `RetargetDiagnostics.cs` |
+| [animaciones.md](Docs/animaciones.md) | Clips de Mixamo: `AnimationImport.cs`, `MixamoTPose.cs` (pose T), `AnimationBaker.cs` (hornear a `Resources/Animaciones`), `BlenderClipImport.cs` (clips hechos en Blender) y `RetargetDiagnostics.cs` |
 | [npc.md](Docs/npc.md) | Gente: `PrototypeSceneBuilder.Npc.cs` (malla de navegación, `NpcSpot`, horario de tiendas) |
 | [policia.md](Docs/policia.md) | Policía: `PrototypeSceneBuilder.Police.cs` (`WantedSystem` y las patrullas plantilla) |
 | [materiales.md](Docs/materiales.md) | Paleta, materiales y helpers comunes |

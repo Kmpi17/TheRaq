@@ -95,6 +95,13 @@ namespace GTAChiraq.Editor
                     count++;
                     Debug.Log($"[AnimationBaker] {name}: {baked.frames} fotogramas, {baked.length:0.00} s, bucle {baked.loop}, ciclo {baked.cycleMotion}, fase {baked.phaseOffset:0.00}, pelvis {baked.pelvis[0]}");
                 }
+                // Los hechos en Blender van después: con el mismo nombre que un FBX, gana el de Blender.
+                foreach (var (name, baked) in BlenderClipImport.ImportFolder(root.transform, bones))
+                {
+                    SaveClip(baked, name);
+                    count++;
+                    Debug.Log($"[AnimationBaker] {name} (Blender): {baked.frames} fotogramas, {baked.length:0.00} s, bucle {baked.loop}, ciclo {baked.cycleMotion}, fase {baked.phaseOffset:0.00}");
+                }
                 AssetDatabase.SaveAssets();
                 JointClips.Reload();
             }
@@ -118,7 +125,7 @@ namespace GTAChiraq.Editor
         }
 
         /// <summary>Esqueleto suelto con las articulaciones de BuildPlayerBody (mismos nombres y medidas), en reposo.</summary>
-        static GameObject BuildSkeleton(out Transform[] bones)
+        internal static GameObject BuildSkeleton(out Transform[] bones)
         {
             var root = new GameObject("Modelo") { hideFlags = HideFlags.HideAndDontSave };
             Transform J(string name, Transform parent, Vector3 pos)
@@ -202,7 +209,6 @@ namespace GTAChiraq.Editor
             graph.Play();
             try
             {
-                var leftAnkleZ = new float[stored];
                 var ankleLocal = new Vector3[stored];
                 var feet = new Vector3[stored * 2]; // tobillos izquierdo y derecho en el espacio de la raíz (con la pelvis)
                 for (int f = 0; f < stored; f++)
@@ -220,34 +226,10 @@ namespace GTAChiraq.Editor
 
                 if (loop)
                 {
-                    // Avance por ciclo: la velocidad media del clip (movimiento de la raíz) por su duración, en la escala
+                    // Avance de todo el clip: la velocidad media (movimiento de la raíz) por su duración, en la escala
                     // del cuerpo de piezas.
                     var motion = clip.averageSpeed * clip.length * HumanScale(animator);
-                    motion.y = 0f;
-                    // Cuántos ciclos de paso trae el clip (Mixamo "Jogging" trae 3, "Swagger Walk" 2): todo se guarda por ciclo.
-                    int cycles = CountCycles(ankleLocal);
-                    result.cycles = cycles;
-                    // El avance por ciclo: la velocidad del FBX; si no trae (Mixamo "In Place"), lo que va hacia atrás el pie
-                    // que pisa el suelo (comprobado: coinciden en los clips que traen las dos cosas); si no, el recorrido del pie.
-                    if (motion.magnitude >= 0.2f) motion /= cycles;
-                    else
-                    {
-                        motion = StanceStride(feet, stored, cycles);
-                        if (motion.magnitude < 0.2f) motion = EstimateStride(ankleLocal) / cycles;
-                    }
-                    result.cycleMotion = motion;
-                    var dir = motion.sqrMagnitude > 1e-4f ? motion.normalized : Vector3.forward;
-                    for (int f = 0; f < stored; f++) leftAnkleZ[f] = Vector3.Dot(ankleLocal[f], dir);
-                    // La fase (en un ciclo) en que el pie izquierdo va más adelantado: se busca en el primer ciclo.
-                    int perCycle = Mathf.Max(1, Mathf.RoundToInt((float)stored / cycles));
-                    int best = 0;
-                    for (int f = 1; f < perCycle; f++) if (leftAnkleZ[f] > leftAnkleZ[best]) best = f;
-                    result.phaseOffset = motion.sqrMagnitude > 1e-4f ? (float)best / perCycle : 0f;
-                    // La pelvis, sin deriva en el plano: solo se queda el balanceo alrededor de su sitio.
-                    var mean = Vector3.zero;
-                    foreach (var p in result.pelvis) mean += p;
-                    mean /= stored;
-                    for (int f = 0; f < stored; f++) result.pelvis[f] -= new Vector3(mean.x, 0f, mean.z);
+                    FinishLoop(result, motion, ankleLocal, feet);
                 }
             }
             finally
@@ -255,6 +237,62 @@ namespace GTAChiraq.Editor
                 graph.Destroy();
             }
             return result;
+        }
+
+        /// <summary>
+        /// Datos de ciclo de un clip en bucle ya muestreado: ciclos de paso, avance por ciclo, fase del pie izquierdo y la
+        /// pelvis sin deriva. <paramref name="clipMotion"/> es lo que avanza la raíz en todo el clip (cero si es "In Place");
+        /// <paramref name="ankleLocal"/> es el tobillo izquierdo respecto a la pelvis y <paramref name="feet"/> los dos
+        /// tobillos (izquierdo, derecho) en el espacio de la raíz, por fotograma.
+        /// </summary>
+        internal static void FinishLoop(JointClip result, Vector3 clipMotion, Vector3[] ankleLocal, Vector3[] feet)
+        {
+            int stored = result.frames;
+            var motion = clipMotion;
+            motion.y = 0f;
+            // Cuántos ciclos de paso trae el clip (Mixamo "Jogging" trae 3, "Swagger Walk" 2): todo se guarda por ciclo.
+            int cycles = CountCycles(ankleLocal);
+            result.cycles = cycles;
+            // El avance por ciclo: el de la raíz; si no hay (Mixamo "In Place"), lo que va hacia atrás el pie que pisa el
+            // suelo (comprobado: coinciden en los clips que traen las dos cosas); si no, el recorrido del pie.
+            if (motion.magnitude >= 0.2f) motion /= cycles;
+            else
+            {
+                motion = StanceStride(feet, stored, cycles);
+                if (motion.magnitude < 0.2f) motion = EstimateStride(ankleLocal) / cycles;
+            }
+            result.cycleMotion = motion;
+            var dir = motion.sqrMagnitude > 1e-4f ? motion.normalized : Vector3.forward;
+            var leftAnkleZ = new float[stored];
+            for (int f = 0; f < stored; f++) leftAnkleZ[f] = Vector3.Dot(ankleLocal[f], dir);
+            // La fase (en un ciclo) en que el pie izquierdo va más adelantado: se busca en el primer ciclo.
+            int perCycle = Mathf.Max(1, Mathf.RoundToInt((float)stored / cycles));
+            int best = 0;
+            for (int f = 1; f < perCycle; f++) if (leftAnkleZ[f] > leftAnkleZ[best]) best = f;
+            result.phaseOffset = motion.sqrMagnitude > 1e-4f ? (float)best / perCycle : 0f;
+            // La pelvis, sin deriva en el plano: solo se queda el balanceo alrededor de su sitio.
+            var mean = Vector3.zero;
+            foreach (var p in result.pelvis) mean += p;
+            mean /= stored;
+            for (int f = 0; f < stored; f++) result.pelvis[f] -= new Vector3(mean.x, 0f, mean.z);
+        }
+
+        /// <summary>
+        /// Pone el esqueleto de horneado en cada fotograma del clip y devuelve el tobillo izquierdo respecto a la pelvis y
+        /// los dos tobillos en el espacio de la raíz (lo que pide <see cref="FinishLoop"/>).
+        /// </summary>
+        internal static void SampleFeet(JointClip clip, Transform root, Transform[] bones, out Vector3[] ankleLocal, out Vector3[] feet)
+        {
+            ankleLocal = new Vector3[clip.frames];
+            feet = new Vector3[clip.frames * 2];
+            for (int f = 0; f < clip.frames; f++)
+            {
+                for (int b = 0; b < JointClip.BoneCount; b++) bones[b].localRotation = clip.rotations[f * JointClip.BoneCount + b];
+                bones[(int)Bone.Pelvis].localPosition = clip.pelvis[f];
+                ankleLocal[f] = root.InverseTransformPoint(bones[(int)Bone.AnkleL].position) - clip.pelvis[f];
+                feet[f * 2] = root.InverseTransformPoint(bones[(int)Bone.AnkleL].position);
+                feet[f * 2 + 1] = root.InverseTransformPoint(bones[(int)Bone.AnkleR].position);
+            }
         }
 
         static float HumanScale(Animator animator)

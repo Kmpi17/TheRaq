@@ -65,7 +65,7 @@ Está hecho por fases: ya funcionan la vida del barrio (población por hora y ti
 
 ## Mapa del código
 
-Todo lo propio está en `Assets/_Project/`. Cada carpeta tiene su propio README con los detalles. Fuera de Unity, `blender/personajes/` tiene los personajes 3D hechos en Blender (script que genera el `.blend` y exportador al juego, estilo `img/gang.png`; en el juego viste toda la ropa del catálogo, con peinado y cara por NPC y versión ligera de lejos: `PlayerOutfit.Skinned.cs`, `SkinnedLooks.cs`, `PrototypeSceneBuilder.SkinnedBody.cs`) → [README](blender/personajes/README.md).
+Todo lo propio está en `Assets/_Project/`. Cada carpeta tiene su propio README con los detalles. Fuera de Unity, `blender/personajes/` tiene los personajes 3D hechos en Blender (script que genera el `.blend` y exportador al juego, estilo `img/gang.png`; en el juego viste toda la ropa del catálogo, con peinado y cara por NPC y versión ligera de lejos: `PlayerOutfit.Skinned.cs`, `SkinnedLooks.cs`, `PrototypeSceneBuilder.SkinnedBody.cs`) → [README](blender/personajes/README.md). `blender/animaciones/` pasa animaciones entre Blender y el juego sobre el mismo esqueleto de 15 huesos (`clips_unity.py`; en Unity, `BlenderClipImport.cs` al hornear) → [README](blender/animaciones/README.md).
 
 | Carpeta | Qué hay | README |
 |---|---|---|
