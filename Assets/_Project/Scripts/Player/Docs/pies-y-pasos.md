@@ -20,6 +20,28 @@ Lo que toca se deshace al empezar el fotograma siguiente (`Restore`), porque los
 
 Tests: `FootIkTests`. Comprueban que el tobillo llega al objetivo, que la rodilla sigue por delante y que, si el objetivo no se alcanza, la pierna se estira hacia él.
 
+## Bloqueo de pies: `FootLock` (2026-12-13, fase 2b del plan de animaciones con Blender)
+Medido en el juego (`AnimationCapturePlayTests.RecordTurns`), quieto los pies resbalaban 15–29 cm. Las causas:
+- al girar en el sitio, las piernas giraban con la cápsula;
+- en las mezclas entre la pose de apuntar y los clips de giro, cambiaba la separación de los pies.
+
+**Qué hace:** con `FootIk.Apply(…, lockFeet: true)`, que pone `PlayerAnimator` por debajo de `LockSpeed` (0,3 m/s), fuera de la cobertura y fuera del coche:
+- El pie que pisa (`planted` > 0,5) **se queda donde está en el mundo**. Solo se mueve en horizontal; la altura sigue siendo la del suelo y la animación.
+- Si la pose se le aleja más de `FootLock.StepAt` (12 cm), **da un paso**: levanta el pie en arco (`StepHeight` 7 cm, `StepSeconds` 0,22 s) hasta donde lo quiere la pose. Así pasa, por ejemplo, al levantar el arma y abrir las piernas.
+- Los pasos van de uno en uno: primero el que tiene la pose más lejos.
+- Lo que levanta la animación lo sigue tal cual.
+- Más de `SnapAt` (0,6 m) es un teletransporte: se pone directamente.
+- El bloqueo entra y sale en 0,12 s.
+- Los NPC no lo usan (`lockFeet` vale `false` por defecto).
+
+**Giro de las piernas** (en `PlayerAnimator`, `legsYaw`): quieto, las piernas miran hacia donde pisan aunque el cuerpo gire. La pelvis gira hacia ellas y la columna lo deshace, así que el tronco y la mira siguen al cuerpo. Cuando el cuerpo les saca `TurnStepAngle` (35°), el clip de giro las lleva hasta él:
+- la pelvis gira **1:1 con el clip**, de modo que el pie que pisa no se mueve (por eso los clips de giro van con los pies clavados desde Blender, `blender/animaciones/arreglos.py`);
+- el clip se reproduce solo hasta que ha girado lo necesario (`TurnClipEnd`).
+
+Las piernas no se tuercen más de `MaxLegTwist` (80°). Moviéndose (desde 0,6 m/s), alcanzan al cuerpo enseguida.
+
+**Medido:** girando a 120°/s, el resbalón baja a 0,3–5 cm (antes 14–29); en la media vuelta, de 23 a 11 cm. Tests: `FootLockTests` (EditMode) y `TurnInPlacePlayTests` (PlayMode, escena real, explícito). Grabado en `ingame/animaciones/v19_pies_plantados/`.
+
 ## Pasos: `Footsteps`
 Componente que añaden los animadores al jugador y a los NPC.
 - **Cuándo suena:** cuando el tobillo animado baja a menos de `ContactHeight` (10,5 cm) sobre la base, después de haber subido por encima de `LiftHeight`, con una pausa mínima de 0,18 s por pie y andando a más de 0,4 m/s. No va con un temporizador: suena al pisar, sea cual sea el clip, y quieto o en el aire no suena.

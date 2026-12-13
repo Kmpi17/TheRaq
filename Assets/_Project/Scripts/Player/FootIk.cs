@@ -33,6 +33,13 @@ namespace GTAChiraq
         Vector3 savedPelvis;
         float pelvisOffset;
         bool applied;
+        // Bloqueo de pies (2026-12-13): quieto, el pie que pisa no se mueve en horizontal (ver FootLock).
+        readonly FootLock[] locks = { new FootLock(), new FootLock() };
+        float lockW;
+        /// <summary>Cuánto pisa un pie (<see cref="planted"/>) para contar como apoyado al bloquearlo.</summary>
+        const float LockPlanted = 0.5f;
+        /// <summary>Lo que tarda el bloqueo en entrar o salir del todo (s).</summary>
+        const float LockBlendSeconds = 0.12f;
 
         public FootIk(Transform root, Transform pelvis, Transform[] hip, Transform[] knee, Transform[] ankle)
         {
@@ -64,14 +71,21 @@ namespace GTAChiraq
 
         /// <summary>
         /// Pone los pies en el suelo. <paramref name="weight"/> 0 lo va quitando (en el aire, escalando, en un clip de
-        /// acción…); los cambios se suavizan para que un bordillo no dé un salto.
+        /// acción…); los cambios se suavizan para que un bordillo no dé un salto. Con <paramref name="lockFeet"/> (quieto),
+        /// además el pie que pisa se queda donde está en el mundo y da un paso si la pose se le va lejos (<see cref="FootLock"/>).
         /// </summary>
-        public void Apply(float weight, float dt)
+        public void Apply(float weight, float dt, bool lockFeet = false)
         {
             if (!Valid) return;
             float k = 1f - Mathf.Exp(-14f * dt);
             float rootY = root.position.y;
-            bool any = Mathf.Abs(pelvisOffset) > 1e-4f || Mathf.Abs(offset[0]) > 1e-4f || Mathf.Abs(offset[1]) > 1e-4f;
+            lockW = Mathf.MoveTowards(lockW, lockFeet && weight > 0.5f ? 1f : 0f, dt / LockBlendSeconds);
+            if (lockW <= 0f)
+            {
+                locks[0].Reset();
+                locks[1].Reset();
+            }
+            bool any = Mathf.Abs(pelvisOffset) > 1e-4f || Mathf.Abs(offset[0]) > 1e-4f || Mathf.Abs(offset[1]) > 1e-4f || lockW > 0f;
             if (weight <= 0.001f && !any) return;
 
             for (int i = 0; i < 2; i++)
@@ -113,11 +127,29 @@ namespace GTAChiraq
             }
             applied = true;
 
+            // Dónde van los pies bloqueados (antes de bajar la pelvis: en la pose del animador). De uno en uno: da el paso
+            // el que más lejos tiene la pose.
+            var held = new Vector3[2];
+            if (lockW > 0f)
+            {
+                float e0 = locks[0].Error(ankle[0].position), e1 = locks[1].Error(ankle[1].position);
+                for (int i = 0; i < 2; i++)
+                {
+                    bool turn = !locks[1 - i].Stepping && (i == 0 ? e0 >= e1 : e1 > e0);
+                    held[i] = locks[i].Update(ankle[i].position, planted[i] > LockPlanted, turn, dt);
+                }
+            }
+
             pelvis.position += Vector3.up * pelvisOffset;
             for (int i = 0; i < 2; i++)
             {
                 var footRot = ankle[i].rotation;
                 var target = ankle[i].position + Vector3.up * (offset[i] - pelvisOffset);
+                if (lockW > 0f)
+                {
+                    var h = held[i] + Vector3.up * offset[i]; // held es de antes de bajar la pelvis
+                    target = Vector3.Lerp(target, h, lockW);
+                }
                 SolveLeg(hip[i], knee[i], ankle[i], target);
                 var tilt = Quaternion.FromToRotation(Vector3.up, normal[i]);
                 float angle = Quaternion.Angle(Quaternion.identity, tilt);

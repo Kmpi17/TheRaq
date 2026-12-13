@@ -62,8 +62,17 @@ namespace GTAChiraq
         JointClip clipDie, clipWalkDie, clipJumpDown, clipJumpUp, deathClip, actionClip;
         // Pasos de transición (2026-11-30): parar en seco, media vuelta corriendo y girar en el sitio, con clips.
         JointClip clipStop, clipTurnL, clipTurnR, clipTurn180, stepClip;
-        float stepStart, stepDur, stepFrom, stepTo, turnAcc, prevSpeed, stepYaw0, stepClipYaw0;
+        float stepStart, stepDur, stepFrom, stepTo, prevSpeed, stepYaw0, stepClipYaw0;
         bool stepLegsOnly, stepMirror;
+        // Pies plantados al girar quieto (2026-12-13): hacia dónde miran las piernas en el mundo. Quieto se quedan
+        // donde pisan mientras el cuerpo gira (la columna compensa, así que el tronco y la mira siguen al cuerpo) y el
+        // paso de giro las lleva hasta el cuerpo; moviéndose, lo alcanzan enseguida.
+        const float PlantSpeed = 0.6f, TurnStepAngle = 35f, MaxLegTwist = 80f, LegsCatchUp = 14f;
+        /// <summary>Por debajo de esta velocidad (m/s) los pies que pisan se bloquean (FootIk/FootLock).</summary>
+        const float LockSpeed = 0.3f;
+        float legsYaw, stepLegs0, stepLegsTarget;
+        bool legsInit;
+        Quaternion plantPelvis = Quaternion.identity, plantSpine = Quaternion.identity;
         float vaultPeak; // pelvis más alta del tramo de saltar del clip (se calcula una vez)
         FootIk footIk;
         Vector3 hitPelvis;
@@ -189,10 +198,16 @@ namespace GTAChiraq
         {
             float before = prevSpeed;
             prevSpeed = speed;
+            float yaw = transform.eulerAngles.y;
+            if (!legsInit)
+            {
+                legsYaw = yaw;
+                legsInit = true;
+            }
             if (blocked)
             {
                 stepClip = null;
-                turnAcc = 0f;
+                legsYaw = yaw;
                 return;
             }
             bool busy = stepClip && t < stepStart + stepDur * 0.6f;
@@ -202,15 +217,44 @@ namespace GTAChiraq
             else if (!busy && !aiming && clipTurn180 && speed > 3f && wish.sqrMagnitude > 0.25f && Vector3.Dot(wish.normalized, transform.forward) < -0.5f)
                 // El clip gira a la derecha; si se va a girar a la izquierda, espejado.
                 StartStep(clipTurn180, t, 0.05f, 0.95f, 0.6f, false, Vector3.Cross(transform.forward, wish).y < 0f);
-            turnAcc = speed < 0.6f ? turnAcc + yawRate * dt : 0f;
-            if (!stepClip && Mathf.Abs(turnAcc) > 35f)
+            // Girar quieto: las piernas se quedan plantadas hasta que el cuerpo les saca TurnStepAngle y entonces dan el paso
+            // de giro (lo lleva el bloque del paso, con el ritmo de pasos del clip). Sin clips de giro, siguen al cuerpo.
+            if (speed >= PlantSpeed || !clipTurnL || !clipTurnR)
             {
-                var clip = turnAcc > 0f ? clipTurnR : clipTurnL;
-                if (clip) StartStep(clip, t, 0.1f, 0.8f, 0.55f, aiming, false, turnAcc);
-                turnAcc = 0f;
+                if (!IsTurnStep) legsYaw = Mathf.LerpAngle(legsYaw, yaw, 1f - Mathf.Exp(-LegsCatchUp * dt));
+                return;
             }
-            if (stepClip && speed < 0.6f && Mathf.Abs(yawRate) < 5f && stepClip != clipStop && stepClip != clipTurn180) turnAcc = 0f;
+            if (stepClip) return; // el paso que haya (girar, parar) manda
+            float twist = Mathf.DeltaAngle(legsYaw, yaw);
+            if (Mathf.Abs(twist) > MaxLegTwist) legsYaw = yaw - Mathf.Sign(twist) * MaxLegTwist; // más torcido, no
+            if (Mathf.Abs(twist) > TurnStepAngle)
+            {
+                // El clip se reproduce hasta que ha girado lo que llevan torcidas las piernas, a su velocidad de siempre
+                // (0.7 del clip en 0.55 s): la pelvis gira 1:1 con el clip, así que el pie que pisa no se mueve.
+                var clip = twist > 0f ? clipTurnR : clipTurnL;
+                float to = TurnClipEnd(clip, TurnFrom, twist);
+                StartStep(clip, t, TurnFrom, to, TurnSeconds * (to - TurnFrom) / (TurnTo - TurnFrom), aiming, false, twist);
+                stepLegs0 = legsYaw;
+                stepLegsTarget = yaw;
+            }
         }
+
+        const float TurnFrom = 0.1f, TurnTo = 0.8f, TurnSeconds = 0.55f, TurnMaxTo = 0.97f;
+
+        /// <summary>Instante del clip (desde <paramref name="from"/>) en que ha girado <paramref name="degrees"/>; si no llega, el final.</summary>
+        float TurnClipEnd(JointClip clip, float from, float degrees)
+        {
+            stepPose.Sample(clip, from);
+            float yaw0 = StripYaw(stepPose);
+            for (float u = from + 0.02f; u < TurnMaxTo; u += 0.02f)
+            {
+                stepPose.Sample(clip, u);
+                if (Mathf.Abs(Mathf.DeltaAngle(yaw0, StripYaw(stepPose))) >= Mathf.Abs(degrees)) return u;
+            }
+            return TurnMaxTo;
+        }
+
+        bool IsTurnStep => stepClip && (stepClip == clipTurnL || stepClip == clipTurnR);
 
         void StartStep(JointClip clip, float t, float from, float to, float duration, bool legsOnly, bool mirror = false, float alreadyTurned = 0f)
         {
@@ -658,21 +702,39 @@ namespace GTAChiraq
             }
             // Pasos de transición: parar en seco, media vuelta corriendo, girar en el sitio. Las piernas (y el tronco, si no
             // apunta) toman el clip; el giro lo hace el cuerpo (PlayerMovement), del clip solo se usan los pasos.
-            UpdateStep(t, dt, speed, yawRate, aiming, dead || climbing || inCover || crouched || inAir || InAction || deathClip);
+            // En el coche (subiendo, al volante, bajando) el jugador va con el coche: las piernas no se plantan.
+            UpdateStep(t, dt, speed, yawRate, aiming, dead || climbing || inCover || crouched || inAir || InAction || deathClip || withCar);
             if (stepClip)
             {
                 float u = (t - stepStart) / stepDur;
-                if (u >= 1f) stepClip = null;
+                bool turnStep = IsTurnStep;
+                if (u >= 1f)
+                {
+                    if (turnStep) legsYaw = stepLegsTarget;
+                    stepClip = null;
+                }
                 else
                 {
                     float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.15f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.35f));
                     stepPose.Sample(stepClip, Mathf.Lerp(stepFrom, stepTo, u), stepMirror);
-                    // Del giro del clip queda solo lo que el cuerpo aún no ha girado: los pies van por delante o por detrás
-                    // del cuerpo unos grados y lo alcanzan, en lugar de abrirse de lado.
-                    float clipYaw = StripYaw(stepPose) - stepClipYaw0;
-                    float turned = Mathf.DeltaAngle(stepYaw0, transform.eulerAngles.y);
-                    float rest = Mathf.Clamp(Mathf.DeltaAngle(turned, clipYaw), -45f, 45f);
-                    stepPose.Rot[(int)Bone.Pelvis] = Quaternion.Euler(0f, rest, 0f) * stepPose.Rot[(int)Bone.Pelvis];
+                    float clipYaw = Mathf.DeltaAngle(stepClipYaw0, StripYaw(stepPose));
+                    if (turnStep)
+                    {
+                        // Girar quieto: las piernas giran desde donde estaban plantadas lo mismo que el clip (1:1: mientras
+                        // un pie pisa, el pie no se mueve), hasta donde miraba el cuerpo al empezar. El giro se pone abajo,
+                        // en la pelvis, con el de los pies plantados.
+                        float need = Mathf.DeltaAngle(stepLegs0, stepLegsTarget);
+                        float turnedLegs = Mathf.Sign(need) * Mathf.Min(Mathf.Abs(clipYaw), Mathf.Abs(need));
+                        legsYaw = stepLegs0 + turnedLegs;
+                    }
+                    else
+                    {
+                        // Parar y media vuelta: del giro del clip queda solo lo que el cuerpo aún no ha girado (los pies van
+                        // por delante o por detrás del cuerpo unos grados y lo alcanzan).
+                        float turned = Mathf.DeltaAngle(stepYaw0, transform.eulerAngles.y);
+                        float rest = Mathf.Clamp(Mathf.DeltaAngle(turned, clipYaw), -45f, 45f);
+                        stepPose.Rot[(int)Bone.Pelvis] = Quaternion.Euler(0f, rest, 0f) * stepPose.Rot[(int)Bone.Pelvis];
+                    }
                     stepPose.Pelvis = new Vector3(pelvisRest.x, stepPose.Pelvis.y, pelvisRest.z);
                     if (legsW <= 0f) clipPose.CopyFrom(stepPose);
                     else clipPose.BlendTowards(stepPose, w);
@@ -716,6 +778,10 @@ namespace GTAChiraq
             }
             float kLegs = Mathf.Lerp(k, 1f, legsW * 0.7f), kTorso = Mathf.Lerp(k, 1f, torsoW * 0.7f);
 
+            // Los pies plantados van aparte del suavizado (como el tambaleo del golpe): se quita el giro del fotograma
+            // anterior y abajo se pone el de ahora.
+            pelvis.localRotation = Quaternion.Inverse(plantPelvis) * pelvis.localRotation;
+            spine.localRotation = Quaternion.Inverse(plantSpine) * spine.localRotation;
             var pelvisTarget = Vector3.Lerp(pelvisRest + new Vector3(swayX, drop, 0f), clipPose.Pelvis, legsW);
             // El tambaleo del golpe va aparte del suavizado: se quita el del fotograma anterior y se pone el de ahora.
             pelvis.localPosition = Vector3.Lerp(pelvis.localPosition - hitPelvis, pelvisTarget, kLegs) + hitReaction.Pelvis;
@@ -735,6 +801,13 @@ namespace GTAChiraq
             // Corriendo, el tronco se echa adelante con la velocidad (encima del clip, que va casi vertical); la cabeza lo compensa.
             float runLean = aiming || inCover || crouched || climbing || dead ? 0f : moveBlend * 6f * jogBlend * (1f - sprintBlend); // al esprintar manda el clip ("Sprint Forward" ya va echado; v13)
             Blend(spine, hitReaction.Spine * Mix(Bone.Spine, Quaternion.Euler(lean, spineYaw, spineRoll), torsoW) * Quaternion.Euler(runLean, 0f, 0f), kTorso);
+            // Pies plantados: la pelvis (y con ella las piernas) gira hacia donde miran las piernas y la columna lo deshace,
+            // así que del tronco para arriba todo sigue al cuerpo (la mira incluida).
+            plantPelvis = Quaternion.Euler(0f, Mathf.DeltaAngle(yaw, legsYaw), 0f);
+            var pelvisRot = pelvis.localRotation;
+            plantSpine = Quaternion.Inverse(pelvisRot) * Quaternion.Inverse(plantPelvis) * pelvisRot;
+            pelvis.localRotation = plantPelvis * pelvisRot;
+            spine.localRotation = plantSpine * spine.localRotation;
             // La cabeza: casi nivelada y mirando al frente, contra el giro y la caída del tronco; quieto, mira alrededor.
             float headYaw = -(pelvisYaw + spineYaw) + lookYaw + (entry ? entry.GlanceYaw : 0f);
             if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, headYaw, headRoll), torsoW * 0.6f) * Quaternion.Euler(-0.8f * runLean, 0f, 0f), kTorso);
@@ -752,7 +825,10 @@ namespace GTAChiraq
 
             // Pies en el suelo (bordillos, escalones, cuestas): en el suelo y haciendo lo suyo; en el aire, escalando,
             // muerto o en un clip de acción (subir al coche, asesinato), no.
-            footIk?.Apply(grounded && !inAir && !climbing && !dead && !deathClip && !InAction && sitW < 0.01f && !(entry && entry.IsDriving) ? 1f : 0f, dt);
+            // Quieto, además los pies que pisan no se mueven en horizontal (mezclas de clips, girar en el sitio, levantar el
+            // arma): si la pose se les va lejos, dan un paso.
+            footIk?.Apply(grounded && !inAir && !climbing && !dead && !deathClip && !InAction && sitW < 0.01f && !(entry && entry.IsDriving) ? 1f : 0f, dt,
+                lockFeet: speed < LockSpeed && !inCover && !withCar);
 
             // ---------- Brazos: primero la pose de movimiento (FK) y encima el IK de lo que haga con las manos ----------
             // Abriendo o cerrando una puerta con bisagras: la mano del lado del tirador va a él (la muñeca, algo antes).
