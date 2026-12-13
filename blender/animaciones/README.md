@@ -23,4 +23,12 @@ exportar(arm, bpy.data.actions["Walking"], loop=True)  # -> Assets/animations/bl
 
 **Comprobado** (2026-12-13): *Walking* del juego → Blender → JSON → horneado de Unity sale igual que el original (0,05° como mucho, que es el redondeo del `.asset`; la misma zancada, 1,756 m, y la misma fase). En Blender, en la fase del clip el pie izquierdo va delante. Test: `BlenderClipImportTests` (EditMode).
 
+## `arreglos.py` (2026-12-13, fase 2)
+Después de `clips_unity.py`, en sus globales: `exec(open(r"E:/gtachiraq/blender/animaciones/arreglos.py", encoding="utf-8").read())`.
+- **`costura(arm, acción)`**: por hueso, cuánto salta el bucle al volver al principio frente a lo que gira en un fotograma normal.
+- **`resbalon(arm, acción, desde, hasta, pelvis_fija)`**: por pie, lo máximo (m) que se mueve en horizontal mientras pisa (a menos de 3 cm de lo más bajo del clip), en el tramo `desde`–`hasta` (0–1) que usa el juego. Con `pelvis_fija`, como lo pone el juego en los giros y al parar (`PlayerAnimator` quita a la pelvis su desplazamiento horizontal).
+- **`fijar_pies(arm, acción, pelvis_fija)`**: deja la pelvis en su sitio (si se pide) y mantiene los pies donde estaban en el clip con IK de dos huesos (polo calibrado para que la rodilla quede donde la del clip). Mientras pisan, clavados donde pisaron, con 2 fotogramas de transición al despegar; la rotación del pie se conserva. Hornea el resultado en claves de cadera, rodilla y tobillo y quita las ayudas.
+
+**Regla (2026-12-13):** un arreglo de clip se mide **en el juego** antes de darlo por bueno (`AnimationCapturePlayTests.RecordTurns` escribe el resbalón en el log). Que esté bien en Blender no basta: el animador fija la pelvis, gira el cuerpo con la cápsula y mezcla el clip a su manera. En la fase 2, *Running Turn 180* estaba perfecto en Blender y empeoraba en el juego.
+
 **Sin Blender MCP**, igual sin ventana: `blender.exe -b personaje_base.blend --python-expr "exec(open(r'E:/gtachiraq/blender/animaciones/clips_unity.py', encoding='utf-8').read()); ..."`.

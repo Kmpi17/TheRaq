@@ -55,6 +55,8 @@ Petición del usuario (vídeo): corría «demasiado agachado, con zancadas exage
   - *Running Turn 180* (espejado si gira a la izquierda) al pedir lo contrario corriendo.
   - *Left Turn 90* / *Turn 90 Right* al girar más de 35° casi quieto; apuntando, solo las piernas.
 
+  - Desde 2026-12-13, *Left Turn 90* y *Turn 90 Right* vienen de Blender con los pies clavados (`ingame/animaciones/v18_giros_pies_blender/`). **Medido en el juego**, apuntando quieto los pies siguen resbalando 15–18 cm: antes de llegar a 35° el cuerpo entero gira con la cápsula, pies incluidos. Falta que el animador mantenga los pies hasta que empiece el paso. Con teclado, soltar W y pulsar S deja un fotograma sin dirección: salta *Run To Stop* y la media vuelta no llega.
+
   El giro lo hace el cuerpo (`PlayerMovement`). Del clip solo se queda lo que el cuerpo aún no ha girado, como mucho 45°: los pies van un poco por delante o por detrás y lo alcanzan. La entrada y la salida se mezclan en 0,15 s y 0,35 s.
 - **Clips con varios ciclos** (*Jogging* trae 3 y *Swagger Walk* 2): `AnimationBaker.CountCycles` los cuenta y `JointClip.cycles` guarda zancada y fase por ciclo. `JointClip.LoopTime(fase, vuelta)` recorre todos los ciclos sin saltos.
   - **Regla:** en un clip de locomoción nuevo, la fase se pide siempre con `LoopTime`, nunca `fase + phaseOffset`.

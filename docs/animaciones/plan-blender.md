@@ -19,6 +19,13 @@ Petición del usuario: trabajar las animaciones con Keyframe Coach y Blender MCP
 
 ## Fases
 1. **Blender → juego** (hecha, 2026-12-13): `blender/animaciones/clips_unity.py` (importar y exportar sobre el `Esqueleto`) y `BlenderClipImport` en Unity. Ver [`blender/animaciones/README.md`](../../blender/animaciones/README.md).
-2. **Arreglar lo roto**: cerrar los bucles de *Pistol Run*, *Rifle Run* y *Rifle Idle* y fijar los pies en los giros y en *Run To Stop*, con claves en Blender. Se audita y se graban hojas de antes y después en `ingame/animaciones/`.
+2. **Arreglar lo roto** (hecha, 2026-12-13; [`ingame/animaciones/v18_giros_pies_blender/`](../../ingame/animaciones/v18_giros_pies_blender/LEEME.md)). Medido sobre nuestro esqueleto, que es lo que llega al juego:
+   - **Bucles:** el salto de *Pistol Run* y *Rifle Idle* desaparece al hornear a 15 huesos. *Rifle Run* salta 14° en la cadera izquierda, pero no se usa. No se tocan.
+   - ***Run To Stop*:** 4–6 cm, ruido de la medida. No se toca.
+   - **Giros:** *Left Turn 90* y *Turn 90 Right* se arreglan en Blender (`arreglos.py`, `fijar_pies`). Dentro del clip el resbalón pasa de 15–27 cm a 0–2 cm, pero en el juego solo baja el de girar a la izquierda (25 → 16–18 cm). *Running Turn 180* arreglado empeoraba en el juego y se descartó.
+   - **Lo que de verdad hace resbalar en el juego está en el animador, no en los clips:**
+     - Apuntando quieto, el cuerpo entero (pies incluidos) gira con la cápsula hasta llevar 35°, y solo entonces empieza el paso (`PlayerAnimator.UpdateStep`).
+     - La media vuelta fija la pelvis mientras la cápsula hace su propio recorrido.
+     - Con teclado, soltar W y pulsar S deja un fotograma sin dirección: salta *Run To Stop* y no se llega a dar la media vuelta (el grabador gira la cámara para evitarlo).
 3. **Clips nuevos a mano** (bloqueo → intermedios → curvas → pulido): cojera, tirar de la puerta, fumar, apoyarse y hablar (los que el código ya busca por nombre).
 4. **Pulir andar, trotar y esprintar** (realista): peso, bote de la pelvis, y brazos y cabeza que llegan un poco tarde.

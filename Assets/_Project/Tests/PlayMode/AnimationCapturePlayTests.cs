@@ -675,6 +675,102 @@ namespace GTAChiraq.Tests
         }
 
         /// <summary>Gira la cámara del juego a ritmo fijo (para correr en curva).</summary>
+        /// <summary>
+        /// Giros (2026-12-13, fase 2 de animaciones con Blender): girar en el sitio apuntando y media vuelta corriendo, con
+        /// los pies de cerca. Además mide cuánto resbala cada pie mientras pisa (en el mundo, después del animador y del IK
+        /// de pies) y lo escribe en el log: <c>[Grabador] resbalón &lt;acción&gt;: izq … der …</c>.
+        /// <c>-testFilter ...RecordTurns</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordTurns()
+        {
+            yield return Begin();
+            feetShots = true;
+
+            // Apuntando quieto, la cámara gira y el cuerpo la sigue: "Left Turn 90" / "Turn 90 Right" (solo piernas).
+            Equip(ItemCatalog.Pistol);
+            foreach (var (name, rate) in new[] { ("girar_derecha", 120f), ("girar_izquierda", -120f) })
+            {
+                yield return Place(new Vector3(-4f, 0f, -6f));
+                Down(mouse.rightButton);
+                yield return Wait(0.5f);
+                var spinner = new GameObject("GiraCamara").AddComponent<CameraSpinner>();
+                spinner.Camera = followCamera;
+                spinner.Rate = rate;
+                var probe = FootSlideProbe.Attach(player);
+                yield return Record(name, 8, 0.1f);
+                probe.Log(name);
+                Object.Destroy(spinner.gameObject);
+                Object.Destroy(probe);
+                Up(mouse.rightButton);
+                yield return Wait(0.5f);
+            }
+            Equip(null);
+
+            // Corriendo, pedir lo contrario: "Running Turn 180". Se da la vuelta a la cámara con W pulsada: soltar W y
+            // pulsar S deja un fotograma sin dirección y entonces salta "Run To Stop", que no deja empezar el giro.
+            yield return Place(new Vector3(-4f, 0f, -12f));
+            yield return Hold(new ButtonControl[] { keyboard.wKey }, 1f);
+            followCamera.SetYaw(followCamera.Yaw + 180f);
+            var turn = FootSlideProbe.Attach(player);
+            yield return Record("media_vuelta", 8, 0.07f);
+            turn.Log("media_vuelta");
+            Object.Destroy(turn);
+            Up(keyboard.wKey);
+            feetShots = false;
+        }
+
+        /// <summary>
+        /// Mide, cada fotograma después del animador, cuánto se mueve en horizontal cada tobillo mientras pisa (a menos de
+        /// 3 cm de lo más bajo que ha estado). Lo máximo de un apoyo es el resbalón.
+        /// </summary>
+        [DefaultExecutionOrder(10000)]
+        sealed class FootSlideProbe : MonoBehaviour
+        {
+            Transform left, right;
+            readonly System.Collections.Generic.List<Vector3> l = new(), r = new();
+
+            public static FootSlideProbe Attach(GameObject player)
+            {
+                var p = player.AddComponent<FootSlideProbe>();
+                foreach (var t in player.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "TobilloIzq") p.left = t;
+                    else if (t.name == "TobilloDer") p.right = t;
+                }
+                return p;
+            }
+
+            void LateUpdate()
+            {
+                if (!left || !right) return;
+                l.Add(left.position);
+                r.Add(right.position);
+            }
+
+            static float Slide(System.Collections.Generic.List<Vector3> track)
+            {
+                if (track.Count == 0) return 0f;
+                float floor = float.MaxValue;
+                foreach (var p in track) floor = Mathf.Min(floor, p.y);
+                float worst = 0f;
+                Vector3? start = null;
+                foreach (var p in track)
+                {
+                    if (p.y < floor + 0.03f)
+                    {
+                        start ??= p;
+                        var d = p - start.Value;
+                        worst = Mathf.Max(worst, new Vector2(d.x, d.z).magnitude);
+                    }
+                    else start = null;
+                }
+                return worst;
+            }
+
+            public void Log(string action) => Debug.Log($"[Grabador] resbalón {action}: izq {Slide(l):0.000} m, der {Slide(r):0.000} m ({l.Count} fotogramas)");
+        }
+
         sealed class CameraSpinner : MonoBehaviour
         {
             public ThirdPersonCamera Camera;
