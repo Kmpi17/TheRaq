@@ -11,7 +11,8 @@ namespace GTAChiraq
     /// <item><b>Teddy</b> (el mánager): el siguiente encargo de <see cref="MissionCatalog"/> (antes se pedía en el móvil
     /// de la mesita del estudio).</item>
     /// <item><b>Nando</b> (el proveedor): lotes de hierba y de pastillas para vender en tus esquinas
-    /// (<see cref="StreetMath.SupplierPrice"/>); con la policía buscándote no vende.</item>
+    /// (<see cref="StreetMath.SupplierPrice"/>); te compra los paquetes prensados
+    /// (<see cref="StreetMath.PackagePrice"/>). Con la policía buscándote no hay tratos.</item>
     /// <item><b>Mi gente</b>: la crew (<see cref="PlayerCrew"/>): seguidme, esperad aquí, venid, despedir.</item>
     /// <item><b>Esquinas</b>: de quién es cada una y cuáles están atacando (<see cref="TurfSystem"/>).</item>
     /// <item><b>Mensajes</b>: lo que te mandan (<see cref="Send"/>): tu bloque, la crew, Teddy. Los nuevos avisan en
@@ -246,6 +247,17 @@ namespace GTAChiraq
             return $"{SupplierName}: «Te lo he dejado donde siempre». +{StreetMath.SupplierLot} {ItemCatalog.Get(id).Name.ToLowerInvariant()}";
         }
 
+        /// <summary>Le vende al proveedor los paquetes prensados que lleves encima, todos. Devuelve lo que contesta.</summary>
+        public string SellPackages()
+        {
+            var wanted = WantedSystem.Instance;
+            if (wanted && wanted.Level > 0) return $"{SupplierName}: «¿Con la poli detrás de ti? Ni me llames»";
+            int count = inventory ? inventory.Items.Remove(ItemCatalog.Package, inventory.Items.Count(ItemCatalog.Package)) : 0;
+            if (count == 0) return $"{SupplierName}: «¿Qué paquetes? Tráeme alguno»";
+            inventory.AddMoney(count * StreetMath.PackagePrice);
+            return $"{SupplierName}: «Buen material. Mando a uno a por {(count == 1 ? "él" : "ellos")}». +{count * StreetMath.PackagePrice} $";
+        }
+
         void SupplierPage()
         {
             GUILayout.Label($"{SupplierName}, el proveedor", title);
@@ -253,6 +265,8 @@ namespace GTAChiraq
             GUILayout.Space(6f);
             if (Button($"{StreetMath.SupplierLot} bolsitas de hierba — {StreetMath.SupplierPrice(ItemCatalog.Weed)} $")) status = BuyFromSupplier(ItemCatalog.Weed);
             if (Button($"{StreetMath.SupplierLot} pastillas — {StreetMath.SupplierPrice(ItemCatalog.Pills)} $")) status = BuyFromSupplier(ItemCatalog.Pills);
+            int packages = inventory ? inventory.Items.Count(ItemCatalog.Package) : 0;
+            if (packages > 0 && Button($"Vender {packages} {(packages == 1 ? "paquete" : "paquetes")} — {packages * StreetMath.PackagePrice} $")) status = SellPackages();
             if (inventory) GUILayout.Label($"Llevas: {inventory.Items.Count(ItemCatalog.Weed)} de hierba, {inventory.Items.Count(ItemCatalog.Pills)} pastillas · ${inventory.Money}", small);
             Back();
         }

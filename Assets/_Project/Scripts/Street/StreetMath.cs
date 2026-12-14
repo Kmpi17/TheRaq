@@ -51,6 +51,9 @@ namespace GTAChiraq
         /// <summary>Lo que trae el proveedor de una vez.</summary>
         public const int SupplierLot = 10;
 
+        /// <summary>Lo que paga el proveedor por un paquete prensado (los almacenes trap). Es el único que los compra.</summary>
+        public const int PackagePrice = 800;
+
         /// <summary>Lo que te cobra el proveedor por un lote.</summary>
         public static int SupplierPrice(string id) => id switch
         {

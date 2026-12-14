@@ -85,6 +85,22 @@ namespace GTAChiraq.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheSupplier_BuysEveryPackageYouCarry()
+        {
+            var inv = MakeInventory();
+            var phone = player.AddComponent<PlayerPhone>();
+            yield return null;
+            int money = inv.RealMoney;
+            inv.Pickup(ItemCatalog.Package, 1);
+            inv.Pickup(ItemCatalog.Package, 1);
+            phone.SellPackages();
+            Assert.AreEqual(money + 1600, inv.RealMoney);
+            Assert.IsFalse(inv.Items.Has(ItemCatalog.Package));
+            phone.SellPackages();
+            Assert.AreEqual(money + 1600, inv.RealMoney, "sin paquetes no hay dinero");
+        }
+
+        [UnityTest]
         public IEnumerator UsingAPackage_OpensIt()
         {
             var inv = MakeInventory();

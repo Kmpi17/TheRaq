@@ -99,6 +99,8 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(0, MarketMath.Offer(BuyerKind.Pawn, weed), "la casa de empeños no compra género");
             Assert.Greater(MarketMath.Offer(BuyerKind.Fence, weed), 0);
             Assert.AreEqual(0, MarketMath.Offer(BuyerKind.Fence, ItemCatalog.Get(ItemCatalog.CashStack)), "el fajo no se vende: es dinero");
+            foreach (BuyerKind buyer in System.Enum.GetValues(typeof(BuyerKind)))
+                Assert.AreEqual(0, MarketMath.Offer(buyer, ItemCatalog.Get(ItemCatalog.Package)), $"{buyer}: los paquetes son cosa del proveedor");
             Assert.AreEqual(MarketMath.Offer(BuyerKind.Fence, watch) * 3, MarketMath.StackOffer(BuyerKind.Fence, watch, 3));
             Assert.Less(MarketMath.Offer(BuyerKind.Fence, watch, 0.7f), fence, "de mal humor ofrece menos");
         }

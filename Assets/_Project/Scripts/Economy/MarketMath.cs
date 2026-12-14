@@ -47,6 +47,7 @@ namespace GTAChiraq
         public static float Share(BuyerKind buyer, ItemDef def)
         {
             if (def == null || def.Id == ItemCatalog.CashStack) return 0f; // el fajo ya es dinero
+            if (def.Id == ItemCatalog.Package) return 0f; // los paquetes prensados solo los compra el proveedor (StreetMath.PackagePrice)
             switch (buyer)
             {
                 case BuyerKind.Pawn:
