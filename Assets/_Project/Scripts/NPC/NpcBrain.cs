@@ -60,7 +60,7 @@ namespace GTAChiraq
         public int PunchCount { get; private set; }
         const float NpcPunchSeconds = 0.35f;
         public bool PistolOut => Armed && pistolModel && pistolModel.activeSelf;
-        public NpcActivity Activity => spot ? spot.Activity : NpcActivity.Hangout;
+        public NpcActivity Activity => spot ? spot.Activity : trapQueue ? NpcActivity.Wait : NpcActivity.Hangout;
         public bool AtSpot => Current == State.AtSpot;
         public bool Cowering => Current == State.Cower;
         public Vector3 Velocity => agent && agent.enabled ? agent.velocity : Vector3.zero;
@@ -201,6 +201,7 @@ namespace GTAChiraq
                 else if (Current == State.Evade) EvadeFace(); // NpcBrain.Vehicles.cs
                 else if (Current is State.Stare or State.Confront or State.HeldUp && player) Face(player.position, 360f);
                 else if (Current is State.Hold or State.Investigate) HouseFace(); // NpcBrain.TrapHouse.cs
+                else if (Current == State.AtSpot && trapQueue) CustomerFace(); // NpcBrain.TrapCustomer.cs
                 else if (Current == State.AtSpot && spot) Face(transform.position + (AtWorkStop ? WorkStop.forward : spot.FacingFrom(slot)), 180f);
             }
             PunchExtend = Mathf.Sin(Mathf.Clamp01((now - punchStart) / 0.35f) * Mathf.PI);
@@ -241,6 +242,7 @@ namespace GTAChiraq
             }
             if (ThreatPerception(now)) return; // NpcBrain.Threat.cs: le apuntan
             if (StreetThink(now)) return; // NpcBrain.Street.cs: cliente de una esquina o de la crew
+            if (CustomerThink(now)) return; // NpcBrain.TrapCustomer.cs: cliente de la ventanilla de un piso trap
             if (HouseThink(now)) return;  // NpcBrain.TrapHouse.cs: la gente de una trap house, en su puesto
             if (NpcAlerts.Heard(transform.position, 0.5f, gameObject, out var alert)) React(alert);
             if (Role == NpcRole.Gang) GangPerception(now);
@@ -576,6 +578,7 @@ namespace GTAChiraq
             Current = State.Flee;
             stateUntil = Time.time + 12f;
             agent.speed = runSpeed + Random.Range(-0.3f, 0.4f);
+            if (CustomerFlee(from)) return; // NpcBrain.TrapCustomer.cs: a la escalera, o al suelo
             // Civiles: primero un refugio a cubierto lejos del peligro (NpcBrain.Squad.cs).
             if (TryShelter(from))
             {
@@ -599,6 +602,11 @@ namespace GTAChiraq
         void Leave()
         {
             ReleaseSpot();
+            if (trapQueue)
+            {
+                CustomerGoHome(); // NpcBrain.TrapCustomer.cs
+                return;
+            }
             Current = State.Leave;
             if (agent.enabled) agent.speed = walkSpeed;
             var from = player ? player.position : transform.position;

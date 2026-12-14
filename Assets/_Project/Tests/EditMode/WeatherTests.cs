@@ -26,6 +26,19 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void FlickeringBulb_IsMostlyFine_AndNeverLeavesTheRoomBlack()
+        {
+            int low = 0;
+            for (int i = 0; i < 6000; i++) // 100 s a 60 fps
+            {
+                float level = LightFlicker.Level(i / 60f);
+                Assert.That(level, Is.InRange(LightFlicker.Lowest, 1f));
+                if (level < 1f) low++;
+            }
+            Assert.That(low, Is.InRange(120, 2400), "parpadea, pero casi siempre alumbra");
+        }
+
+        [Test]
         public void StreetLamp_SavedSwitchedOff_LightsUpAtNight()
         {
             // El generador apaga las farolas antes de guardar la escena; clonar guarda y recupera lo mismo que la escena.

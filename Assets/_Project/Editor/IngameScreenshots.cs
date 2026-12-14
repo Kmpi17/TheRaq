@@ -285,6 +285,7 @@ namespace GTAChiraq.Editor
                     yield return (tag + "_2_puerta", P(1.4f, 1.6f, -1.2f), P(0f, 1.1f, 1.9f));
                     var hall = flat.Spaces[0];
                     yield return (tag + "_3_pasillo_interior", P(0f, 1.7f, hall.yMin + 0.5f), P(0f, 1.2f, hall.yMax));
+                    if (flat.Kind == TrapFlatKind.Activity) yield return (tag + "_3_puesto_venta", P(-0.9f, 1.8f, hall.yMin + 4.2f), P(0.9f, 0.8f, hall.yMin + 0.4f));
                     int view = 4;
                     foreach (var space in flat.Spaces.Skip(1))
                     {

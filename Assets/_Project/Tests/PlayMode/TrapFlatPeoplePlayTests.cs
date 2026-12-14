@@ -203,6 +203,45 @@ namespace GTAChiraq.Tests
             Assert.IsTrue(hid, "ningún trabajador desarmado se esconde en el piso");
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator HatchCustomersQueueBuyAndLeave_RunFromShots_AndStayAwayFromALootedFlat()
+        {
+            yield return Load();
+            var house = Flats().Single(f => f.GetComponent<TrapFlat>().Kind == TrapFlatKind.Activity);
+            var queue = house.GetComponent<TrapCustomers>();
+            SetState(new[] { house }, TrapState.Discovered);
+            // Al fondo del pasillo del edificio, lejos de la escalera: ni estorba ni se mete en la cola.
+            Place(house.transform.TransformPoint(new Vector3(11.5f, 0.05f, 0f)));
+
+            yield return Until(() => queue.Customers.Any(c => c.BuyingAtHatch), 40f);
+            Assert.IsTrue(ok, "nadie llega a comprar");
+            var first = queue.Customers.First(c => c.BuyingAtHatch);
+            yield return Until(() => !first, 40f);
+            Assert.IsTrue(ok, "el primero no se va por la escalera");
+
+            yield return Until(() => queue.Customers.Any(c => c.InTrapQueue), 45f);
+            Assert.IsTrue(ok, "no llega otro");
+            Assert.LessOrEqual(queue.Customers.Count, 3);
+            var scared = queue.Customers.ToList();
+            NpcAlerts.Gunshot(player.transform.position, player, null);
+            yield return Wait(1.5f);
+            foreach (var c in scared) Assert.IsTrue(!c || c.Current is NpcBrain.State.Flee or NpcBrain.State.Cower, $"con un tiro: {(c ? c.Current : default)}");
+            for (float t = 0f; t < 35f; t += Time.deltaTime)
+            {
+                Assert.IsTrue(queue.Customers.All(scared.Contains), "llega gente con la alarma");
+                yield return null;
+            }
+
+            yield return Until(() => !house.Alerted && queue.Customers.Count == 0, 60f);
+            Assert.IsTrue(ok, "tras la alarma, los agachados no se van");
+            SetState(new[] { house }, TrapState.Looted);
+            for (float t = 0f; t < 45f; t += Time.deltaTime)
+            {
+                Assert.AreEqual(0, queue.Customers.Count, "llega gente a un piso saqueado");
+                yield return null;
+            }
+        }
+
         static NpcSpot PostOf(TrapHouse house, NpcBrain o) => house.Posts.Single(p => p.name == "Puesto_" + o.HouseRole);
 
         static bool Near(NpcBrain o, Transform t)

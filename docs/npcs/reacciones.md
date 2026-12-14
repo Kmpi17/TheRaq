@@ -35,6 +35,11 @@ El fallo: los de dentro usaban la percepción de calle (encararse → ir hacia t
 - **Alarma**: dejan el trabajo en 0.4–1.2 s; uno o dos van a mirar y el resto aguanta en su puesto. Al acabar, vuelven a lo suyo.
 - **Si te ven dentro**: el armado pelea con la misma correa. El desarmado que huye se esconde en otro cuarto del piso y se agacha; no sale al pasillo del edificio (vale para todos los de los pisos; en las casas de la calle pueden huir fuera, como antes).
 
+### Los clientes de la ventanilla (2026-12-14)
+- **Tranquilos**: suben por la escalera, hacen cola, compran unos segundos y se van. Contigo en el pasillo siguen comprando y te miran; si les apuntas, reaccionan como cualquiera en la calle.
+- **Tiros o alarma**: corren a la escalera. El que tiene el peligro a menos de 2.5 m o en medio del camino se agacha y se queda hasta que pasa.
+- **Durante la alarma no llega nadie**; tampoco con el piso saqueado, rehaciéndose o sin vendedor.
+
 ## Peatones y coches (`NpcBrain.Vehicles.cs`, `NpcMath.Evade`)
 Antes, a 110 km/h reaccionaban a 40 m (horizonte fijo de 1.3 s). Ahora se mira la trayectoria (`NpcMath.CarApproach`: tiempo al punto más cercano y a cuánto pasa), la distancia (nada a más de 28 m), un tiempo de reacción por persona (0.12–0.4 s) y si hay algo sólido entre medias:
 - pasa a más de 2.6 m → nada; pasa cerca sin dar → se echa atrás si ya está encima;

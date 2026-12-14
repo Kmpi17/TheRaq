@@ -114,6 +114,42 @@ namespace GTAChiraq.Tests
         }
 
         /// <summary>
+        /// Los cuatro pisos trap por dentro, de noche y con su gente (2026-12-14), contra la calle de noche: en el cuarto
+        /// más grande y en la puerta del pasillo del piso. Las luces con sombras son lo que más podría pesar.
+        /// </summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator MeasureTrapFlats()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            string outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "rendimiento", folder);
+            Directory.CreateDirectory(outDir);
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            player = GameObject.FindWithTag("Player");
+            var health = player.GetComponent<Health>();
+            health.Damaged += _ => health.Heal(1000f); // le ven dentro: que no le maten a mitad
+            weather = Object.FindAnyObjectByType<WeatherSystem>();
+            population = Object.FindAnyObjectByType<NpcPopulation>();
+            weather.ForceWeather(Weather.Nublado, 0f, instant: true);
+            weather.SetHour(23f);
+            player.GetComponent<PlayerMovement>().enabled = false;
+            var cc = player.GetComponent<CharacterController>();
+            yield return Segment("noche_calle_inicio", 10f, cc, t => new Vector3(-10f, 0.2f, -71.5f));
+            yield return Segment("noche_calle_avenida", 10f, cc, t => new Vector3(110f, 0.2f, 0f));
+            foreach (var flat in Object.FindObjectsByType<TrapFlat>(FindObjectsSortMode.None).OrderBy(f => f.Kind))
+            {
+                var big = flat.Spaces.Skip(1).OrderByDescending(r => r.width * r.height).First().center;
+                var hall = flat.transform.TransformPoint(new Vector3(0f, 0.05f, flat.Spaces[0].yMin + 1.5f));
+                var room = flat.transform.TransformPoint(new Vector3(big.x, 0.05f, big.y));
+                yield return Segment($"piso_{flat.Kind}_pasillo", 8f, cc, t => hall);
+                yield return Segment($"piso_{flat.Kind}_cuarto_grande", 8f, cc, t => room);
+            }
+            File.WriteAllText(Path.Combine(outDir, "informe_pisos.txt"), report.ToString());
+        }
+
+        /// <summary>
         /// Graba con el Profiler unos segundos en sitios típicos (a pie con gente, en coche, de noche) y guarda los
         /// .raw en ingame/rendimiento/&lt;GTACHIRAQ_CAPTURA&gt;/perfil_*.raw. Luego <c>GTAChiraq.Editor.ProfileDump.Dump</c>
         /// los vuelca a texto: qué se lleva el tiempo y qué genera basura, función a función.

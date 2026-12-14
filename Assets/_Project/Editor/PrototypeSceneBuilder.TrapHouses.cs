@@ -744,6 +744,7 @@ namespace GTAChiraq.Editor
                 Box("Cerrojo", leaf, new Vector3(-flatHinge * 0.45f, 1.3f - i * 0.15f, -0.05f), new Vector3(0.07f, 0.04f, 0.03f), m.Steel, collider: false);
             Primitive(PrimitiveType.Cylinder, "Mirilla", leaf, new Vector3(0f, 1.55f, -0.05f), new Vector3(0.03f, 0.02f, 0.03f), m.Steel, keepCollider: false)
                 .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            if (kind == TrapFlatKind.Activity) ActivityHatch(leaf, m);
             var breach = doorGo.gameObject.AddComponent<BreachDoor>();
             breach.Configure(flatHingeT, InwardSwing(flatHinge, FlatDoorSwing), house, TrapHouseMath.DoorKicks(tier), root.TransformDirection(Vector3.back), 2.2f);
             Box("LuzBajoPuerta", corridor, new Vector3(0f, 0.01f, CW - 0.02f), new Vector3(1.1f, 0.015f, 0.04f), EmissiveMat("LuzBajoPuerta", new Color(0.6f, 0.3f, 1f), 3f), collider: false);
@@ -754,6 +755,9 @@ namespace GTAChiraq.Editor
             var flat = BuildFlat(root, house, kind, tier, m, rng);
             house.Configure(spec.Id, spec.Name, TrapKind.Apartment, tier, spec.Faction, new Vector3(0f, H / 2f, (FlatZ0 + FlatZ1) / 2f), new Vector3(2f * FlatHalfX, H + 0.3f, FlatZ1 - FlatZ0),
                 streetEntrance, flat.Posts.ToArray(), flat.Roles.ToArray(), flat.Loot.ToArray(), breach);
+            if (kind == TrapFlatKind.Activity) // los clientes: de la escalera a la ventanilla, con la cola pegada a la pared
+                root.gameObject.AddComponent<TrapCustomers>().Configure(new Vector3(-CL + 0.8f, 0f, 0f), new Vector3(0f, 1.2f, CW),
+                    new[] { new Vector3(0f, 0f, 0.8f), new Vector3(1.35f, 0f, 1f), new Vector3(2.5f, 0f, 1f) });
             root.gameObject.AddComponent<IndoorVolume>().Configure(new Vector3(0f, H / 2f, (FlatZ1 - CW) / 2f), new Vector3(2f * CL + 0.4f, H + 0.6f, FlatZ1 + CW + 0.4f));
             return arrival;
         }

@@ -56,7 +56,7 @@ namespace GTAChiraq.Editor
             public Material WindowCover;
         }
 
-        enum FlatLamp { Bulb, Tube }
+        enum FlatLamp { Bulb, Tube, Shade }
 
         /// <summary>
         /// Un piso a medio construir: lo que recibe cada tipo para poner sus cuartos. Las coordenadas son las del plano
@@ -355,8 +355,21 @@ namespace GTAChiraq.Editor
         static Light FlatCeilingLight(FlatBuild f, float x, float z, FlatLamp lamp, Color color, float intensity, bool tubeAlongZ = false)
         {
             var node = Node(f.Content, "LuzPrincipal", f.P(x, 0f, z), tubeAlongZ ? 0f : 90f);
+            FlatLampBody(f, node, lamp, color);
+            return FlatMainLight(node, color, intensity);
+        }
+
+        /// <summary>La lámpara sola (bombilla desnuda, tubo o pantalla de tela), colgada del techo, sin luz y sin dar sombra.</summary>
+        static void FlatLampBody(FlatBuild f, Transform node, FlatLamp lamp, Color color)
+        {
             string tone = ColorUtility.ToHtmlStringRGB(color);
-            if (lamp == FlatLamp.Bulb)
+            if (lamp == FlatLamp.Shade)
+            {
+                const float shadeY = FlatLampY + 0.4f;
+                NoShadow(Strut("Cable", node, new Vector3(0f, FlatH, 0f), new Vector3(0f, shadeY, 0f), 0.02f, f.M.Black));
+                NoShadow(Primitive(PrimitiveType.Cylinder, "PantallaTecho", node, new Vector3(0f, shadeY, 0f), new Vector3(0.5f, 0.12f, 0.5f), GlowMat($"PantallaTecho_{tone}", color * 0.75f), keepCollider: false));
+            }
+            else if (lamp == FlatLamp.Bulb)
             {
                 const float bulbY = FlatLampY + 0.35f;
                 NoShadow(Strut("Cable", node, new Vector3(0f, FlatH, 0f), new Vector3(0f, bulbY + 0.05f, 0f), 0.012f, f.M.Black));
@@ -370,7 +383,6 @@ namespace GTAChiraq.Editor
                 NoShadow(Box("Regleta", node, new Vector3(0f, tubeY + 0.06f, 0f), new Vector3(0.2f, 0.05f, 1.3f), f.M.Steel, collider: false));
                 NoShadow(Box("Tubo", node, new Vector3(0f, tubeY, 0f), new Vector3(0.07f, 0.07f, 1.2f), GlowMat($"TuboPiso_{tone}", color), collider: false));
             }
-            return FlatMainLight(node, color, intensity);
         }
 
         /// <summary>

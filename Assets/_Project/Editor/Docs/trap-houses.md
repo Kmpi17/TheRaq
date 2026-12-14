@@ -47,11 +47,15 @@ Petición del usuario (2026-12-01): casas con variedad, que se pueda subir arrib
 | 3D | Actividad (`Activity`) | 2 | `.TrapFlatActivity.cs` | 2+3 | 4–5 y 5–6 | sí |
 | 2C | Almacén (`Warehouse`) | 3 | `.TrapFlatWarehouse.cs` | 2+3 | 1–2, 4–5 y 5–6 | sí |
 
-- **Cada tipo** tiene en su archivo `<Tipo>FlatLayout` (un `FlatLayout`: espejo, cuartos unidos, pasos, vanos corridos, pintura, suelo y con qué se tapan las ventanas) y `Furnish<Tipo>Flat(FlatBuild f)`, que pone lo suyo. De momento llevan lo mínimo: las luces, dos puestos (guardia y jefe) y dos sitios que registrar, con las piezas recicladas de los estilos (habitado y okupa → vivienda, laboratorio → cuarto de preparar, almacén → almacén).
+- **Cada tipo** tiene en su archivo `<Tipo>FlatLayout` (un `FlatLayout`: espejo, cuartos unidos, pasos, vanos corridos, pintura, suelo y con qué se tapan las ventanas) y `Furnish<Tipo>Flat(FlatBuild f)`, que pone lo suyo. Ningún mueble se repite entre tipos:
+  - **plantación**: dos naves de cultivo, secado y cuarto de los que cuidan;
+  - **almacén** (2026-12-14): estanterías de paquetes (2+3), empaquetado (5), carga con palets y bolsas (4), descanso (1) y jefe (6). Los muebles no dejan rincones de menos de 1.4 m: la malla no entra y la prueba falla;
+  - **vivienda** (2026-12-14): salón (2+3), cocina (1), baño (4), dormitorio con la caja en la cómoda (5) y cuarto de los niños (6, siempre vacío). Deteriorada: bombillas desnudas, la del baño fundida (queda el aplique), la de los niños parpadea (`LightFlicker`), colchones en el suelo, ladrillo visto y humedad;
+  - **actividad** (2026-12-14): puesto de venta detrás de la puerta, en el lado al que no se abre la hoja, preparar (1), sala de estar con LED, tele y billar (2+3), vigilancia (4), colchones (5) y jefe (6). La hoja lleva ventanilla (`ActivityHatch`) y el piso, `TrapCustomers` con la escalera, la ventanilla y los sitios de la cola.
 - **`FlatBuild`**: se escribe siempre en las coordenadas del plano (cuartos 1–3 en x negativa, 4–6 en x positiva) y `f.P`, `f.Yaw` y `f.Dir` las llevan al espejo. `FlatRoom(n)` da el rectángulo de un cuarto. Todo cuelga de `f.Content`; puestos con `f.Post` (con recorrido de trabajo, `f.WorkPost` y sus paradas `(x, z, yaw)`; el orden importa, ver `Scripts/TrapHouses/README.md`) y sitios que registrar con `f.Search`.
 - **Vivienda limpia o deteriorada** (`f.Worn`): mitad y mitad al azar cada vez que se genera la escena. `-vivienda limpia` o `-vivienda deteriorada` en la línea de órdenes la fuerza.
 - **Luz** (regla de `docs/estructuras/reglas.md`):
-  - principal: `FlatRoomLight(f, cuarto, FlatLamp.Bulb | Tube, color)`, `FlatHallLights` o `FlatCeilingLight` en cualquier punto. Es puntual, con sombras, a 1.95 m del suelo (más arriba quema el techo) y con su bombilla o tubo colgado encima;
+  - principal: `FlatRoomLight(f, cuarto, FlatLamp.Bulb | Tube | Shade, color)`, `FlatHallLights` o `FlatCeilingLight` en cualquier punto. Es puntual, con sombras, a 1.95 m del suelo (más arriba quema el techo) y con su bombilla, tubo o pantalla colgado encima (`FlatLampBody`, la lámpara sola, sin luz);
   - pequeña: `FlatSmallLight(f, punto, color, intensidad, alcance)`, sin sombras. Recorta el alcance para que no salga de su cuarto. Va a menos de 0.6 m de una pieza que brille;
   - lo que brilla se hace con `GlowMat` (base negra y brillo por debajo de 1): con `EmissiveMat`, la luz de al lado lo dejaba blanco;
   - dentro de un piso o de su pasillo `WeatherSystem` apaga el sol (`TrapFlat.AnyAround`): Forward+ no hace caso de la máscara de capas de las luces y el sol teñía las paredes;
@@ -60,6 +64,7 @@ Petición del usuario (2026-12-01): casas con variedad, que se pueda subir arrib
 - **Muebles y malla**: `SealFurniture` marca como no transitable todo collider de `f.Content`. El agente sube escalones de 0.75 m (`agentClimb`), así que una mesa o una caja fuerte eran un escalón y el camino pasaba por encima (el atasco de `MesaCocina`).
 - **Suelo** con `TexturedBox`: en una caja normal la baldosa se estiraba a todo el piso y salían bandas borrosas.
 - **`TrapFlat`** (componente junto a la `TrapHouse`): tipo, acabado, cuartos, espacios y pasos en coordenadas locales; lo usan las pruebas y las capturas.
+- **Rendimiento** (2026-12-14, 23:00, con su gente, batchmode): 4.3–4.5 ms por fotograma en los cuatro pisos, igual que la calle (4.4–4.5). No hace falta recortar luces (`ingame/rendimiento/v08_pisos_por_tipos/`).
 
 ## Perista y trasteros
 - `BuildUnderworld` (después de `BuildExpressway`): el perista en la entrada del desguace (−181, 0, −334.6) con `BuyerCounter` (Fence) y `MapBlip`.

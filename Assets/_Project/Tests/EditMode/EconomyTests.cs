@@ -9,6 +9,14 @@ namespace GTAChiraq.Tests
     /// </summary>
     public class EconomyTests
     {
+        [TestCase(-2f, 0f, true)]   // pegado
+        [TestCase(-6f, 0.5f, true)] // en medio del camino a la salida
+        [TestCase(-6f, 3f, false)]  // en el camino, pero se pasa por el lado
+        [TestCase(6f, 0f, false)]   // por detrás: a correr
+        [TestCase(-20f, 0f, false)] // más allá de la salida
+        public void HatchCustomer_CowersOnlyWithTheDangerOnTopOrInTheWay(float x, float z, bool cowers)
+            => Assert.AreEqual(cowers, TrapHouseMath.CustomerCowers(Vector3.zero, new Vector3(x, 0f, z), new Vector3(-12f, 0f, 0f)));
+
         [Test]
         public void TrapLoot_HasLoosePieces_HousesDoNot()
         {

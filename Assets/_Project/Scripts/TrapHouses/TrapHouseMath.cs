@@ -69,6 +69,20 @@ namespace GTAChiraq
         public const float RecoverSeconds = 600f;
         /// <summary>Se da por saqueada cuando queda menos de esta parte de lo que valía.</summary>
         public const float LootedFraction = 0.3f;
+        /// <summary>Clientes de la ventanilla: cada cuánto llega uno, cuánto tarda el primero y cuánto compra cada uno (s).</summary>
+        public const float CustomerGapMin = 20f, CustomerGapMax = 40f, CustomerFirst = 3f, CustomerBuyMin = 10f, CustomerBuyMax = 20f;
+
+        /// <summary>¿Se agacha el cliente en vez de correr a la salida? Con el peligro pegado, o en medio del camino.</summary>
+        public static bool CustomerCowers(Vector3 me, Vector3 danger, Vector3 exit)
+        {
+            var toDanger = danger - me;
+            var toExit = exit - me;
+            toDanger.y = toExit.y = 0f;
+            if (toDanger.magnitude < 2.5f) return true;
+            float along = Vector3.Dot(toDanger, toExit.normalized);
+            return along > 0f && along < toExit.magnitude && (toDanger - toExit.normalized * along).magnitude < 1.5f;
+        }
+
         /// <summary>Distancias para sacar y quitar a la gente de la casa.</summary>
         public const float SpawnRange = 55f, DespawnRange = 85f;
         /// <summary>Se descubre al acercarse a la puerta a esta distancia (y viéndola).</summary>

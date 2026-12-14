@@ -95,7 +95,7 @@ namespace GTAChiraq.Tests
 
         /// <summary>Los pisos ya amueblados: un puesto por persona y los sitios con los que sale su valor. Cada tipo entra al montarlo.</summary>
         [UnityTest]
-        public IEnumerator FurnishedFlatHasAPostPerPersonAndItsLootSpots([Values(TrapFlatKind.Grow)] TrapFlatKind kind)
+        public IEnumerator FurnishedFlatHasAPostPerPersonAndItsLootSpots([Values] TrapFlatKind kind)
         {
             yield return LoadScene();
             var flat = Flats().Single(f => f.Kind == kind);
