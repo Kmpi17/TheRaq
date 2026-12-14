@@ -43,7 +43,8 @@ namespace GTAChiraq
             if (o != null)
                 foreach (ClothingSlot slot in System.Enum.GetValues(typeof(ClothingSlot)))
                     h += Lines(o, slot, perLine) * rowH + 6f;
-            var area = new Rect(Screen.width - w - 30f, Mathf.Max(10f, (Screen.height - h) / 2f), w, h);
+            UiTheme.Fit(h);
+            var area = new Rect(UiTheme.ScreenW - w - 30f, Mathf.Max(10f, (UiTheme.ScreenH - h) / 2f), w, h);
             GUI.Box(area, GUIContent.none);
             GUI.Label(new Rect(area.x + 14, area.y + 8, w - 28, 30), "ARMARIO", Title);
             if (o == null)
@@ -52,7 +53,7 @@ namespace GTAChiraq
                 return;
             }
 
-            var small = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true };
+            var small = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
             float y = area.y + 46f;
             foreach (ClothingSlot slot in System.Enum.GetValues(typeof(ClothingSlot)))
             {
@@ -73,6 +74,7 @@ namespace GTAChiraq
                     var r = Cell();
                     if (GUI.Toggle(r, current == def.Id, GUIContent.none, GUI.skin.button) && current != def.Id) o.Equip(def.Id);
                     Swatch(new Rect(r.x + 6, r.y + 6, 16, 16), def.Color);
+                    small.normal.textColor = current == def.Id ? UiKit.Asphalt : UiTheme.TextColor;
                     GUI.Label(new Rect(r.x + 4, r.y + 22, r.width - 8, r.height - 24), def.Name, small);
                 }
                 y += Lines(o, slot, perLine) * rowH + 6f;

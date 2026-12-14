@@ -26,6 +26,23 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void StreetLamp_SavedSwitchedOff_LightsUpAtNight()
+        {
+            // El generador apaga las farolas antes de guardar la escena; clonar guarda y recupera lo mismo que la escena.
+            var lamp = new GameObject("Farola").AddComponent<Light>();
+            lamp.intensity = 4f;
+            var night = lamp.gameObject.AddComponent<NightLight>();
+            night.Apply(0f);
+            Assert.IsFalse(lamp.enabled, "de día, apagada");
+            var loaded = Object.Instantiate(night);
+            loaded.Apply(1f);
+            Assert.Greater(loaded.GetComponent<Light>().intensity, 4f, "de noche alumbra más que la intensidad puesta");
+            Assert.IsTrue(loaded.GetComponent<Light>().enabled);
+            Object.DestroyImmediate(lamp.gameObject);
+            Object.DestroyImmediate(loaded.gameObject);
+        }
+
+        [Test]
         public void NoonWithoutWeather_IsTheOriginalDayLook()
         {
             var look = DayCycleMath.Look(12f, 0f, 0f);

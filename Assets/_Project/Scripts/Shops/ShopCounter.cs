@@ -19,8 +19,7 @@ namespace GTAChiraq
         [SerializeField] ShopRobbery robbery;   // solo la tienda de licores
 
         List<ShopItem> items;
-        Vector2 scroll;
-        bool selling;
+        ShopView view;
         string feedback;
         float feedbackUntil;
         PlayerInventory inventory;
@@ -71,9 +70,8 @@ namespace GTAChiraq
             items ??= ShopCatalog.Stock(stock);
             inventory = User.GetComponent<PlayerInventory>();
             outfit = User.GetComponent<PlayerOutfit>();
-            selling = false;
-            scroll = Vector2.zero;
             feedback = null;
+            if (inventory) view = new ShopView(this);
         }
 
         /// <summary>Compra un artículo. Devuelve null si ha ido bien o el motivo si no (también para los tests).</summary>
@@ -119,87 +117,33 @@ namespace GTAChiraq
             feedbackUntil = Time.unscaledTime + 2.5f;
         }
 
-        protected override void DrawPanel()
+        // ---------- Lo que usa el panel (ShopView) ----------
+
+        public PlayerInventory Customer => inventory;
+        public IReadOnlyList<ShopItem> Goods => items;
+        public string Feedback => Time.unscaledTime < feedbackUntil ? feedback : null;
+        public bool Owns(ShopItem item) => item.Clothing && outfit && outfit.Outfit.Owns(item.Id);
+        public bool Wears(ShopItem item) => Owns(item) && outfit.Outfit.Equipped(ClothingCatalog.Get(item.Id).Slot) == item.Id;
+
+        public void Wear(ShopItem item)
         {
-            if (!inventory) return;
-            const float w = 520f, rowH = 34f;
-            float listH = Mathf.Min(420f, (selling ? inventory.Items.SlotCount : items.Count) * rowH + 8f);
-            float h = 130f + listH;
-            var area = new Rect(Screen.width - w - 30f, Mathf.Max(10f, (Screen.height - h) / 2f), w, h);
-            Swatch(area, new Color(0.06f, 0.06f, 0.07f, 0.95f)); // fondo opaco: en la calle detrás hay persianas blancas y carteles
-            GUI.Box(area, GUIContent.none);
-            GUI.Label(new Rect(area.x + 14, area.y + 8, w - 28, 30), shopName.ToUpperInvariant(), Title);
-            GUI.Label(new Rect(area.x + 14, area.y + 36, w - 28, 22), $"Llevas ${inventory.Money}", new GUIStyle(Text) { normal = { textColor = new Color(0.5f, 0.95f, 0.5f) } });
-
-            float y = area.y + 62f;
-            if (stock == ShopStock.Pawn)
-            {
-                if (GUI.Toggle(new Rect(area.x + 14, y, 110, 24), !selling, "Comprar", GUI.skin.button)) selling = false;
-                if (GUI.Toggle(new Rect(area.x + 130, y, 110, 24), selling, "Vender", GUI.skin.button)) selling = true;
-                y += 30f;
-            }
-
-            var view = new Rect(area.x + 10, y, w - 20, listH);
-            float contentH = (selling ? inventory.Items.SlotCount : items.Count) * rowH;
-            scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, w - 40, contentH));
-            if (selling) DrawSell(w - 40, rowH);
-            else DrawBuy(w - 40, rowH);
-            GUI.EndScrollView();
-
-            string bottom = Time.unscaledTime < feedbackUntil && feedback != null ? feedback : "Haz clic para comprar.   F / Esc: salir";
-            GUI.Label(new Rect(area.x + 14, area.yMax - 30, w - 28, 24), bottom, Text);
+            if (Owns(item)) outfit.Outfit.Equip(item.Id);
         }
 
-        void DrawBuy(float width, float rowH)
+        public void Purchase(ShopItem item) => Say(Buy(item, inventory, outfit) ?? $"Comprado: {item.Name}");
+
+        public void Sell(int slot)
         {
-            var small = new GUIStyle(Text) { fontSize = 13 };
-            for (int i = 0; i < items.Count; i++)
-            {
-                var it = items[i];
-                var row = new Rect(0, i * rowH, width, rowH - 4);
-                bool owned = it.Clothing && outfit && outfit.Outfit.Owns(it.Id);
-                Color swatch = it.Clothing ? ClothingCatalog.Get(it.Id).Color : ItemCatalog.Get(it.Id)?.Color ?? Color.gray;
-                Swatch(new Rect(row.x + 4, row.y + 6, 18, 18), swatch);
-                string name = it.Name + (ShopCatalog.UnitsPerPurchase(it.Id) > 1 ? $" (×{ShopCatalog.UnitsPerPurchase(it.Id)})" : "");
-                if (!it.Clothing && inventory.Items.Count(it.Id) > 0) name += $"   — llevas {inventory.Items.Count(it.Id)}";
-                GUI.Label(new Rect(row.x + 30, row.y + 4, width - 170, rowH), name, small);
-                var buy = new Rect(row.xMax - 130, row.y, 126, rowH - 6);
-                if (owned)
-                {
-                    if (GUI.Button(buy, outfit.Outfit.Equipped(ClothingCatalog.Get(it.Id).Slot) == it.Id ? "La llevas" : "Ponérsela"))
-                        outfit.Outfit.Equip(it.Id);
-                }
-                else if (GUI.Button(buy, $"${it.Price}"))
-                {
-                    var why = Buy(it, inventory, outfit);
-                    Say(why ?? $"Comprado: {it.Name}");
-                }
-            }
+            int got = SellOne(slot, inventory);
+            Say(got > 0 ? $"Vendido por {UiKit.Dollars(got)}" : "No lo quieren");
         }
 
-        void DrawSell(float width, float rowH)
+        protected override void OnClosed()
         {
-            var small = new GUIStyle(Text) { fontSize = 13 };
-            for (int slot = 0; slot < inventory.Items.SlotCount; slot++)
-            {
-                var row = new Rect(0, slot * rowH, width, rowH - 4);
-                var st = inventory.Items[slot];
-                if (st.IsEmpty)
-                {
-                    GUI.Label(new Rect(row.x + 30, row.y + 4, width - 170, rowH), "—", small);
-                    continue;
-                }
-                Swatch(new Rect(row.x + 4, row.y + 6, 18, 18), st.Def.Color);
-                GUI.Label(new Rect(row.x + 30, row.y + 4, width - 170, rowH), $"{st.Def.Name} ×{st.Count}", small);
-                int price = ShopCatalog.SellPrice(st);
-                var sell = new Rect(row.xMax - 130, row.y, 126, rowH - 6);
-                if (price <= 0) GUI.Label(sell, "No lo quieren", small);
-                else if (GUI.Button(sell, $"Vender ${price}"))
-                {
-                    int got = SellOne(slot, inventory);
-                    Say(got > 0 ? $"Vendido por ${got}" : "No lo quieren");
-                }
-            }
+            view?.Destroy();
+            view = null;
         }
+
+        protected override void DrawPanel() => view?.Refresh(); // el panel es uGUI
     }
 }

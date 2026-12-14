@@ -105,14 +105,8 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
-            if (Time.time > labelUntil || !(entry && entry.IsDriving)) return;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            var r = new Rect(Screen.width / 2f - 250f, 24f, 500f, 28f);
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
-            GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), label, style);
-            GUI.color = new Color(1f, 0.85f, 0.4f);
-            GUI.Label(r, label, style);
-            GUI.color = Color.white;
+            if (GameUi.Covered || Time.time > labelUntil || !(entry && entry.IsDriving)) return;
+            UiTheme.Banner(UiTheme.ScreenH - 60f, label, UiTheme.Accent);
         }
     }
 

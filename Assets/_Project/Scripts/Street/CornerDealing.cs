@@ -168,13 +168,7 @@ namespace GTAChiraq
             UiTheme.Use();
             if (corner == null || GameUi.MenuOpen) return;
             string text = buyer ? (buyer.BuyerWaiting ? "Tienes un cliente al lado: F para venderle" : "Viene un cliente…") : "Vendiendo en la esquina: espera a que venga alguien";
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
-            var r = new Rect(Screen.width / 2f - 300f, Screen.height - 150f, 600f, 24f);
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
-            GUI.color = new Color(0.65f, 1f, 0.6f);
-            GUI.Label(r, text, style);
-            GUI.color = Color.white;
+            UiTheme.Banner(UiTheme.ScreenH * 0.775f, text, UiTheme.Money);
         }
     }
 

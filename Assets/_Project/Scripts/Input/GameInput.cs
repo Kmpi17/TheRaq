@@ -121,6 +121,8 @@ namespace GTAChiraq
     public static class GameUi
     {
         public static bool MenuOpen;
+        /// <summary>Hay una pantalla entera encima del juego (pausa o menú principal): nada del HUD se dibuja.</summary>
+        public static bool Covered => (PauseMenu.Instance && PauseMenu.Instance.IsOpen) || MainMenu.IsOpen;
         /// <summary>Fotograma en el que Esc ya lo usó un menú (el de pausa): la cámara no suelta el ratón por él.</summary>
         public static int EscapeHandledFrame = -1;
     }

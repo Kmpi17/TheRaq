@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace GTAChiraq.Tests
 {
     /// <summary>
-    /// Capturas del HUD en la escena real (se lanza a mano y **sin -batchmode**: en batchmode no se dibuja OnGUI). Pone al
+    /// Capturas del HUD en la escena real y los menús (se lanza a mano y **sin -batchmode**: en batchmode no se dibuja la interfaz). Pone al
     /// jugador en varios estados (con pistola y chaleco, con un aviso de F, herido y buscado, con un mensaje del juego) y
     /// guarda una captura de cada uno en &lt;proyecto&gt;/ingame/hud/&lt;GTACHIRAQ_CAPTURA&gt;/ (en PPM; se pasan a PNG fuera).
     /// No guarda nada en PlayerPrefs.
@@ -106,20 +106,81 @@ namespace GTAChiraq.Tests
                 map.SetFullMap(false);
             }
 
-            // 6. El menú de pausa con cada pestaña (las opciones no se guardan: GameSettings.Disabled).
+            // 6. La pausa, página por página (las opciones no se guardan: GameSettings.Disabled).
             var pause = PauseMenu.Instance;
             Assert.IsNotNull(pause, "el menú de pausa se crea solo");
             pause.Open();
-            var tabField = typeof(PauseMenu).GetField("tab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            string[] tabs = { "graficos", "sonido", "control", "interfaz" };
-            for (int i = 0; i < tabs.Length; i++)
+            int shot = 8;
+            foreach (PausePage page in System.Enum.GetValues(typeof(PausePage)))
             {
-                tabField.SetValue(pause, System.Enum.ToObject(tabField.FieldType, i));
-                yield return Wait(0.3f);
-                yield return Shot($"{8 + i:00}_pausa_{tabs[i]}");
+                pause.Show(page);
+                yield return Wait(0.4f);
+                yield return Shot($"{shot++:00}_pausa_{page}".ToLowerInvariant());
             }
             pause.Close();
             Assert.AreEqual(1f, Time.timeScale, "al cerrar la pausa vuelve el tiempo");
+
+            // 7. El inventario.
+            inv.Items.Add(ItemCatalog.Shotgun, 1);
+            inv.Items.Add(ItemCatalog.Weed, 12);
+            inv.Items.Add(ItemCatalog.Bandage, 2);
+            inv.Items.Add(ItemCatalog.Watch, 1);
+            inv.Items.Add(ItemCatalog.Knife, 1);
+            inv.SetOpen(true);
+            yield return Wait(0.5f);
+            yield return Shot("20_inventario");
+            inv.SetOpen(false);
+
+            WantedSystem.Instance?.Clear(null);
+            // 8. Una tienda de cada tipo: comprar y vender.
+            var interactor = player.GetComponent<PlayerInteractor>();
+            int n = 21;
+            foreach (var stock in new[] { ShopStock.Pawn, ShopStock.Food, ShopStock.Clothes })
+            {
+                ShopCounter counter = null;
+                foreach (var c in Object.FindObjectsByType<ShopCounter>(FindObjectsSortMode.None)) if (c.Stock == stock) counter = c;
+                if (!counter) continue;
+                yield return PanelShot(counter, interactor, $"{n++}_tienda_{stock}".ToLowerInvariant());
+            }
+
+            // 9. Los paneles que siguen en OnGUI, con la misma letra y la misma chapa.
+            foreach (var panel in Object.FindObjectsByType<MenuInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (panel is SafeBox or Warehouse or Wardrobe or GunsmithBench) yield return PanelShot(panel, interactor, $"{n++}_{panel.GetType().Name}".ToLowerInvariant());
+            var phone = player.GetComponent<PlayerPhone>();
+            if (phone)
+            {
+                typeof(PlayerPhone).GetMethod("SetOpen")?.Invoke(phone, new object[] { true });
+                yield return Wait(0.4f);
+                yield return Shot($"{n++}_movil");
+                typeof(PlayerPhone).GetMethod("SetOpen")?.Invoke(phone, new object[] { false });
+            }
+
+            // 10. Hospitalizado.
+            health.TakeDamage(new DamageInfo(500f, DamageKind.Bullet, player.transform.position + Vector3.up * 1.7f, Vector3.forward, null));
+            yield return Wait(1f);
+            yield return Shot($"{n++}_hospital");
+
+            // 11. El menú principal.
+            var menu = MainMenu.Open();
+            yield return Wait(3f);
+            yield return Shot("00_menu_principal");
+            pause.Open(PausePage.Graphics);
+            yield return Wait(0.5f);
+            yield return Shot("00_menu_opciones");
+            pause.Close();
+            Object.Destroy(menu.gameObject);
+        }
+
+        IEnumerator PanelShot(MenuInteractable panel, PlayerInteractor interactor, string name)
+        {
+            Place(panel.transform.position + Vector3.up * 0.1f);
+            yield return Wait(1.5f); // que salga el dependiente
+            GameUi.MenuOpen = false;
+            panel.Interact(interactor);
+            yield return Wait(0.5f);
+            if (!panel.IsOpen) Debug.LogWarning($"[HudCapture] {name}: el panel no se ha abierto");
+            else yield return Shot(name);
+            panel.Close();
         }
 
         void Place(Vector3 p)

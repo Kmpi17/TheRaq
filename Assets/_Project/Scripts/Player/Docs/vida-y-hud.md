@@ -4,7 +4,7 @@ Energía (`StaminaPool`, ver `Scripts/Combat/`) y salud del jugador (con `Health
 - Al morir: sale de la cobertura, bloquea el movimiento y tumba el `Modelo`. A los `respawnSeconds` (5) reaparece donde empezó, con la vida y la energía llenas, y paga la factura del hospital (`hospitalBill`, 100 $, o lo que tenga).
 
 ## `PlayerHud.cs`
-HUD provisional con OnGUI:
+HUD (`PlayerHud` decide qué se enseña; `UI/HudView.cs` lo dibuja, en uGUI desde el 2026-12-14; aspecto en `Scripts/UI/README.md`):
 - barras de vida, chaleco y energía (naranja si está agotado, verde con la bebida energética);
 - arma, balas (cargador / reserva) y dinero;
 - mira cuyo hueco es la dispersión real, y marca de impacto (roja si mata);

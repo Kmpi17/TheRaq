@@ -1,0 +1,1 @@
+Interfaz entera rediseñada («Bajo las vías»): menú principal, pausa, opciones, propiedades, HUD, inventario y tiendas en uGUI; los paneles antiguos con la misma letra y chapa. Las farolas ya se encienden de noche jugando.

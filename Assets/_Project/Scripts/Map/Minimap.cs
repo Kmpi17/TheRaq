@@ -30,6 +30,8 @@ namespace GTAChiraq
 
         public bool FullMapOpen { get; private set; }
         public MapFrame Frame => frame;
+        /// <summary>La foto cenital del mundo (también la usa la página de propiedades de la pausa).</summary>
+        public Texture2D MapTexture => map;
 
         /// <summary>Lo usa el generador.</summary>
         public void Configure(Texture2D map, Vector2 min, Vector2 size)
@@ -209,6 +211,7 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
+            GUI.matrix = Matrix4x4.identity; // el mapa va en píxeles de pantalla (el ratón también)
             if (Event.current.type != EventType.Repaint) return;
             if (FullMapOpen) DrawFullMap();
         }

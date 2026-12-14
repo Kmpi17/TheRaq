@@ -143,7 +143,7 @@ namespace GTAChiraq
         protected override void DrawPanel()
         {
             float w = 640f, h = 520f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            var area = new Rect((UiTheme.ScreenW - w) / 2f, (UiTheme.ScreenH - h) / 2f, w, h);
             UiTheme.Panel(area, title.ToUpperInvariant());
             if (!inventory) return;
             GUI.Label(new Rect(area.x + 20, area.y + 46, w - 40, 22), $"Llevas ${inventory.Money}   ·   Compra lo robado, la mercancía y las armas. No pregunta.", Text);

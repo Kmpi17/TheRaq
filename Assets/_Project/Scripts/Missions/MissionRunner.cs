@@ -216,11 +216,12 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
+            if (GameUi.MenuOpen) return;
             if (!Active && Time.time >= bannerUntil) return;
-            style ??= new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.UpperCenter, wordWrap = true, normal = { textColor = new Color(1f, 0.85f, 0.35f) } };
-            small ??= new GUIStyle(style) { fontSize = 16, normal = { textColor = Color.white } };
-            float w = Mathf.Min(760f, Screen.width - 40f), x = (Screen.width - w) / 2f;
-            if (Time.time < bannerUntil) Shadowed(new Rect(x, Screen.height * 0.22f, w, 90f), banner, style);
+            style ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.UpperCenter, wordWrap = true, normal = { textColor = UiTheme.Accent }, font = UiKit.LegacyFont(UiKit.Face.Button) };
+            small ??= new GUIStyle(style) { fontSize = 21, normal = { textColor = Color.white } };
+            float w = Mathf.Min(760f, UiTheme.ScreenW - 40f), x = (UiTheme.ScreenW - w) / 2f;
+            if (Time.time < bannerUntil) Shadowed(new Rect(x, UiTheme.ScreenH * 0.22f, w, 90f), banner, style);
             var step = Step;
             if (step == null) return;
             string text = step.Text;

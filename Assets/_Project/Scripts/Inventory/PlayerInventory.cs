@@ -20,7 +20,6 @@ namespace GTAChiraq
         Health health;
         PlayerVitals vitals;
         CharacterController controller;
-        int selected = -1;
         float previousScroll;
         string message;
         float messageUntil;
@@ -148,6 +147,9 @@ namespace GTAChiraq
             Time.timeScale = open ? slowMotionScale : 1f;
             Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = open;
+            if (!open) view?.Close();
+            else if (view == null) view = new InventoryView(this);
+            else view.Open();
         }
 
         // ---------- Armas ----------
@@ -298,15 +300,6 @@ namespace GTAChiraq
             return true;
         }
 
-        /// <summary>La suciedad en la ficha del arma: barra y porcentaje, y lo que suma a encasquillarse.</summary>
-        static void DrawDirtBar(Rect r, float dirt, GUIStyle style)
-        {
-            GUI.DrawTexture(new Rect(r.x, r.y + 14, r.width, 6), Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0f, 0f, 0f, 0.5f), 0f, 0f);
-            var fill = Color.Lerp(new Color(0.45f, 0.75f, 0.35f), new Color(0.6f, 0.4f, 0.2f), dirt);
-            GUI.DrawTexture(new Rect(r.x, r.y + 14, r.width * Mathf.Clamp01(dirt), 6), Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, fill, 0f, 0f);
-            GUI.Label(new Rect(r.x, r.y - 6, r.width, 20), $"Suciedad {dirt * 100f:0} %  (+{WeaponParts.DirtJamChance * dirt * 100f:0.0} % atascos)", style);
-        }
-
         /// <summary>Usa la casilla: equipa un arma, abre un paquete prensado, o consume un botiquín, comida, bebida o chaleco.</summary>
         public bool Use(int slot)
         {
@@ -395,50 +388,13 @@ namespace GTAChiraq
 
         // ---------- Panel ----------
 
-        void OnGUI()
+        InventoryView view;
+
+        void LateUpdate()
         {
-            UiTheme.Use();
-            if (!IsOpen) return;
-            const int cols = 4, cell = 96, gap = 6;
-            int rows = Mathf.CeilToInt(Items.SlotCount / (float)cols);
-            float w = cols * (cell + gap) + gap + 20f, h = rows * (cell + gap) + 210f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
-            GUI.Box(area, GUIContent.none);
-            var title = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
-            GUI.Label(new Rect(area.x + 14, area.y + 8, w - 28, 30), $"INVENTARIO      ${Money}", title);
-
-            var small = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, alignment = TextAnchor.LowerLeft };
-            for (int i = 0; i < Items.SlotCount; i++)
-            {
-                var r = new Rect(area.x + 10 + gap + (i % cols) * (cell + gap), area.y + 44 + (i / cols) * (cell + gap), cell, cell);
-                if (GUI.Toggle(r, selected == i, GUIContent.none, GUI.skin.button)) selected = i;
-                var stack = Items[i];
-                if (stack.IsEmpty) continue;
-                var def = stack.Def;
-                var old = GUI.color;
-                GUI.color = def.Color;
-                GUI.DrawTexture(new Rect(r.x + 8, r.y + 8, 30, 30), Texture2D.whiteTexture);
-                GUI.color = old;
-                string extra = def.Kind == ItemKind.Weapon ? (EquippedSlot == i ? "\n[EQUIPADA]" : "") : $"  ×{stack.Count}";
-                GUI.Label(new Rect(r.x + 6, r.y + 40, r.width - 10, r.height - 44), def.Name + extra, small);
-            }
-
-            float y = area.y + 50 + rows * (cell + gap);
-            var info = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
-            if (selected >= 0 && selected < Items.SlotCount && !Items[selected].IsEmpty)
-            {
-                var def = Items[selected].Def;
-                GUI.Label(new Rect(area.x + 14, y, w - 28, 50), $"{def.Name}: {def.Description}", info);
-                if (def.Kind == ItemKind.Weapon && !def.Melee) DrawDirtBar(new Rect(area.x + w - 214, y + 60, 200, 22), Items[selected].Dirt, info);
-                string useLabel = def.Kind == ItemKind.Weapon ? (EquippedSlot == selected ? "Guardar" : "Equipar") : def.Id == ItemCatalog.Package ? "Abrir" : "Usar";
-                if (GUI.Button(new Rect(area.x + 14, y + 56, 120, 30), useLabel)) Use(selected);
-                if (GUI.Button(new Rect(area.x + 144, y + 56, 120, 30), "Tirar")) Drop(selected);
-            }
-            else GUI.Label(new Rect(area.x + 14, y, w - 28, 50), "Elige una casilla.", info);
-
-            string equipped = EquippedWeapon != null ? EquippedWeapon.Name : "Puños";
-            GUI.Label(new Rect(area.x + 14, y + 96, w - 28, 50), $"En la mano: {equipped}   ·   Tab: cerrar   ·   Rueda: cambiar de arma", info);
-            if (Message != null) GUI.Label(new Rect(area.x + 14, y + 124, w - 28, 30), Message, info);
+            if (IsOpen) view?.Refresh();
         }
+
+        void OnDestroy() => view?.Destroy();
     }
 }

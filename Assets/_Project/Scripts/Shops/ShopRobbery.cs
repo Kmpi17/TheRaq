@@ -148,15 +148,9 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
-            if (Current != Phase.Robbing) return;
-            float w = 320f, x = (Screen.width - w) / 2f, y = Screen.height * 0.72f;
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(new Rect(x - 4f, y - 26f, w + 8f, 44f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.95f, 0.8f, 0.2f);
-            GUI.DrawTexture(new Rect(x, y, w * Progress, 12f), Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.Label(new Rect(x, y - 24f, w, 22f), "ATRACO: no dejes de apuntarle mientras llena la bolsa");
+            if (Current != Phase.Robbing || GameUi.Covered) return;
+            float w = 320f, x = (UiTheme.ScreenW - w) / 2f, y = UiTheme.ScreenH * 0.72f;
+            UiTheme.Bar(new Rect(x, y, w, 12f), Progress, UiTheme.Accent, "ATRACO: no dejes de apuntarle mientras llena la bolsa");
         }
     }
 }

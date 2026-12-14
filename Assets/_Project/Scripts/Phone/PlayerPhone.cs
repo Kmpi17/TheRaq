@@ -108,27 +108,24 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
-            text ??= new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, normal = { textColor = new Color(0.9f, 0.92f, 0.95f) } };
-            title ??= new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
-            small ??= new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, normal = { textColor = new Color(0.65f, 0.7f, 0.75f) } };
+            text ??= new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true, normal = { textColor = UiTheme.TextColor } };
+            title ??= new GUIStyle(GUI.skin.label) { fontSize = 24, font = UiKit.LegacyFont(UiKit.Face.Title), normal = { textColor = Color.white } };
+            small ??= new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, normal = { textColor = UiTheme.Dim } };
             if (!IsOpen)
             {
                 if (Unread > 0 && !GameUi.MenuOpen)
                 {
-                    var r = new Rect(Screen.width - 260f, Screen.height - 46f, 240f, 26f);
-                    GUI.color = new Color(0f, 0f, 0f, 0.6f);
-                    GUI.DrawTexture(r, Texture2D.whiteTexture);
-                    GUI.color = Color.white;
+                    var r = new Rect(UiTheme.ScreenW - 260f, UiTheme.ScreenH - 46f, 240f, 26f);
+                    GUI.Box(r, GUIContent.none);
                     GUI.Label(new Rect(r.x + 10f, r.y + 3f, r.width, r.height), $"✉ {Unread} mensaje{(Unread > 1 ? "s" : "")} nuevo{(Unread > 1 ? "s" : "")} (T)", text);
                 }
                 return;
             }
             float w = 320f, h = 520f;
-            var frame = new Rect(Screen.width - w - 40f, Screen.height - h - 40f, w, h);
-            GUI.color = new Color(0.05f, 0.05f, 0.06f, 0.97f);
-            GUI.DrawTexture(frame, Texture2D.whiteTexture);
+            var frame = new Rect(UiTheme.ScreenW - w - 40f, UiTheme.ScreenH - h - 40f, w, h);
+            GUI.Box(frame, GUIContent.none);
             var screen = new Rect(frame.x + 12f, frame.y + 34f, w - 24f, h - 70f);
-            GUI.color = new Color(0.1f, 0.12f, 0.16f, 1f);
+            GUI.color = UiKit.Asphalt;
             GUI.DrawTexture(screen, Texture2D.whiteTexture);
             GUI.color = Color.white;
             var wth = WeatherSystem.Instance;

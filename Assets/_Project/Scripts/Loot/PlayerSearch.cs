@@ -88,9 +88,9 @@ namespace GTAChiraq
         void OnGUI()
         {
             UiTheme.Use();
-            if (!target) return;
+            if (!target || GameUi.Covered) return;
             float w = 280f, h = 16f;
-            var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.62f, w, h);
+            var r = new Rect((UiTheme.ScreenW - w) / 2f, UiTheme.ScreenH * 0.62f, w, h);
             UiTheme.Bar(r, Progress, UiTheme.Accent, $"Registrando {LootTables.Label(target.Kind)}…");
         }
     }

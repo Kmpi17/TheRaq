@@ -17,7 +17,7 @@ namespace GTAChiraq
         /// </summary>
         public static int Grid(Inventory items, float x0, float y0, int cols, int cell, int gap, Func<ItemDef, bool> filter = null, Func<ItemStack, string> extra = null)
         {
-            small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true, alignment = TextAnchor.LowerLeft };
+            small ??= new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true, alignment = TextAnchor.LowerLeft };
             int clicked = -1;
             for (int i = 0; i < items.SlotCount; i++)
             {
@@ -30,14 +30,22 @@ namespace GTAChiraq
                 if (!stack.IsEmpty)
                 {
                     var def = stack.Def;
-                    Swatch(new Rect(r.x + 6, r.y + 6, 24, 24), def.Color);
+                    Swatch(new Rect(r.x + 1, r.y + 1, 3, r.height - 12), def.Color);
+                    GUI.DrawTexture(new Rect(r.x + 8, r.y + 4, 28, 28), IconTexture(def), ScaleMode.ScaleToFit);
                     string count = def.Kind == ItemKind.Weapon ? "" : $" ×{stack.Count}";
                     string more = extra != null ? extra(stack) : null;
-                    GUI.Label(new Rect(r.x + 4, r.y + 30, r.width - 8, r.height - 32), def.Name + count + (more != null ? "\n" + more : ""), small);
+                    GUI.Label(new Rect(r.x + 7, r.y + 30, r.width - 9, r.height - 32), def.Name + count + (more != null ? "\n" + more : ""), small);
                 }
                 GUI.color = old;
             }
             return clicked;
+        }
+
+        /// <summary>El icono del objeto (el mismo que en el inventario).</summary>
+        static Texture IconTexture(ItemDef def)
+        {
+            var sprite = UiKit.Icon(UiKit.IconFor(def));
+            return sprite ? sprite.texture : Texture2D.whiteTexture;
         }
 
         /// <summary>Alto que ocupan <paramref name="slots"/> casillas en <paramref name="cols"/> columnas.</summary>

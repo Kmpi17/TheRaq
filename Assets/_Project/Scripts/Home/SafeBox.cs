@@ -78,7 +78,7 @@ namespace GTAChiraq
             const int cols = 4, cell = 82, gap = 5;
             float colW = cols * (cell + gap) + gap;
             float w = colW * 2f + 60f, h = 4 * (cell + gap) + 200f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            var area = new Rect((UiTheme.ScreenW - w) / 2f, (UiTheme.ScreenH - h) / 2f, w, h);
             GUI.Box(area, GUIContent.none);
             GUI.Label(new Rect(area.x + 14, area.y + 8, w - 28, 30), "CAJA FUERTE", Title);
             if (!inventory) return;

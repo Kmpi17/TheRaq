@@ -283,13 +283,7 @@ namespace GTAChiraq
             string text = def > 0
                 ? $"Esquina de {capturing.Name} ({FactionCatalog.Name(capturing.Owner)}): échalos ({def} en pie)"
                 : $"Tomando la esquina de {capturing.Name}: {Mathf.FloorToInt(capturing.Capture)} / {StreetMath.CaptureSeconds:0} s";
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            var r = new Rect(Screen.width / 2f - 300f, Screen.height - 120f, 600f, 26f);
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
-            GUI.color = def > 0 ? new Color(1f, 0.55f, 0.4f) : new Color(0.6f, 0.9f, 1f);
-            GUI.Label(r, text, style);
-            GUI.color = Color.white;
+            UiTheme.Banner(UiTheme.ScreenH * 0.775f, text, def > 0 ? UiTheme.Danger : UiTheme.Armor);
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

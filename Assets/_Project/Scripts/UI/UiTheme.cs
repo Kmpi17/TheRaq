@@ -3,23 +3,23 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>
-    /// Estilo común de toda la interfaz OnGUI (2026-12-01, petición del usuario: «mejorar los diseños del HUD»): paneles
-    /// oscuros casi opacos con un filo claro y esquinas algo redondeadas, una franja del naranja de las farolas de sodio
-    /// como acento, botones planos que se encienden al pasar el ratón, textos con sombra para leerse sobre la nieve y
+    /// Estilo común de toda la interfaz OnGUI (2026-12-01, petición del usuario: «mejorar los diseños del HUD»): desde el
+    /// 2026-12-14 con las letras, los colores y la chapa de «Bajo las vías» (<see cref="UiKit"/>), una franja del naranja
+    /// de las farolas de sodio como acento, botones planos que se encienden al pasar el ratón, textos con sombra para leerse sobre la nieve y
     /// avisos de tecla con la tecla dibujada (<see cref="Prompt"/>). Cada <c>OnGUI</c> empieza con <see cref="Use"/>, que
     /// pone la piel; así los paneles viejos cambian solos sin tocar su código.
     /// </summary>
     public static class UiTheme
     {
-        public static readonly Color Accent = new(0.98f, 0.62f, 0.18f);       // sodio
-        public static readonly Color PanelColor = new(0.06f, 0.065f, 0.075f, 0.93f);
-        public static readonly Color PanelEdge = new(1f, 1f, 1f, 0.09f);
-        public static readonly Color TextColor = new(0.93f, 0.93f, 0.9f);
-        public static readonly Color Dim = new(0.62f, 0.64f, 0.66f);
-        public static readonly Color Money = new(0.48f, 0.92f, 0.45f);
-        public static readonly Color Danger = new(0.92f, 0.22f, 0.2f);
-        public static readonly Color Armor = new(0.35f, 0.55f, 0.98f);
-        public static readonly Color Stamina = new(0.9f, 0.85f, 0.3f);
+        public static readonly Color Accent = UiKit.Sodium;
+        public static readonly Color PanelColor = UiKit.Tunnel.Alpha(0.95f);
+        public static readonly Color PanelEdge = UiKit.SteelLight;
+        public static readonly Color TextColor = UiKit.Snow;
+        public static readonly Color Dim = UiKit.Ash;
+        public static readonly Color Money = UiKit.Money;
+        public static readonly Color Danger = UiKit.Brick;
+        public static readonly Color Armor = UiKit.Badge;
+        public static readonly Color Stamina = UiKit.Energy;
 
         static GUISkin skin;
         static Texture2D panelTex, buttonTex, buttonHoverTex, buttonActiveTex, fieldTex;
@@ -30,11 +30,23 @@ namespace GTAChiraq
         {
             if (!skin) Build();
             GUI.skin = skin;
+            float k = HudScale * PanelScale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
         }
 
-        public static GUIStyle Small => Ensure(ref small, () => new GUIStyle(skin.label) { fontSize = 12, wordWrap = true });
-        public static GUIStyle Header => Ensure(ref header, () => new GUIStyle(skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, normal = { textColor = Accent } });
-        public static GUIStyle TitleStyle => Ensure(ref title, () => new GUIStyle(skin.label) { fontSize = 21, fontStyle = FontStyle.Bold });
+        /// <summary>La letra de la interfaz es estrecha: los paneles OnGUI se dibujan algo más grandes para leerla igual de bien.</summary>
+        const float PanelScale = 1.2f;
+
+        /// <summary>Un panel más alto que la pantalla (el armario lleno) se dibuja entero, encogido. Llamarlo antes de colocarlo.</summary>
+        public static void Fit(float height)
+        {
+            float k = Screen.height / (height + 24f);
+            if (k < GUI.matrix.m00) GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
+        }
+
+        public static GUIStyle Small => Ensure(ref small, () => new GUIStyle(skin.label) { fontSize = 15, wordWrap = true });
+        public static GUIStyle Header => Ensure(ref header, () => new GUIStyle(skin.label) { fontSize = 18, clipping = TextClipping.Overflow, font = UiKit.LegacyFont(UiKit.Face.Button), normal = { textColor = Accent } });
+        public static GUIStyle TitleStyle => Ensure(ref title, () => new GUIStyle(skin.label) { fontSize = 26, clipping = TextClipping.Overflow, wordWrap = false, font = UiKit.LegacyFont(UiKit.Face.Title) });
 
         static GUIStyle Ensure(ref GUIStyle s, System.Func<GUIStyle> make)
         {
@@ -46,58 +58,61 @@ namespace GTAChiraq
         {
             skin = Object.Instantiate(GUI.skin);
             skin.name = "GTAChiraq";
-            panelTex = Rounded(PanelColor, PanelEdge, 4);
-            buttonTex = Rounded(new Color(0.16f, 0.17f, 0.19f, 0.95f), new Color(1f, 1f, 1f, 0.08f), 3);
-            buttonHoverTex = Rounded(new Color(0.24f, 0.22f, 0.19f, 0.98f), new Color(Accent.r, Accent.g, Accent.b, 0.7f), 3);
-            buttonActiveTex = Rounded(new Color(Accent.r * 0.55f, Accent.g * 0.55f, Accent.b * 0.55f, 1f), Accent, 3);
-            fieldTex = Rounded(new Color(0f, 0f, 0f, 0.5f), new Color(1f, 1f, 1f, 0.1f), 3);
+            skin.font = UiKit.LegacyFont(UiKit.Face.Body);
+            var bold = UiKit.LegacyFont(UiKit.Face.Button);
+            panelTex = Chamfered(PanelColor, PanelEdge, 11);
+            buttonTex = Chamfered(UiKit.Steel, UiKit.Steel, 5);
+            buttonHoverTex = Chamfered(UiKit.SteelLight, Accent, 5);
+            buttonActiveTex = Chamfered(Accent, Accent, 5);
+            fieldTex = Chamfered(UiKit.Asphalt, UiKit.SteelLight, 4);
 
-            var border = new RectOffset(5, 5, 5, 5);
+            var border = new RectOffset(13, 13, 13, 13);
             skin.box = new GUIStyle(skin.box) { normal = { background = panelTex, textColor = TextColor }, border = border, padding = new RectOffset(10, 10, 8, 8) };
             skin.window = new GUIStyle(skin.box);
             skin.button = new GUIStyle(skin.button)
             {
                 normal = { background = buttonTex, textColor = TextColor },
                 hover = { background = buttonHoverTex, textColor = Color.white },
-                active = { background = buttonActiveTex, textColor = Color.white },
+                active = { background = buttonActiveTex, textColor = UiKit.Asphalt },
                 focused = { background = buttonTex, textColor = TextColor },
-                onNormal = { background = buttonActiveTex, textColor = Color.white },
-                onHover = { background = buttonActiveTex, textColor = Color.white },
-                border = new RectOffset(4, 4, 4, 4),
-                fontSize = 13,
-                fontStyle = FontStyle.Bold,
+                onNormal = { background = buttonActiveTex, textColor = UiKit.Asphalt },
+                onHover = { background = buttonActiveTex, textColor = UiKit.Asphalt },
+                border = new RectOffset(7, 7, 7, 7),
+                font = bold,
+                fontSize = 17,
             };
             skin.toggle = new GUIStyle(skin.button);
             skin.textField = new GUIStyle(skin.textField) { normal = { background = fieldTex, textColor = TextColor }, border = new RectOffset(4, 4, 4, 4) };
-            skin.label = new GUIStyle(skin.label) { normal = { textColor = TextColor } };
+            skin.label = new GUIStyle(skin.label) { clipping = TextClipping.Overflow, normal = { textColor = TextColor } }; // la letra nueva es más alta: con recorte se comía los rabos
             shadowLabel = new GUIStyle(skin.label);
             keyCap = new GUIStyle(skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 13,
                 fontStyle = FontStyle.Bold,
-                normal = { background = Rounded(new Color(0.92f, 0.92f, 0.9f, 0.95f), new Color(0f, 0f, 0f, 0.4f), 3), textColor = new Color(0.08f, 0.08f, 0.09f) },
+                normal = { background = Chamfered(UiKit.Snow, UiKit.Snow, 4), textColor = UiKit.Asphalt },
                 border = new RectOffset(4, 4, 4, 4),
             };
         }
 
-        /// <summary>Textura de 16 px con esquinas redondeadas y filo, para estirarla en 9 trozos.</summary>
-        static Texture2D Rounded(Color fill, Color edge, int radius)
+        /// <summary>
+        /// Textura de 32 px de la chapa (esquinas cortadas arriba a la derecha y abajo a la izquierda, con filo), para
+        /// estirarla en 9 trozos.
+        /// </summary>
+        static Texture2D Chamfered(Color fill, Color edge, int cut)
         {
-            const int n = 16;
+            const int n = 32;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
             var px = new Color[n * n];
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                // Distancia al borde redondeado.
-                float cx = Mathf.Clamp(x + 0.5f, radius, n - radius), cy = Mathf.Clamp(y + 0.5f, radius, n - radius);
-                float d = radius - Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
-                bool corner = (x + 0.5f < radius || x + 0.5f > n - radius) && (y + 0.5f < radius || y + 0.5f > n - radius);
-                float inside = corner ? Mathf.Clamp01(d + 0.5f) : 1f;
-                float edgeDist = corner ? d : Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y)) + 0.5f;
-                var c = edgeDist < 1.2f ? Color.Lerp(fill, new Color(edge.r, edge.g, edge.b, Mathf.Max(fill.a, edge.a)), edge.a) : fill;
-                c.a *= inside;
+                // Distancia al lado más cercano, contando los dos cortes en diagonal.
+                float px0 = x + 0.5f, py0 = y + 0.5f;
+                float corner = Mathf.Min(px0 + py0 - cut, 2 * n - cut - px0 - py0) * 0.7071f;
+                float d = Mathf.Min(Mathf.Min(px0, n - px0), Mathf.Min(Mathf.Min(py0, n - py0), corner));
+                var c = d < 1.6f ? edge : fill;
+                c.a *= Mathf.Clamp01(d + 0.5f);
                 px[y * n + x] = c;
             }
             tex.SetPixels(px);
@@ -194,7 +209,7 @@ namespace GTAChiraq
         public static void Banner(float centerY, string text, Color color)
         {
             Use();
-            bannerStyle ??= new GUIStyle(shadowLabel) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 16, wordWrap = false, clipping = TextClipping.Overflow };
+            bannerStyle ??= new GUIStyle(shadowLabel) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 20, wordWrap = false, clipping = TextClipping.Overflow };
             var size = bannerStyle.CalcSize(new GUIContent(text));
             float sw = ScreenW;
             float w = Mathf.Min(sw - 40f, size.x + 64f), h = 38f;
@@ -206,15 +221,12 @@ namespace GTAChiraq
 
         // ---------- HUD (2026-12-02: rediseño, petición del usuario) ----------
 
-        /// <summary>Ancho y alto de la pantalla en las unidades de <see cref="GUI.matrix"/> (el HUD se escala con la resolución).</summary>
+        /// <summary>Ancho y alto de la pantalla en las unidades de <see cref="GUI.matrix"/> (el HUD se escala con la resolución). Solo dentro de OnGUI.</summary>
         public static float ScreenW => Screen.width / Mathf.Max(0.01f, GUI.matrix.m00);
         public static float ScreenH => Screen.height / Mathf.Max(0.01f, GUI.matrix.m11);
 
         /// <summary>Escala del HUD: 1 a 1080 p de alto, entre 0.75 y 2.</summary>
         public static float HudScale => Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
-
-        /// <summary>Escala del HUD de juego: la de la pantalla por el tamaño elegido en las opciones.</summary>
-        public static float GameHudScale => HudScale * GameSettings.Current.HudSize;
 
         /// <summary>Texto con contorno negro (se lee sobre el cielo, la nieve y los edificios).</summary>
         public static void Outlined(Rect r, string text, GUIStyle style, Color color, float thickness = 1.5f)
@@ -252,7 +264,7 @@ namespace GTAChiraq
         public static void PromptLine(Vector2 center, string hint)
         {
             Use();
-            promptText ??= new GUIStyle(skin.label) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            promptText ??= new GUIStyle(skin.label) { fontSize = 18, wordWrap = false, alignment = TextAnchor.MiddleLeft };
             var parts = hint.Split(new[] { "  ·  ", " · " }, System.StringSplitOptions.RemoveEmptyEntries);
             var segs = new (string key, string text, float keyW, float textW)[parts.Length];
             float total = 0f;

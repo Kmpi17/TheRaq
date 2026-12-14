@@ -103,7 +103,7 @@ namespace GTAChiraq
             const int cols = 4, cell = 82, gap = 5;
             float gridH = ItemGridGui.Height(Contents.Items.SlotCount, cols, cell, gap);
             float w = cols * (cell + gap) + gap + 40f, h = gridH + 190f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            var area = new Rect((UiTheme.ScreenW - w) / 2f, (UiTheme.ScreenH - h) / 2f, w, h);
             GUI.Box(area, GUIContent.none);
             GUI.Label(new Rect(area.x + 14, area.y + 8, w - 28, 30), PanelTitle, Title);
             if (!inventory) return;

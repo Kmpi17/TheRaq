@@ -173,6 +173,40 @@ namespace GTAChiraq
 
         public static bool Exists => !Off && PlayerPrefs.HasKey(Key);
 
+        /// <summary>
+        /// Todo lo que se guarda por separado y forma parte de una partida (dinero y mundo, caja, almacén, ropa y carrera).
+        /// Un sistema nuevo que guarde algo de la partida en PlayerPrefs añade aquí su clave; las opciones no van.
+        /// </summary>
+        public static readonly string[] TextKeys = { Key, "casa.caja", Warehouse.PrefsKey, "jugador.ropa" };
+        public static readonly string[] NumberKeys = { "jugador.ropa.inicio2", "career.tracks", "career.fame" };
+        public const string BackupPrefix = "anterior.";
+
+        /// <summary>
+        /// Partida nueva: lo guardado se aparta con el prefijo <see cref="BackupPrefix"/> (queda una copia, la última) y el
+        /// mundo vuelve a cero al recargar la escena.
+        /// </summary>
+        public static void StartOver()
+        {
+            MusicCareer.ResetShared();
+            TurfSystem.Overrides.Clear();
+            TrapHouse.Restore("");
+            StreetRep.Reset();
+            if (Off) return;
+            foreach (var k in TextKeys)
+            {
+                if (PlayerPrefs.HasKey(k)) PlayerPrefs.SetString(BackupPrefix + k, PlayerPrefs.GetString(k));
+                else PlayerPrefs.DeleteKey(BackupPrefix + k);
+                PlayerPrefs.DeleteKey(k);
+            }
+            foreach (var k in NumberKeys)
+            {
+                if (PlayerPrefs.HasKey(k)) PlayerPrefs.SetInt(BackupPrefix + k, PlayerPrefs.GetInt(k));
+                else PlayerPrefs.DeleteKey(BackupPrefix + k);
+                PlayerPrefs.DeleteKey(k);
+            }
+            PlayerPrefs.Save();
+        }
+
         public static SaveData Load() => Off ? null : SaveData.Deserialize(PlayerPrefs.GetString(Key, ""));
 
         public static bool Save(SaveData data)

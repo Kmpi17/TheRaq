@@ -21,6 +21,8 @@ Panel con la ropa que tiene el jugador, por partes: cabeza (o nada), torso, pier
 - Lo de la caja no se pierde al morir (la factura del hospital cobra lo que se lleva encima). Se guarda entre partidas en PlayerPrefs (`casa.caja`) al cerrar el panel.
 
 ## `Bed.cs` (cama) y `SaveGame.cs` (guardar la partida)
+
+- **Toda clave nueva de PlayerPrefs que sea de la partida va en `SaveGame.TextKeys` o `NumberKeys`**: si no, *Partida nueva* (`SaveGame.StartOver`) la dejaría viva. Antes de borrar, copia lo guardado con el prefijo `anterior.`.
 - La cama del piso (`Cama_Dormir`, la pone `PrototypeSceneBuilder.Apartment.cs`): F duerme 8 h con fundido, cura del todo y **guarda la partida**. Con la policía buscándote no se puede.
 - `SaveData` (lógica pura): dinero, objetos que llevas, balas de cada cargador, arma en la mano, chaleco, hora y día. Texto `clave=valor`, una línea por campo; lo roto se ignora y se queda el valor por defecto. `WakeHour` da la hora al despertar y si pasa un día.
 - `SaveGame`: lee y escribe en PlayerPrefs (`partida`). Al empezar, `Bed.Start` carga la partida si la hay (`Bed.Apply` → `PlayerInventory.Restore`, `WeatherSystem.SetHour`) y te despierta junto a la cama.

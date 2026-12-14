@@ -26,7 +26,7 @@ Campos de arma en `ItemDef` (2026-11-22): `Automatic`, `Pellets`, `PelletSpread`
 ## `PlayerInventory.cs`
 - Empieza con `startingItems` ("id:cantidad"; por defecto, la pistola cargada, 36 balas, un botiquín y 2 de alitas) y `startingMoney` (150 $).
 - El arma equipada es **una casilla** (`EquippedSlot`, −1 = puños; `EquippedId` es su tipo). `Equip(id)` saca la de ese tipo que ya está en la mano o la primera; `EquipSlot(slot)` una concreta. Las balas van en la casilla de cada arma (`MagazineAt`, `SetMagazineAt`); `Magazine(id)`, `SetMagazine(id)` y `Reload(id)` usan la de la mano si es de ese tipo (`SlotOf`). Dos pistolas no comparten cargador.
-- **Tab** abre el panel: 12 casillas con icono de color y cantidad. Se elige una con el ratón y se usa, equipa o guarda, o se tira. Mientras está abierto, el tiempo va a 0.2× (`slowMotionScale`), el cursor queda libre y `GameUi.MenuOpen` bloquea movimiento, cámara y combate. En el coche no se abre.
+- **Tab** abre el panel: 12 casillas con su icono y la cantidad, y al lado la ficha de lo elegido (`UI/InventoryView.cs`). Se elige una con el ratón y se usa, equipa o guarda, o se tira. Mientras está abierto, el tiempo va a 0.2× (`slowMotionScale`), el cursor queda libre y `GameUi.MenuOpen` bloquea movimiento, cámara y combate. En el coche no se abre.
 - **Rueda del ratón / cruceta**: cambia entre puños y cada arma que se lleva (dos iguales son dos pasos).
 - `Use(slot)`: los consumibles solo se gastan si hacen falta (vida, chaleco o energía no llenos).
 - `Drop(slot)`: tira el montón entero al suelo (`ItemPickup.Spawn`). Las balas del cargador de un arma tirada vuelven al inventario; sus piezas y su suciedad se quedan en el arma del suelo.
@@ -63,4 +63,4 @@ Tiendas: se compra y se vende en los mostradores de los locales (`Scripts/Shops/
 - `ItemKind.Valuable` y `ItemCategory` (armas, munición, suministros, mercancía, objetos de valor): la categoría sale del tipo (`ItemDef.Category`) y la usan el almacén y el perista.
 - `ItemDef.Value` (valor base en $) y `ItemDef.Stolen` (robado: la casa de empeños paga menos). Objetos nuevos: reloj, joyas, móvil robado, portátil, consola, altavoz, báscula, caja de zapatillas y **fajo de billetes** (al usarlo se suma al dinero; no se vende).
 - Usar un objeto de valor solo dice dónde venderlo.
-- `ItemGridGui.cs`: la rejilla de casillas de los paneles (caja fuerte, almacén, botín), con su muestra de color por objeto.
+- `ItemGridGui.cs`: la rejilla de casillas de los paneles (caja fuerte, almacén, botín), con el icono y la franja de color de cada objeto.

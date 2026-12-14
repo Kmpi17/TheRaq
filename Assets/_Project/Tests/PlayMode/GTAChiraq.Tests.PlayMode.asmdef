@@ -4,6 +4,8 @@
     "references": [
         "GTAChiraq.Runtime",
         "Unity.AI.Navigation",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",
         "UnityEngine.TestRunner",

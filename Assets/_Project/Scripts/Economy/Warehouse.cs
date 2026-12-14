@@ -181,7 +181,7 @@ namespace GTAChiraq
             const int cell = 70, gap = 4, invCols = 3, whCols = 8;
             float invW = invCols * (cell + gap), whW = whCols * (cell + gap);
             float w = invW + whW + 70f, h = 690f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            var area = new Rect((UiTheme.ScreenW - w) / 2f, (UiTheme.ScreenH - h) / 2f, w, h);
             UiTheme.Panel(area, "ALMACÉN");
             if (!inventory) return;
 

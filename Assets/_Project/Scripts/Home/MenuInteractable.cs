@@ -15,12 +15,16 @@ namespace GTAChiraq
         public static int LastClosedFrame { get; private set; } = -1;
         protected PlayerInteractor User { get; private set; }
         public bool IsOpen { get; private set; }
+        /// <summary>Hay un panel de estos abierto (el HUD se esconde: se pisaban).</summary>
+        public static bool AnyOpen => open;
+        static MenuInteractable open; // un Object: si se destruye abierto, deja de contar
 
         public override void Interact(PlayerInteractor player)
         {
             if (IsOpen || GameUi.MenuOpen) return;
             User = player;
             IsOpen = true;
+            open = this;
             openedFrame = Time.frameCount;
             GameUi.MenuOpen = true;
             Cursor.lockState = CursorLockMode.None;
@@ -32,6 +36,7 @@ namespace GTAChiraq
         {
             if (!IsOpen) return;
             IsOpen = false;
+            open = null;
             LastClosedFrame = Time.frameCount;
             GameUi.MenuOpen = false;
             Cursor.lockState = CursorLockMode.Locked;
@@ -68,7 +73,7 @@ namespace GTAChiraq
 
         protected static GUIStyle Title => UiTheme.TitleStyle;
         static GUIStyle text;
-        protected static GUIStyle Text => text ??= new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, normal = { textColor = UiTheme.TextColor } };
+        protected static GUIStyle Text => text ??= new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true, normal = { textColor = UiTheme.TextColor } };
 
         protected static void Swatch(Rect r, Color c) => ItemGridGui.Swatch(r, c);
     }

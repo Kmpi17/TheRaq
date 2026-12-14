@@ -80,7 +80,7 @@ Va en el objeto `Tiempo` (lo crea `PrototypeSceneBuilder.Weather.cs`). Cada foto
 - Se testean en `Tests/EditMode/WeatherTests.cs`; el componente, en `Tests/PlayMode/WeatherSystemPlayTests.cs`.
 
 ## `NightLight`
-Va en las luces de calle. Su intensidad va de `dayLevel` (0: apagada y desactivada) a `nightLevel` (7) veces la de la escena, según cuánto es de noche. Hace falta tanto porque URP atenúa con la distancia al cuadrado. `NightLight.SetLevel(noche)` actualiza todas las activas y solo recorre la lista cuando el nivel cambia.
+Va en las luces de calle. Su intensidad va de `dayLevel` (0: apagada y desactivada) a `nightLevel` (7) veces la de la escena, según cuánto es de noche. Hace falta tanto porque URP atenúa con la distancia al cuadrado. `NightLight.SetLevel(noche)` actualiza todas las activas y solo recorre la lista cuando el nivel cambia. La intensidad normal (`baseIntensity`) **se guarda con la escena**: el generador las deja apagadas, y hasta el 2026-12-14 al jugar se leía ese 0 y no se encendían nunca (en las capturas del editor sí).
 
 ## `WindowGlow`
 Va en el cristal de las ventanas falsas de los pisos trap (2026-12-07). El brillo del cristal y su luz siguen la hora con el mismo nivel que las farolas (`WindowGlow.SetLevel`, lo llama `WeatherSystem`): gris frío de día (`Day`) y naranja de farola de noche (`Night`), siempre por debajo de 0.8 para que no salga quemado.

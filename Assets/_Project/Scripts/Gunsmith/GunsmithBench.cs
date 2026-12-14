@@ -141,7 +141,7 @@ namespace GTAChiraq
         protected override void DrawPanel()
         {
             const float w = 980f, h = 520f;
-            var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            var area = new Rect((UiTheme.ScreenW - w) / 2f, (UiTheme.ScreenH - h) / 2f, w, h);
             UiTheme.Panel(area);
             bool bench = mode == GunsmithMode.Workbench;
             GUI.Label(new Rect(area.x + 14, area.y + 8, 400, 30), bench ? "MESA DE TRABAJO" : "ARMERO", Title);

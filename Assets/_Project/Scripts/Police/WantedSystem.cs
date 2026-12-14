@@ -568,13 +568,13 @@ namespace GTAChiraq
             if (fade <= 0f) return;
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, fade);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, 0, UiTheme.ScreenW, UiTheme.ScreenH), Texture2D.whiteTexture);
             GUI.color = old;
             if (jailText == null) return;
             var big = new GUIStyle(GUI.skin.label) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             var small = new GUIStyle(big) { fontSize = 18 };
-            GUI.Label(new Rect(0, Screen.height / 2f - 70, Screen.width, 60), "DETENIDO", big);
-            GUI.Label(new Rect(0, Screen.height / 2f, Screen.width, 60), jailText, small);
+            GUI.Label(new Rect(0, UiTheme.ScreenH / 2f - 70, UiTheme.ScreenW, 60), "DETENIDO", big);
+            GUI.Label(new Rect(0, UiTheme.ScreenH / 2f, UiTheme.ScreenW, 60), jailText, small);
         }
     }
 }

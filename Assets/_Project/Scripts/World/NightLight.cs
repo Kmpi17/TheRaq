@@ -20,7 +20,9 @@ namespace GTAChiraq
         [SerializeField] float nightLevel = 7f;
 
         Light lamp;
-        float baseIntensity;
+        // Se guarda con la escena: el generador la deja apagada (intensidad 0) y, sin esto, al jugar se tomaba ese 0 como
+        // la intensidad normal y las farolas no se encendían nunca.
+        [SerializeField, HideInInspector] float baseIntensity;
         bool inRange = true;
 
         /// <summary>La carga por zonas (<see cref="WorldStreaming"/>) la apaga cuando queda detrás de la niebla.</summary>
@@ -35,7 +37,7 @@ namespace GTAChiraq
         {
             if (lamp) return;
             lamp = GetComponent<Light>();
-            baseIntensity = lamp.intensity;
+            if (baseIntensity <= 0f) baseIntensity = lamp.intensity;
         }
 
         void OnEnable()

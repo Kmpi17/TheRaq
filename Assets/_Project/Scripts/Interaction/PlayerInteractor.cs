@@ -96,7 +96,7 @@ namespace GTAChiraq
             GUI.depth = -100;
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, fade);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, 0, UiTheme.ScreenW, UiTheme.ScreenH), Texture2D.whiteTexture);
             GUI.color = old;
         }
     }

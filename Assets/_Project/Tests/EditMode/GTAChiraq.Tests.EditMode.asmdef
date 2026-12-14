@@ -2,6 +2,7 @@
     "name": "GTAChiraq.Tests.EditMode",
     "rootNamespace": "GTAChiraq.Tests",
     "references": [
+        "Unity.TextMeshPro",
         "GTAChiraq.Runtime",
         "GTAChiraq.Editor",
         "UnityEngine.TestRunner",
