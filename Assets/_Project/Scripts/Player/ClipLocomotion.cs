@@ -13,9 +13,10 @@ namespace GTAChiraq
     /// </summary>
     public sealed class ClipLocomotion
     {
-        readonly JointClip walk, stroll, run, jogLight, sprint, back, strafe, pistolRun, limpWalk;
+        readonly JointClip walk, stroll, run, jogLight, sprint, back, strafe, pistolRun, limpWalk, limpRun;
         /// <summary>Cadencia con la que se corre (ciclos por segundo; 1.58 son unos 190 pasos/min, un trote de calle con zancada corta).</summary>
         const float RunCadence = 1.58f;
+        float limpBlend, limpHurry; // cuánto mandan los clips de cojera (suavizado: la herida llega de golpe) y cuánto el de huir
         int lap; // vueltas de la fase: los clips con varios ciclos los recorren todos
         readonly JointPose fwd = new(), side = new(), tmp = new(), light = new();
 
@@ -24,6 +25,8 @@ namespace GTAChiraq
         /// <summary>Fase del ciclo (0–1): 0 es el apoyo del talón izquierdo.</summary>
         public float Phase01 { get; private set; }
         public bool Available => walk;
+        /// <summary>Cuánto manda el clip de cojera (0–1): cojeando se va despacio, y aun así las piernas son todas del clip.</summary>
+        public float LimpWeight => limpBlend;
 
         public ClipLocomotion()
         {
@@ -36,6 +39,7 @@ namespace GTAChiraq
             strafe = JointClips.Get("Pistol Strafe");
             pistolRun = JointClips.Get("Pistol Run");
             limpWalk = JointClips.First("Injured Walk", "Limping", "Walking Injured", "Injured Walking");
+            limpRun = JointClips.Get("Injured Run");
         }
 
         /// <summary>
@@ -63,12 +67,19 @@ namespace GTAChiraq
                 lightW = Mathf.Clamp(Mathf.InverseLerp(run.Stride, jogLight.Stride, target), 0f, 0.6f) * jog * (1f - sprintBlend);
             }
             float runStride = runClip ? Mathf.Lerp(runClip.Stride, jogLight ? jogLight.Stride : runClip.Stride, lightW) : 0f;
-            var walkClip = limp > 0.35f && limpWalk ? limpWalk : walk;
+            var walkClip = walk;
+            // Cojera hecha a mano ("Injured Walk", 2026-12-14): con la izquierda herida; la derecha, espejada. Hacia atrás y
+            // corriendo sigue la cojera por código (ApplyLimp), con lo que no ponga el clip.
+            float limpTarget = limpWalk && limpSide != 0 && !backward
+                ? LimpClipWeight(limp) * (1f - sprintBlend) : 0f;
+            limpBlend = Mathf.MoveTowards(limpBlend, limpTarget, 3f * dt);
+            limpHurry = limpRun ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.2f, 2f, speed)) : 0f;
             // Andando despacio y sin arma levantada, el paso con peso ("Swagger Walk") mezclado con el normal: a 1.4 m/s
             // da unos 120 pasos/min, relajado (2026-11-30, «un paso más relajado y con peso»). Más deprisa, el normal.
-            float strollW = relaxed && stroll && walkClip == walk && !backward
+            float strollW = relaxed && stroll && !backward
                 ? 0.65f * (1f - Mathf.Clamp01((speed - 1.3f) / 0.8f)) * (1f - jog) * (1f - sideW) : 0f;
             float fwdStride = Mathf.Lerp(walkClip.Stride, stroll ? stroll.Stride : walkClip.Stride, strollW);
+            if (limpBlend > 0.001f) fwdStride = Mathf.Lerp(fwdStride, Mathf.Lerp(limpWalk.Stride, limpRun ? limpRun.Stride : 0f, limpHurry), limpBlend);
             if (runClip) fwdStride = Mathf.Lerp(fwdStride, runStride, jog);
             if (sprint && runClip == run) fwdStride = Mathf.Lerp(fwdStride, sprint.Stride, sprintBlend);
             float mainStride = backward ? back.Stride : fwdStride;
@@ -77,6 +88,7 @@ namespace GTAChiraq
             // La fase sigue a la distancia; cojeando, el apoyo de la pierna herida pasa más deprisa (con la duración media
             // del ciclo igual, para que los pies no patinen).
             float rate = speed / stride;
+            limp *= 1f - limpBlend * (1f - jog); // el clip ya trae el apoyo corto, la rodilla tiesa y el tronco echado
             if (limp > 0.01f && limpSide != 0)
             {
                 const float fast = 0.8f, slow = 0.45f;
@@ -97,6 +109,17 @@ namespace GTAChiraq
                 {
                     tmp.Sample(stroll, stroll.LoopTime(Phase01, lap));
                     fwd.BlendTowards(tmp, strollW);
+                }
+                if (limpBlend > 0.001f)
+                {
+                    bool mirror = limpSide > 0;
+                    tmp.Sample(limpWalk, limpWalk.LoopTime(Phase01 + (mirror ? 0.5f : 0f), lap), mirror);
+                    if (limpHurry > 0.001f)
+                    {
+                        light.Sample(limpRun, limpRun.LoopTime(Phase01 + (mirror ? 0.5f : 0f), lap), mirror);
+                        tmp.BlendTowards(light, limpHurry);
+                    }
+                    fwd.BlendTowards(tmp, limpBlend);
                 }
                 if (runClip && jog > 0.001f)
                 {
@@ -162,6 +185,9 @@ namespace GTAChiraq
             crouch = (float)lo / (n - 1);
             top = (float)hi / (n - 1);
         }
+
+        /// <summary>Cuánto mandan los clips de cojera (0–1) con la herida <paramref name="limp"/>: nada hasta 0.15, del todo desde 0.6.</summary>
+        public static float LimpClipWeight(float limp) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.6f, limp));
 
         /// <summary>Cojera encima de la pose: rodilla herida rígida, la pelvis cae y el tronco se echa hacia ese lado en su apoyo.</summary>
         void ApplyLimp(float limp, int limpSide)

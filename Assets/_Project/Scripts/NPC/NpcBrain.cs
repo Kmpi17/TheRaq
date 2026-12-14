@@ -530,8 +530,10 @@ namespace GTAChiraq
             {
                 // El puesto se aparta si cae dentro de algo, y solo se va si hay camino hasta él.
                 var s = FreeSlot(best.Claim(this));
+                bool byWall = WallSlot(best, ref s);
                 if (TryGo(s))
                 {
+                    slotByWall = byWall;
                     spot = best;
                     slot = s;
                     Current = State.Walking;
@@ -545,6 +547,7 @@ namespace GTAChiraq
             if (NavMesh.SamplePosition(pos + new Vector3(dir.x, 0f, dir.y), out var hit, 6f, NavMesh.AllAreas) && hit.position.y < 2f && TryGo(hit.position))
             {
                 spot = null;
+                slotByWall = false;
                 Current = State.Walking;
                 walkingSince = Time.time;
             }
@@ -614,7 +617,7 @@ namespace GTAChiraq
             if (agent.enabled) agent.ResetPath();
         }
 
-        bool Arrived() => agent.enabled && !agent.pathPending && (!agent.hasPath || Remaining <= agent.stoppingDistance + 0.35f);
+        bool Arrived() => agent.enabled && !agent.pathPending && (!agent.hasPath || Remaining <= agent.stoppingDistance + (slotByWall && Current == State.Walking ? 0.06f : 0.35f));
 
         void SetDestination(Vector3 p)
         {

@@ -31,4 +31,15 @@ Después de `clips_unity.py`, en sus globales: `exec(open(r"E:/gtachiraq/blender
 
 **Regla (2026-12-13):** un arreglo de clip se mide **en el juego** antes de darlo por bueno (`AnimationCapturePlayTests.RecordTurns` escribe el resbalón en el log). Que esté bien en Blender no basta: el animador fija la pelvis, gira el cuerpo con la cápsula y mezcla el clip a su manera. En la fase 2, *Running Turn 180* estaba perfecto en Blender y empeoraba en el juego.
 
+## `poses.py` y `clips_nuevos.py` (2026-12-14, fase 3)
+Clips hechos a mano. Después de los dos anteriores, en los mismos globales: `exec` de `poses.py` y de `clips_nuevos.py`, y `for c in TODOS: hacer(arm, c)`.
+- **`poses.py`** es el aparejo: cada clip es un diccionario de canales (`pel_y`, `esp_rx`, `pieI_z`…) con unas pocas claves `(fotograma, valor)` que se ponen como curvas Bezier en un vacío «CTRL <clip>»; los pies y, si se pide, las manos van por IK. `hornear` lo pasa a los 15 huesos y `hacer` lo exporta. `retraso` hace que cabeza, tronco y brazos lleguen unos fotogramas tarde.
+- **`clips_nuevos.py`** tiene los datos de los siete clips. Para cambiar uno se tocan ahí sus claves y se vuelve a hacer, no la acción horneada.
+- **Regla:** bajar la pelvis dobla las rodillas mucho más de lo que parece (3 cm, unos 31°; 1 cm, unos 18°). De pie y relajado, `pel_y` entre −0,01 y −0,02.
+
+## `pulido.py` (2026-12-14, fase 4)
+Después de los anteriores: `pulir_todos(arm, guardar=True)`. Pule *Walking*, *Swagger Walk*, *Jogging (1)*, *Running* y *Sprint Forward* partiendo siempre de `originales/<clip>.json` (el de Mixamo ya horneado), así que se puede repetir. Cose el bucle, aplana y clava el pie que pisa, saca la suela del suelo, echa la pelvis sobre la pierna que apoya, retrasa brazos y cabeza y rehace las piernas con IK. Los números de cada clip están en `PULIDO`.
+- **Braceo de las carreras** (`BRACEO`, `bracear`): hecho de cero, codos a unos 90° y pegados, cada brazo con la pierna contraria. Queja del usuario (2026-12-14): corriendo sin arma «como si tuviese un arma larga»; los clips cruzaban los antebrazos delante y abrían los codos.
+- **Regla:** en un clip de Mixamo, mirar el cabeceo del pie a mitad del apoyo y la rodilla. Si el pie no está plano, la rodilla va doblada de más y se anda agachado.
+
 **Sin Blender MCP**, igual sin ventana: `blender.exe -b personaje_base.blend --python-expr "exec(open(r'E:/gtachiraq/blender/animaciones/clips_unity.py', encoding='utf-8').read()); ..."`.

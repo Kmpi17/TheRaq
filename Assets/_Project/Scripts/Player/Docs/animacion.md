@@ -8,6 +8,8 @@ Petición del usuario: «he metido una carpeta de animations en Assets, quiero q
 
 **Uso** (`ClipLocomotion`, en `PlayerAnimator` y `NpcAnimator`): la fase avanza con la distancia recorrida entre la zancada del clip, así que los pies no patinan. Mezcla andar/correr/esprintar por velocidad y, apuntando, adelante/de lado (*Pistol Strafe*, espejado para el otro lado)/atrás. Cojeando (`WoundState.Limp`) la fase va deprisa en la pierna herida, la rodilla no se dobla y la pelvis cae de ese lado (o el clip *Injured Walk* si existe). Las piernas toman el clip entero; el tronco, algo menos apuntando; los brazos no apuntan, ni cubren, ni pegan (lo hace el IK). *Jumping Down* da la pose en el aire y el aterrizaje; *Jumping Up*, el impulso al empezar a escalar; *Dying* / *Walking To Dying* (si iba deprisa), la muerte. `HitReaction` da el respingo al recibir: tronco y cabeza hacia la bala, la rodilla cede si es en la pierna, el hombro se va atrás si es en el brazo.
 
+Desde 2026-12-14 hay clips hechos a mano (cojera, puerta del coche, apoyarse, fumar, hablar) y las marchas están pulidas: ver [clips-blender.md](clips-blender.md).
+
 Desde 2026-12-13 también se hacen o retocan en Blender sobre nuestro esqueleto (`blender/animaciones/`, sin retargeting); un clip de Blender con el nombre de un FBX lo sustituye. Para añadir uno: soltar el FBX en `Assets/animations/` (o exportarlo desde Blender), hornear y usarlo por su nombre (`JointClips.First("Nombre", "Alternativa")`). Clips que ya buscan los scripts si existen: `Fast Run`/`Sprint`, `Injured Walk`/`Limping`, `Falling Back Death`.
 
 ## Procedural (base)

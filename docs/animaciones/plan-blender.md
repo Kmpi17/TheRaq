@@ -29,13 +29,17 @@ Petición del usuario: trabajar las animaciones con Keyframe Coach y Blender MCP
      - Con teclado, soltar W y pulsar S deja un fotograma sin dirección: salta *Run To Stop* y no se llega a dar la media vuelta (el grabador gira la cámara para evitarlo).
    **2b. Pies plantados en el animador** (hecha, 2026-12-13; el usuario eligió arreglarlo en el código): las piernas se quedan plantadas al girar quieto, los clips de giro las llevan con la pelvis 1:1 y `FootLock` bloquea los pies que pisan, que dan un paso si la pose se les va lejos. Girando a 120°/s, el resbalón baja de 14–29 cm a 0,3–5 cm, y en la media vuelta de 23 a 11 cm. Detalle en `Scripts/Player/Docs/pies-y-pasos.md`; grabado en [`ingame/animaciones/v19_pies_plantados/`](../../ingame/animaciones/v19_pies_plantados/LEEME.md). Queda pendiente la media vuelta con teclado (salta *Run To Stop*).
 
-**Siguiente (decidido el 2026-12-13, para el 2026-12-14): primero la fase 4 y luego la 3.** El usuario pregunta por andar, trotar y esprintar: son lo que más se ve. Pendiente de su «OK» para empezar.
-- Importar a Blender *Walking*, *Swagger Walk*, *Jogging (1)*, *Running* y *Sprint Forward*.
-- Auditarlas y mirarlas: en *Walking*, comprobar si el pie derecho se desliza al apoyar y si la malla baja 10 cm del suelo.
-- Pulirlas a mano en estilo realista: peso y bote de la pelvis, brazos y cabeza que llegan un poco tarde, bucles sin saltos.
-- Exportarlas con el mismo nombre y medir en el juego antes y después (el animador pone encima la inclinación y el bote).
+3. **Clips nuevos a mano** (hecha, 2026-12-14; [`ingame/animaciones/v20_clips_a_mano/`](../../ingame/animaciones/v20_clips_a_mano/LEEME.md)): cojera (*Injured Walk* y, con prisa, *Injured Run*), tirar de la puerta del coche (*Car Door Pull*), fumar (*Smoking*), apoyarse (*Leaning Wall*) y hablar (*Talking*, *Talking (1)*). Qué hacen en el juego: `Scripts/Player/Docs/clips-blender.md`.
+4. **Pulir andar, trotar y esprintar** (hecha, 2026-12-14; [`ingame/animaciones/v21_marcha_pulida/`](../../ingame/animaciones/v21_marcha_pulida/LEEME.md)). El usuario pidió hacer la 3 y seguir con la 4 sin parar entre medias.
+   - **Lo que pasaba:** el pie que pisaba venía de puntillas (15° andando, hasta 55° en un pie corriendo) y la rodilla iba a 50° todo el apoyo: por eso se andaba agachado. La suela se metía 10–15 cm en el suelo y a *Sprint Forward* le giraba la espinilla izquierda sobre su eje.
+   - **Resbalón en el juego** (peor pie): andar 5,7 → 3,5 cm; trotar 11,5 → 7,6 cm; esprintar 12,9 → 13,8 cm (el derecho, 8 → 1,4 cm). Eso era midiendo el tobillo, que se mueve al rodar sobre la punta; con las piernas nuevas (punto 5) y medido en la bola del pie, 5 cm como mucho en las tres.
 
-Pendiente aparte: la media vuelta con teclado (soltar W y pulsar S salta *Run To Stop*).
+5. **Piernas del modelo** (hecha, 2026-12-14; [`ingame/animaciones/v22_piernas_nuevas/`](../../ingame/animaciones/v22_piernas_nuevas/LEEME.md)). El usuario seguía viendo fatal las piernas: la causa principal era la malla del pantalón, no los clips. Eligió rehacer los pantalones y añadir un hueso en la punta del pie. Ver `blender/personajes/README.md` (*Piernas*).
+   - **Regla:** si una animación se ve mal, mirar primero la malla encima del hueso (vista de rayos X en Blender) antes de retocar el clip.
+6. **Tronco y brazos del modelo** (hecha, 2026-12-14; [`ingame/animaciones/v23_tronco_y_brazos/`](../../ingame/animaciones/v23_tronco_y_brazos/LEEME.md)). Lo mismo que en las piernas, a petición del usuario.
+7. **Braceo al correr sin arma** (2026-12-14): el usuario lo veía «como si tuviese un arma larga». Brazos rehechos en *Jogging (1)*, *Running* y *Sprint Forward* (`BRACEO` en `pulido.py`), y los puños más cerrados.
 
-3. **Clips nuevos a mano** (bloqueo → intermedios → curvas → pulido): cojera, tirar de la puerta, fumar, apoyarse y hablar (los que el código ya busca por nombre).
-4. **Pulir andar, trotar y esprintar** (realista): peso, bote de la pelvis, y brazos y cabeza que llegan un poco tarde.
+**Pendiente:**
+- La media vuelta con teclado (soltar W y pulsar S salta *Run To Stop*).
+- Sin clip todavía: sentarse, recargar y andar agachado.
+- La toma `subir_abierto` de `RecordCars` graba al jugador quieto (ya pasaba en la v17): hay que arreglar el grabador.

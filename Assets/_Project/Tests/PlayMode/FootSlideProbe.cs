@@ -12,8 +12,8 @@ namespace GTAChiraq.Tests
     public sealed class FootSlideProbe : MonoBehaviour
     {
         const float ContactHeight = 0.03f;
-        Transform left, right;
-        readonly List<Vector3> l = new(), r = new();
+        Transform left, right, ballLeft, ballRight;
+        readonly List<Vector3> l = new(), r = new(), bl = new(), br = new(); // tobillos y bolas del pie (BodyHelpers)
 
         public static FootSlideProbe Attach(GameObject player)
         {
@@ -22,6 +22,8 @@ namespace GTAChiraq.Tests
             {
                 if (t.name == "TobilloIzq") p.left = t;
                 else if (t.name == "TobilloDer") p.right = t;
+                else if (t.name == "PuntaIzq") p.ballLeft = t;
+                else if (t.name == "PuntaDer") p.ballRight = t;
             }
             return p;
         }
@@ -35,6 +37,9 @@ namespace GTAChiraq.Tests
             if (!left || !right) return;
             l.Add(left.position);
             r.Add(right.position);
+            if (!ballLeft || !ballRight) return;
+            bl.Add(ballLeft.position);
+            br.Add(ballRight.position);
         }
 
         static float Slide(List<Vector3> track)
@@ -57,6 +62,6 @@ namespace GTAChiraq.Tests
             return worst;
         }
 
-        public void Log(string action) => Debug.Log($"[Grabador] resbalón {action}: izq {Left:0.000} m, der {Right:0.000} m ({Frames} fotogramas)");
+        public void Log(string action) => Debug.Log($"[Grabador] resbalón {action}: izq {Left:0.000} m, der {Right:0.000} m; bola del pie: izq {Slide(bl):0.000} m, der {Slide(br):0.000} m ({Frames} fotogramas)");
     }
 }

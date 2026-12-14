@@ -17,7 +17,7 @@ Los clips de Mixamo «Entering Car» y «Exiting Car» se siguen horneando, pero
 - El destornillador solo se ve en esta etapa (`UpdateTool`).
 
 ## Abrir, meterse y sentarse
-- `Open`: la izquierda (`FingerPose.Handle`) va al tirador (`HandleWorld`), que se mueve con la hoja (`CarDoor.OnLeaf`), así que la mano acompaña la puerta mientras da el paso atrás.
+- `Open`: la izquierda (`FingerPose.Handle`) va al tirador (`HandleWorld`), que se mueve con la hoja (`CarDoor.OnLeaf`), así que la mano acompaña la puerta mientras da el paso atrás. El resto del cuerpo, desde 2026-12-14, con el clip *Car Door Pull* ([clips-blender.md](clips-blender.md)).
 - `StepIn`: anda al hueco; de cara al coche.
 - `Sit`: `SitBlend` sube de 0 a 1 y se aplica después de todas las ramas, como capa final:
   - cadera −84°, rodilla 82° y tronco −10° (echado atrás);

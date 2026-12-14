@@ -1,7 +1,7 @@
 # Personaje base estilo PS2 (referencia: img/gang.png).
 # Se ejecuta dentro de Blender (Blender MCP o Scripting > Run):
 #   exec(open(r"E:/gtachiraq/blender/personajes/personaje_base.py", encoding="utf-8").read())
-# Construye desde cero: esqueleto de 15 huesos con los nombres y medidas de BuildPlayerBody,
+# Construye desde cero: esqueleto de 15 huesos (más 11 auxiliares) con los nombres y medidas de BuildPlayerBody,
 # cuerpo por piezas (para ocultar lo que tapa la ropa), trenzas y el conjunto de img/gang.png (camiseta XL blanca de
 # pico con ribete oscuro, vaqueros claros lavados, zapatillas blancas; gorra aparte) y texturas pintadas por código.
 # Ejes de Blender: Z arriba, el personaje mira a -Y; su izquierda es +X.
@@ -299,12 +299,12 @@ def build_hand(name, side):
     thumb = tube("Pulgar", pts, [0.014, 0.013, 0.012, 0.010, 0.008], n=6)
     return join(name, [palm, thumb])
 
-# Camiseta XL (fase 3): por altura, medio ancho W, delante F y detrás B. Cae recta desde el pecho y los omóplatos; es
-# más profunda que ancha para no chocar con los brazos, que cuelgan a los lados.
+# Camiseta XL (fase 3): por altura, medio ancho W, delante F y detrás B. Cae recta desde el pecho y los omóplatos; y
+# deja sitio a los brazos, que cuelgan a los lados.
 TEE_TZ = [0.680, 0.760, 0.860, 1.100, 1.220, 1.320, 1.400, 1.460, 1.500, 1.515]
-TEE_TW = [0.226, 0.216, 0.203, 0.200, 0.210, 0.226, 0.238, 0.185, 0.120, 0.090]
-TEE_TF = [0.180, 0.178, 0.176, 0.172, 0.166, 0.152, 0.126, 0.100, 0.085, 0.078]
-TEE_TB = [0.170, 0.168, 0.165, 0.160, 0.152, 0.142, 0.122, 0.096, 0.080, 0.074]
+TEE_TW = [0.226, 0.214, 0.198, 0.186, 0.203, 0.226, 0.238, 0.185, 0.120, 0.090]   # 2026-12-14: con cintura y pecho,
+TEE_TF = [0.162, 0.157, 0.150, 0.139, 0.151, 0.152, 0.126, 0.100, 0.085, 0.078]   # ya no un barril casi tan hondo
+TEE_TB = [0.154, 0.149, 0.140, 0.127, 0.141, 0.144, 0.124, 0.096, 0.080, 0.074]   # como ancho
 TEE_ROWS = [0.680, 0.720, 0.770, 0.830, 0.890, 0.950, 1.010, 1.070, 1.130, 1.190, 1.250, 1.300, 1.345, 1.385,
             1.420, 1.450, 1.478, 1.500, 1.515]
 
@@ -338,8 +338,15 @@ def build_tee(name):
     return surface(name, rows, us, vs)
 
 SLEEVE = [  # z, separación del centro, radio (de la boca de la manga al hombro, que entra en el torso)
-    (1.030, 0.270, 0.094), (1.070, 0.268, 0.092), (1.150, 0.264, 0.090), (1.240, 0.260, 0.089),
+    (1.030, 0.268, 0.090), (1.060, 0.267, 0.087), (1.090, 0.266, 0.085), (1.120, 0.265, 0.084), (1.150, 0.264, 0.084),
+    (1.185, 0.262, 0.085), (1.240, 0.260, 0.087),
     (1.310, 0.254, 0.088), (1.360, 0.243, 0.082), (1.395, 0.226, 0.068), (1.425, 0.200, 0.048)]
+
+def elbow_shape(z, c):
+    """Codo de la manga (2026-12-14): punta detrás, pliegue delante y los dos rollos de tela que lo rodean. c = 1 delante."""
+    front, back = max(c, 0), max(-c, 0)
+    return 1.0 + 0.100 * g1(z, 1.122, 0.024) * back ** 2 - 0.080 * g1(z, 1.120, 0.020) * front ** 1.5 \
+        + 0.035 * (g1(z, 1.155, 0.014) + g1(z, 1.085, 0.014)) * front
 
 def build_sleeve(name, side):
     ths = front_angles(16, 1.0)
@@ -349,42 +356,16 @@ def build_sleeve(name, side):
         for th in ths[:-1]:
             s, c = math.sin(th), math.cos(th)
             fold = cloth_folds(th, z, 1.36, 1.03, 0.004, 0.040, 8 + side)
-            rr = r * (1 + fold)
+            rr = r * (1 + fold) * elbow_shape(z, c)
             zz = z + (0.008 * math.sin(2 * th + 0.5) - 0.010 * max(s * side, 0)) * (i == 0)   # boca: más larga fuera
-            zz -= 0.030 * max(s * side, 0) * (0, 0, 0, 0, 0, 0.4, 0.8, 0.2)[i]         # hombro caído: arriba, el lado de fuera baja
+            zz -= 0.030 * max(s * side, 0) * (0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.8, 0.2)[i]         # hombro caído: arriba, el lado de fuera baja
             row.append((side * off + rr * s, -rr * c, zz))
         rows.append(row)
     us = [(th + math.pi) / (2 * math.pi) for th in ths]
     vs = [i / (len(SLEEVE) - 1) * 0.95 for i in range(len(SLEEVE))]   # sin llegar al ribete de la textura
     return surface(name, rows, us, vs)
 
-# Vaqueros baggy (fase 4): por altura, separación del centro de la pernera y radio. Rectos y anchos hasta abajo; la
-# cintura, más estrecha, queda bajo la camiseta.
-JEANS = [(0.020, 0.102, 0.132), (0.060, 0.102, 0.134), (0.120, 0.102, 0.130), (0.200, 0.102, 0.126),
-         (0.300, 0.102, 0.124), (0.400, 0.102, 0.123), (0.470, 0.102, 0.124), (0.540, 0.102, 0.125),
-         (0.620, 0.102, 0.124), (0.700, 0.098, 0.104), (0.780, 0.094, 0.098), (0.860, 0.090, 0.094),
-         (0.930, 0.084, 0.090), (0.975, 0.080, 0.086)]   # bajo la camiseta, más estrechos: no asoman por ella
-
-def jeans_point(i, th, side):
-    z, off, r = JEANS[i]
-    s, c = math.sin(th), math.cos(th)
-    k = 1.0 + cloth_folds(th, z, 0.75, 0.15, 0.010, 0.045, 20 + side) * min(1.0, max(0.0, (0.70 - z) / 0.06))
-    k += 0.035 * math.sin(z * 2 * math.pi / 0.045 + 1.5 * math.sin(2 * th)) * max(0.0, (0.22 - z) / 0.20)   # amontonado
-    k += 0.018 * math.sin(z * 2 * math.pi / 0.06 + th) * g1(z, 0.46, 0.05) * max(-c, 0)                     # corva
-    rr = r * k
-    inner = max(-s * side, 0.0)                        # la cara de dentro, hacia la otra pierna
-    rr *= 1.0 - 0.24 * inner ** 1.5 * min(1.0, max(0.0, (0.72 - z) / 0.25))
-    zz = z
-    if i == 0:                                         # bajo: más alto delante (sobre el empeine), más bajo detrás
-        zz = z + 0.040 * max(c, 0) ** 2 - 0.005 * max(-c, 0)
-    return (side * (off + 0.006) + rr * s, -rr * c * 0.97, zz)
-
-def build_jeans_leg(name, side):
-    ths = front_angles(18, 1.0)
-    rows = [[jeans_point(i, th, side) for th in ths[:-1]] for i in range(len(JEANS))]
-    us = [(th + math.pi) / (2 * math.pi) for th in ths]
-    vs = [(z - JEANS[0][0]) / (JEANS[-1][0] - JEANS[0][0]) for z, _, _ in JEANS]
-    return surface(name, rows, us, vs)
+# Los vaqueros salen de make_pants (vestuario.py), como los demás pantalones.
 
 # Zapatillas (fase 5): bota baja de baloncesto blanca, de suela gruesa y puntera redonda. Todo sale de la huella.
 SHOE_YC, SHOE_LF, SHOE_LB = -0.050, 0.152, 0.140
@@ -676,19 +657,29 @@ def give(ob, mat):
     ob.data.materials.append(mat)
 
 # ---------------------------------------------------------------- esqueleto
+TOE_Y = -0.115   # por dónde dobla el pie (la bola del pie)
 BONES = [  # nombre, cabeza, cola, padre (mismas posiciones que BuildPlayerBody/AnimationBaker)
     ("Cuerpo", (0, 0, 0.92), (0, 0, 0.97), None),
     ("Columna", (0, 0, 0.97), (0, 0, 1.58), "Cuerpo"),
     ("Craneo", (0, 0, 1.58), (0, 0, 1.80), "Columna"),
+    ("Cintura", (0, 0, 0.97), (0, -0.08, 0.97), "Cuerpo"),   # auxiliar: la mitad de lo que gira la columna
 ]
 for s, x in (("Izq", 1), ("Der", -1)):
     BONES += [
         ("Cadera" + s, (0.1 * x, 0, 0.90), (0.1 * x, 0, 0.46), "Cuerpo"),
         ("Rodilla" + s, (0.1 * x, 0, 0.46), (0.1 * x, 0, 0.06), "Cadera" + s),
         ("Tobillo" + s, (0.1 * x, 0, 0.06), (0.1 * x, -0.12, 0.03), "Rodilla" + s),
+        # Auxiliares (2026-12-14): no están en los clips, los mueve el juego (BodyHelpers). Rótula, codillo y hombrera giran
+        # la mitad que su articulación y el giro del brazo, la mitad de lo que se retuerce la muñeca. Rótula: gira la mitad que la
+        # rodilla, para que doble sin aplastarse. Punta: los dedos, que se quedan en el suelo al levantar el talón.
+        ("Rotula" + s, (0.1 * x, 0, 0.46), (0.1 * x, -0.08, 0.46), "Cadera" + s),
+        ("Punta" + s, (0.1 * x, TOE_Y, 0.02), (0.1 * x, TOE_Y - 0.08, 0.02), "Tobillo" + s),
+        ("Hombrera" + s, (0.235 * x, 0, 1.42), (0.235 * x, -0.08, 1.42), "Columna"),
         ("Hombro" + s, (0.235 * x, 0, 1.42), (0.235 * x, 0, 1.12), "Columna"),
         ("Codo" + s, (0.235 * x, 0, 1.12), (0.235 * x, 0, 0.82), "Hombro" + s),
         ("Mano" + s, (0.235 * x, 0, 0.82), (0.235 * x, 0, 0.66), "Codo" + s),
+        ("Codillo" + s, (0.235 * x, 0, 1.12), (0.235 * x, -0.08, 1.12), "Hombro" + s),
+        ("GiroBrazo" + s, (0.235 * x, 0, 0.97), (0.235 * x, -0.08, 0.97), "Codo" + s),
     ]
 
 def build_armature():
@@ -813,6 +804,68 @@ def blend_weights(ob, extra):
         out.append(mix(own, {n: w / f for n, w in add.items()}, f) if f > 0 else own)
     set_weights(ob, out)
 
+KNEE_Z, KNEE_BAND = 0.46, 0.065
+
+def smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+def skin_leg(ob, arm, hem_front=0.0):
+    """Pesos de una pierna o pernera (2026-12-14): arriba, pelvis y muslo por distancia; la rodilla dobla en ±6,5 cm con la
+    rótula en medio, y de ahí al bajo todo es espinilla. hem_front: cuánto sigue al pie el bajo por delante (el empeine)."""
+    s = ob.name[-3:]
+    skin(ob, arm, ["Cuerpo", "Cadera" + s], {"Cuerpo": 0.6}, side=s, power=2.5)
+    out = []
+    for v, own in zip(ob.data.vertices, vertex_weights(ob)):
+        t = (v.co.z - KNEE_Z) / KNEE_BAND
+        if t >= 1:
+            out.append(own)
+        elif t >= 0:
+            out.append(mix({"Rotula" + s: 1.0}, own, smooth01(t)))
+        else:
+            ws = mix({"Rotula" + s: 1.0}, {"Rodilla" + s: 1.0}, smooth01(-t))
+            f = hem_front * smooth01((0.14 - v.co.z) / 0.12) * smooth01(-v.co.y / 0.08)
+            out.append(mix(ws, {"Tobillo" + s: 1.0}, f) if f > 0 else ws)
+    set_weights(ob, out)
+
+ELBOW_Z, ELBOW_BAND = 1.12, 0.055
+
+def skin_arm(ob, arm, wrist):
+    """Pesos de un brazo o una manga (2026-12-14): el codo dobla en ±5,5 cm con el codillo en medio; hacia la muñeca va
+    entrando el antebrazo (se retuerce con la mano) y en el borde, la mano en la proporción wrist."""
+    skin(ob, arm, side_names("Hombro"), top=1)           # grupos, modificador y padre
+    out = []
+    for v in ob.data.vertices:
+        s, z = ("Izq" if v.co.x > 0 else "Der"), v.co.z
+        t = (z - ELBOW_Z) / ELBOW_BAND
+        mid = {"Codillo" + s: 1.0}
+        if t >= 0:
+            upper = mix({"Hombro" + s: 1.0}, {"Hombrera" + s: 1.0}, 0.75 * smooth01((z - 1.24) / 0.13))   # deltoides
+            out.append(mix(mid, upper, smooth01(t)))
+            continue
+        ws = mix(mid, {"Codo" + s: 1.0}, smooth01(-t))
+        ws = mix(ws, {"GiroBrazo" + s: 1.0}, smooth01((1.04 - z) / 0.13))
+        out.append(mix(ws, {"Mano" + s: 1.0}, wrist * smooth01((0.885 - z) / 0.04)))
+    set_weights(ob, out)
+
+def skin_torso(ob, arm):
+    """Pesos del tronco de una prenda: de la pelvis a la columna pasando por la cintura, repartido en 26 cm para que al
+    girar o doblarse no se pellizque en un punto; los hombros, con la hombrera."""
+    skin(ob, arm, ["Columna"], top=1)
+    out = []
+    for v in ob.data.vertices:
+        z, x = v.co.z, v.co.x
+        ws = mix({"Cuerpo": 1.0}, {"Cintura": 1.0}, smooth01((z - 0.90) / 0.11))
+        ws = mix(ws, {"Columna": 1.0}, smooth01((z - 1.01) / 0.15))
+        f = 0.85 * smooth01((abs(x) - 0.12) / 0.09) * smooth01((z - 1.20) / 0.13)
+        out.append(mix(ws, {("HombreraIzq" if x > 0 else "HombreraDer"): 1.0}, f) if f > 0 else ws)
+    set_weights(ob, out)
+
+def skin_foot(ob, arm):
+    """El pie: rígido con el tobillo y, de la bola hacia delante, con la punta."""
+    skin(ob, arm, side_names("Tobillo"), top=1)
+    blend_weights(ob, lambda co: {("PuntaIzq" if co.x > 0 else "PuntaDer"): smooth01((TOE_Y + 0.025 - co.y) / 0.05)})
+
 def clamp01(x):
     return min(1.0, max(0.0, x))
 
@@ -853,7 +906,7 @@ def build_body(arm, m_skin, m_face, m_braids):
         give(o, m_skin)
     arms = join("Cuerpo_Brazos", arms)
     cut_hidden(arms, lambda co: co.z < 1.17)          # lo de arriba va siempre dentro de la manga
-    skin(arms, arm, side_names("Hombro") + side_names("Codo") + side_names("Mano"), power=2.5)
+    skin_arm(arms, arm, 0.7)
     # el hombro se reparte con la columna, como un deltoides (si no, se parte al levantar el brazo)
     blend_weights(arms, lambda co: {"Columna": 0.45 * clamp01((co.z - 1.33) / 0.08)})
     hands = join("Cuerpo_Manos", hands)
@@ -868,15 +921,14 @@ def build_body(arm, m_skin, m_face, m_braids):
             (0.50, cx, 0, 0.056, 0.060, 2), (0.70, cx, 0, 0.075, 0.078, 2), (0.85, cx, 0, 0.088, 0.090, 2), (0.95, cx * 0.8, 0, 0.090, 0.090, 2)], seg=10))
     for o in legs:
         give(o, m_skin)
-        skin(o, arm, ["Cuerpo"] + side_names("Cadera") + side_names("Rodilla") + side_names("Tobillo"), {"Cuerpo": 0.6},
-             side=o.name[-3:])
+        skin_leg(o, arm)
     legs = join("Cuerpo_Piernas", legs)
 
     feet = [box("Pie", (0.1 * x, -0.04, 0.04), (0.045, 0.11, 0.04), bevel=0.015, smooth=True) for x in (1, -1)]
     for o in feet:
         give(o, m_skin)
     feet = join("Cuerpo_Pies", feet)
-    skin(feet, arm, side_names("Tobillo"), top=1)
+    skin_foot(feet, arm)
     return [torso, neck, head, arms, hands, legs, feet] + hair
 
 # ---------------------------------------------------------------- ropa: el conjunto de la referencia
@@ -897,22 +949,15 @@ def build_outfit(arm, mats):
     for o in [tee] + sleeves:
         give(o, mats["tee"])
     sleeves = join("Ropa_Tee_Mangas", sleeves)
-    skin(tee, arm, ["Cuerpo", "Columna"], {"Columna": 1.2})
-    skin(sleeves, arm, side_names("Hombro") + side_names("Codo"), {"CodoIzq": 0.6, "CodoDer": 0.6}, power=2.5)
+    skin_torso(tee, arm)
+    skin_arm(sleeves, arm, 0.0)
 
-    legs = [build_jeans_leg("Pernera" + ("Izq" if x > 0 else "Der"), x) for x in (1, -1)]
-    for o in legs:
-        give(o, mats["denim"])
-        skin(o, arm, ["Cuerpo"] + side_names("Cadera") + side_names("Rodilla") + side_names("Tobillo"), {"Cuerpo": 0.6},
-             side=o.name[-3:], power=2.5)
-    jeans = join("Ropa_Jeans", legs)
+    jeans = make_pants(arm, "Ropa_Jeans", mats["denim"], pants_table(0.112, 0.094, 0.110), {})
 
     # Integración con las animaciones: la tela sigue a lo que tiene debajo. El faldón de la camiseta toma los pesos de
     # los vaqueros (sube con el muslo al correr o agacharse y no lo deja asomar); el hombro de la camiseta se reparte
     # con el brazo y la parte alta de la manga con la columna, para que la costura no se abra al mover el brazo.
     transfer_weights(tee, jeans, lambda co: 0.95 * clamp01((0.93 - co.z) / 0.17))
-    blend_weights(tee, lambda co: {("HombroIzq" if co.x > 0 else "HombroDer"):
-                                   0.6 * clamp01((abs(co.x) - 0.13) / 0.08) * clamp01((co.z - 1.22) / 0.12)})
     transfer_weights(sleeves, tee, lambda co: clamp01((co.z - 1.29) / 0.10), k=4)
 
     shoes = []
@@ -921,7 +966,7 @@ def build_outfit(arm, mats):
         give(up, mats["shoe"]); give(sole, mats["sole"])
         shoes += [up, sole]
     shoes = join("Ropa_Sneakers", shoes)
-    skin(shoes, arm, side_names("Tobillo"), top=1)
+    skin_foot(shoes, arm)
 
     # Gorra plana (snapback): copa sobre el cráneo y visera recta; no va en el conjunto de inicio.
     crown = head_shell("Copa", 1.733, 0.016, 0.008)

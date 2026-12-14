@@ -42,6 +42,17 @@ namespace GTAChiraq
         // Reposo y comportamientos (2026-11-30, fase 5): «Breathing Idle» desfasado y a su ritmo, fumar, apoyarse en
         // la pared y asentir hablando. Y LOD de animación: lejos o fuera de cámara se anima uno de cada N fotogramas.
         JointClip clipBreath;
+        // Hechos a mano en Blender (2026-12-14): apoyado en la pared, hablar (dos) y una calada. Sin ellos, lo procedural.
+        JointClip clipLean, clipSmoke, talkClip;
+        readonly JointClip[] clipTalk = new JointClip[2];
+        readonly JointPose spotPose = new();
+        float leanW, leanDist, talkW, talkStart, smokeHold;
+        bool talking;
+        int talkTurn;
+        /// <summary>De la espalda a la pelvis: a esta distancia de la pared va la pelvis en "Leaning Wall".</summary>
+        const float LeanPelvisGap = 0.165f;
+        /// <summary>Con la pared más lejos no se apoya: tendría que resbalar hasta ella.</summary>
+        const float LeanMaxWall = 0.62f;
         float breathOffset, breathRate = 1f, nextPuff, puffStart = -10f, wallDist = -1f, nextWallCheck, lodDt;
         bool smoker;
         int lodPhase;
@@ -103,6 +114,11 @@ namespace GTAChiraq
             nextWeightSwap = Random.Range(1f, 6f);
             phase = Random.Range(0f, Mathf.PI * 2f);
             clipBreath = JointClips.Get("Breathing Idle");
+            clipLean = JointClips.Get("Leaning Wall");
+            clipSmoke = JointClips.Get("Smoking");
+            clipTalk[0] = JointClips.Get("Talking");
+            clipTalk[1] = JointClips.Get("Talking (1)");
+            talkTurn = Random.Range(0, 2);
             breathOffset = Random.value;
             breathRate = Random.Range(0.8f, 1.2f);
             smoker = Random.value < 0.35f;
@@ -135,9 +151,10 @@ namespace GTAChiraq
                 c.name = "Cigarro";
                 c.GetComponent<Renderer>().sharedMaterial = cigaretteMat;
                 c.transform.SetParent(hand[1], false);
-                // Entre el índice y el corazón, saliendo hacia delante de la mano.
-                c.transform.localPosition = GripCenter(1) + new Vector3(0f, -0.03f, 0.03f);
-                c.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                // Entre el índice y el corazón, saliendo por el dorso de la mano.
+                // Con la palma hacia la cara, la brasa queda hacia fuera.
+                c.transform.localPosition = GripCenter(1) + new Vector3(0.022f, -0.058f, 0.012f);
+                c.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
                 c.transform.localScale = new Vector3(0.009f, 0.03f, 0.009f);
                 var e = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 Destroy(e.GetComponent<Collider>());
@@ -150,15 +167,22 @@ namespace GTAChiraq
             if (cigarette) cigarette.gameObject.SetActive(true);
         }
 
-        /// <summary>0–1: cuánto lleva la mano a la boca (una calada cada 6–14 s, de <see cref="PuffSeconds"/>).</summary>
-        float Puff(float t)
+        /// <summary>Por dónde va la calada (0–1; fuera de ahí, no está dando ninguna). Una cada 6–14 s, de lo que dure el clip "Smoking" o <see cref="PuffSeconds"/>.</summary>
+        float PuffTime(float t)
         {
+            float seconds = clipSmoke ? clipSmoke.length : PuffSeconds;
             if (t > nextPuff)
             {
                 puffStart = t;
-                nextPuff = t + PuffSeconds + Random.Range(6f, 14f);
+                nextPuff = t + seconds + Random.Range(6f, 14f);
             }
-            float u = (t - puffStart) / PuffSeconds;
+            return (t - puffStart) / seconds;
+        }
+
+        /// <summary>0–1: cuánto lleva la mano a la boca (sin el clip "Smoking").</summary>
+        float Puff(float t)
+        {
+            float u = PuffTime(t);
             if (u < 0f || u > 1f) return 0f;
             return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.3f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.35f));
         }
@@ -178,6 +202,47 @@ namespace GTAChiraq
                 wallDist = hit.distance;
             return wallDist;
         }
+
+        /// <summary>
+        /// Lo que hace de pie en su sitio, encima de «Breathing Idle»: apoyarse en la pared, hablar por turnos en el corro y
+        /// fumar (el brazo derecho, y en cada calada también la cabeza y el tronco). Deja la pose en <see cref="clipPose"/>.
+        /// </summary>
+        void SpotClips(float t, ref float legsW, ref float torsoW, ref float armsW, float idle)
+        {
+            if (leanW > 0.001f)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, leanW);
+                spotPose.Sample(clipLean, t * breathRate / clipLean.length + breathOffset);
+                clipPose.BlendTowards(spotPose, w);
+                legsW = torsoW = armsW = Mathf.Lerp(legsW, idle, w);
+            }
+            if (talkW > 0.001f && talkClip)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, talkW);
+                spotPose.Sample(talkClip, (t - talkStart) * Mathf.Lerp(0.95f, 1.05f, breathRate - 0.5f) / talkClip.length);
+                clipPose.BlendTowards(spotPose, w);
+                legsW = torsoW = armsW = Mathf.Lerp(legsW, idle, w);
+            }
+            if (smokeHold > 0.001f)
+            {
+                float u = PuffTime(t);
+                float puff = u > 0f && u < 1f ? Mathf.SmoothStep(0f, 1f, u / 0.08f) * Mathf.SmoothStep(0f, 1f, (1f - u) / 0.15f) : 0f;
+                spotPose.Sample(clipSmoke, Mathf.Clamp01(u));
+                // Entre caladas la derecha cuelga con el cigarro, salvo si gesticula al hablar.
+                float arm = Mathf.Max(puff, 1f - talkW) * smokeHold;
+                foreach (var b in SmokeArm) clipPose.Rot[(int)b] = Quaternion.Slerp(clipPose.Rot[(int)b], spotPose.Rot[(int)b], arm);
+                float body = puff * smokeHold * (1f - 0.6f * leanW); // apoyado, la espalda sigue en la pared
+                clipPose.Rot[(int)Bone.Spine] = Quaternion.Slerp(clipPose.Rot[(int)Bone.Spine], spotPose.Rot[(int)Bone.Spine], body);
+                clipPose.Rot[(int)Bone.Head] = Quaternion.Slerp(clipPose.Rot[(int)Bone.Head], spotPose.Rot[(int)Bone.Head], puff * smokeHold);
+                armsW = Mathf.Lerp(armsW, idle, arm);
+            }
+            clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
+        }
+
+        static readonly Bone[] SmokeArm = { Bone.ShoulderR, Bone.ElbowR, Bone.HandR };
+
+        /// <summary>En el corro, unos escuchan con los brazos cruzados y no gesticulan.</summary>
+        bool ArmsCrossed => Mathf.Repeat(gestureSeed, 2f) < 1f && !smoker;
 
         bool Visible()
         {
@@ -414,11 +479,30 @@ namespace GTAChiraq
                 }
                 else if (atSpot && activity == NpcActivity.Warm) lean += 10f; // inclinado sobre el fuego
                 else if (atSpot && activity == NpcActivity.Mourn) headPitch = 22f; // cabeza gacha
-                if (relaxed && atSpot && !brain.PistolOut && Loitering(activity))
+                bool loiter = relaxed && atSpot && !brain.PistolOut && Loitering(activity);
+                float wall = loiter ? WallBehind(t) : -1f;
+                // Apoyado en la pared ("Leaning Wall"): la espalda contra ella, la suela derecha en la pared y las manos en
+                // los bolsillos. La pelvis va hasta la pared con el mismo peso que la pose.
+                bool leaning = clipLean && wall > 0f && wall < LeanMaxWall;
+                if (leaning) leanDist = Mathf.Max(0f, wall - LeanPelvisGap);
+                leanW = clipLean ? Mathf.MoveTowards(leanW, leaning ? 1f : 0f, dt / (locomotion && speed > 0.3f ? 0.25f : 0.9f)) : 0f;
+                leanBack = leanDist * Mathf.SmoothStep(0f, 1f, leanW);
+                // Hablar por turnos en el corro: empieza el clip desde el principio, alternando los dos.
+                float voice = Mathf.PerlinNoise(t * 0.35f, gestureSeed);
+                bool canTalk = clipTalk[0] && loiter && !leaning && activity == NpcActivity.Hangout && !ArmsCrossed;
+                if (!canTalk || voice < 0.42f) talking = false;
+                else if (!talking && voice > 0.52f && talkW <= 0f)
                 {
-                    // Apoyado en la pared de detrás: la espalda contra ella y un pie en la pared (el derecho).
-                    float wall = WallBehind(t);
-                    if (wall > 0f)
+                    talking = true;
+                    talkClip = clipTalk[1] && ++talkTurn % 2 == 1 ? clipTalk[1] : clipTalk[0];
+                    talkStart = t;
+                }
+                talkW = Mathf.MoveTowards(talkW, talking ? 1f : 0f, dt / (speed > 0.3f ? 0.2f : 0.5f));
+                smokeHold = clipSmoke ? Mathf.MoveTowards(smokeHold, loiter && smoker ? 1f : 0f, dt / 0.4f) : 0f;
+                if (loiter)
+                {
+                    // Sin el clip: la espalda hacia la pared y un pie en ella (el derecho).
+                    if (wall > 0f && !clipLean)
                     {
                         leanBack = Mathf.Clamp(wall - 0.32f, 0f, 0.35f);
                         lean -= 7f;
@@ -426,9 +510,9 @@ namespace GTAChiraq
                         kneeA[1] = 88f;
                     }
                     // Fumando: en cada calada la cabeza se echa un poco atrás.
-                    if (smoker) headPitch -= 7f * Puff(t);
+                    if (smoker && !clipSmoke) headPitch -= 7f * Puff(t);
                     // Hablando en corro: asiente al hablar.
-                    if (activity == NpcActivity.Hangout && Mathf.PerlinNoise(t * 0.7f, gestureSeed) >= 0.5f)
+                    if (activity == NpcActivity.Hangout && !clipTalk[0] && Mathf.PerlinNoise(t * 0.7f, gestureSeed) >= 0.5f)
                         headPitch += Mathf.Sin(t * 5.3f + gestureSeed) * 3.5f;
                 }
                 for (int i = 0; i < 2; i++)
@@ -471,7 +555,7 @@ namespace GTAChiraq
                 clips.Update(dir.normalized, speed, jogBlend, 0f, weaponUp, wounds != null ? wounds.Limp : 0f, wounds != null ? wounds.LimpSide : 0, dt,
                     relaxed: !weaponUp && !aiming);
                 clipPose.CopyFrom(clips.Pose);
-                legsW = moveBlend;
+                legsW = Mathf.Max(moveBlend, clips.LimpWeight * Mathf.Clamp01(speed / 0.4f));
                 torsoW = aiming ? 0.3f * moveBlend : moveBlend;
                 armsW = aiming || cower || brain.HandsUp || brain.PunchExtend > 0.01f ? 0f : moveBlend;
             }
@@ -481,10 +565,11 @@ namespace GTAChiraq
                 // siguen mirar alrededor y lo que hagan las manos en su sitio.
                 clipPose.Sample(clipBreath, Mathf.Repeat(t * breathRate / Mathf.Max(0.1f, clipBreath.length) + breathOffset, 1f));
                 clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
-                float w = idle * (leanBack > 0f ? 0.3f : 0.75f);
+                float w = idle * (leanBack > 0f && !clipLean ? 0.3f : 0.75f);
                 legsW = w;
                 torsoW = w;
                 armsW = w;
+                SpotClips(t, ref legsW, ref torsoW, ref armsW, idle);
             }
             // Puñetazo: un golpe de los clips de boxeo en el tronco y los brazos, alternando las manos.
             boxing = false;
@@ -664,6 +749,7 @@ namespace GTAChiraq
                 else if (pistolOut && i == 0 && handIk[i]) pose = melee ? FingerPose.Handle : FingerPose.Support;
                 else if (brain.HandsUp) pose = FingerPose.Flat;
                 else if (i == 1 && cigarette && cigarette.gameObject.activeSelf) pose = new FingerPose(0.3f, 0.55f, 0.35f); // el cigarro entre los dedos
+                else if (talkW > 0.5f) pose = new FingerPose(0f, 0.08f, 0f, 0.35f); // gesticula con la mano abierta
                 else if (cower) pose = new FingerPose(0.2f, 0.25f, 0.1f, 0.3f);
                 else if (atSpot && activity == NpcActivity.Warm) pose = new FingerPose(0f, 0f, 0f, 0.7f);
                 else if (atSpot && activity is NpcActivity.Sell or NpcActivity.Wait) pose = new FingerPose(0.3f, 0.35f, 0.3f);
@@ -727,6 +813,8 @@ namespace GTAChiraq
                 return true;
             }
             if (!atSpot || pistolOut && i == 1) return false;
+            // Apoyado, hablando o con el cigarro, las manos las lleva el clip.
+            if (leanW > 0f || talkW > 0f || i == 1 && smokeHold > 0f) return false;
             if (i == 1 && smoker && Loitering(activity))
             {
                 // Fumando: el cigarro abajo, en la mano suelta, y en cada calada a la boca.
@@ -753,13 +841,12 @@ namespace GTAChiraq
                     return true;
                 case NpcActivity.Hangout:
                     // En corro: unos con los brazos cruzados; otros gesticulan con una mano al hablar.
-                    bool crossed = Mathf.Repeat(gestureSeed, 2f) < 1f && !smoker;
-                    if (crossed)
+                    if (ArmsCrossed)
                     {
                         target = model.TransformPoint(new Vector3(-side * 0.12f, 1.22f, 0.2f));
                         return true;
                     }
-                    if (i == 1)
+                    if (i == 1 && !clipTalk[0])
                     {
                         float talk = Mathf.PerlinNoise(t * 0.7f, gestureSeed);
                         if (talk < 0.5f) return false;

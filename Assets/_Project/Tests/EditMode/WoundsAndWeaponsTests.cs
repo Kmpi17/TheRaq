@@ -279,9 +279,11 @@ namespace GTAChiraq.Tests
             var loco = new ClipLocomotion();
             var walk = JointClips.Get("Walking");
             if (!loco.Available || !walk) Assert.Ignore("No hay clips horneados.");
-            // Cojeando, una zancada sigue siendo (casi) un ciclo: la fase va más deprisa en una pierna y más despacio en la otra.
+            // Cojeando, una zancada sigue siendo (casi) un ciclo. La zancada es la del clip de cojera, si está horneado.
+            var limp = JointClips.Get("Injured Walk");
             int steps = 400;
-            float speed = 1.2f, dt = walk.Stride / speed / steps;
+            float speed = 1.2f, dt = (limp ? limp.Stride : walk.Stride) / speed / steps;
+            for (int i = 0; i < steps; i++) loco.Update(Vector3.forward, speed, 0f, 0f, false, 1f, -1, dt); // que entre la cojera
             float total = 0f, last = loco.Phase01;
             for (int i = 0; i < steps; i++)
             {

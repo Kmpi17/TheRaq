@@ -27,6 +27,7 @@ namespace GTAChiraq.Tests
         public override void Setup()
         {
             base.Setup();
+            currentTime = TestScenes.InputClockStart;
             GameInput.Reset();
             InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();

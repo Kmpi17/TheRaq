@@ -30,6 +30,7 @@ Este README es el índice; el detalle de cada sistema está en [`Docs/`](Docs/).
 | [escalar-y-cobertura.md](Docs/escalar-y-cobertura.md) | `PlayerClimb` y `PlayerCover` |
 | [ropa.md](Docs/ropa.md) | `Clothing` y `PlayerOutfit`: prendas, texturas y cómo se visten los NPC |
 | [animacion.md](Docs/animacion.md) | `PlayerAnimator` y `AnimationMath`: animación procedural en código |
+| [clips-blender.md](Docs/clips-blender.md) | Clips hechos o pulidos en Blender (2026-12-14): cojera, puerta del coche, apoyarse, fumar, hablar y las marchas |
 | [manos.md](Docs/manos.md) | `HandPoser` (dedos con blend shapes) y `ArmRig` (IK con la mano orientada; agarres de las armas) |
 | [coche-y-puertas.md](Docs/coche-y-puertas.md) | Poses de subir, bajar, conducir y forzar el coche, y la mano en el tirador de las puertas con bisagras (2026-12-03) |
 | [pies-y-pasos.md](Docs/pies-y-pasos.md) | `FootIk` (pies en el suelo: bordillos, escalones, cuestas), `FootLock` (quieto, el pie que pisa no resbala y da un paso si hace falta) y `Footsteps` (sonido de los pasos según lo que se pisa) |

@@ -10,6 +10,13 @@ namespace GTAChiraq.Tests
     /// </summary>
     public static class TestScenes
     {
+        /// <summary>
+        /// Hora a la que empieza el reloj simulado de <c>InputTestFixture</c> (en <c>Setup</c>, tras <c>base.Setup()</c>). El
+        /// Input System tira las pulsaciones con hora entre que el editor sale de edición y entra en Play (unos segundos tras
+        /// arrancar); el reloj simulado empieza en 0 y, si caía ahí al pulsar, la tecla se perdía y el test fallaba al azar.
+        /// </summary>
+        public const double InputClockStart = 100000;
+
         static int count;
 
         public static IEnumerator Fresh()

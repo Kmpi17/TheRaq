@@ -14,6 +14,7 @@ namespace GTAChiraq.Tests
         public override void Setup()
         {
             base.Setup();
+            currentTime = TestScenes.InputClockStart;
             GameInput.Reset();
             keyboard = InputSystem.AddDevice<Keyboard>();
         }
@@ -88,13 +89,15 @@ namespace GTAChiraq.Tests
 
         /// <summary>
         /// Pulsa y suelta Espacio esperando a que la pulsación llegue de verdad (2026-11-30: el evento puede tardar algún
-        /// fotograma en procesarse y, según el orden de los tests, soltar a ciegas la perdía).
+        /// fotograma en procesarse y, según el orden de los tests, soltar a ciegas la perdía). La hora de la
+        /// pulsación importa: ver <see cref="TestScenes.InputClockStart"/>.
         /// </summary>
         IEnumerator TapSpace()
         {
             currentTime = System.Math.Max(currentTime, keyboard.lastUpdateTime) + 0.01;
             Press(keyboard.spaceKey, queueEventOnly: true);
-            for (int i = 0; i < 30 && !keyboard.spaceKey.isPressed; i++) yield return null;
+            for (float t = 0f; t < 1f && !keyboard.spaceKey.isPressed; t += Time.unscaledDeltaTime) yield return null;
+            Assert.IsTrue(keyboard.spaceKey.isPressed, "La pulsación de Espacio no ha llegado.");
             yield return null;
             currentTime += 0.01;
             Release(keyboard.spaceKey, queueEventOnly: true);

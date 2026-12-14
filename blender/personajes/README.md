@@ -14,7 +14,7 @@ El `.blend` **se genera** con el script (no se edita a mano: se sobrescribe). En
   - `head_point` + `face_relief`: tabla de anchura, delante y detrás por altura (`HEAD_*`), superelipse más cuadrada en la mandíbula, pómulos, y la nariz, cuencas, ceja, labios y barbilla sumados por delante. Orejas: `build_ear` (contorno inclinado, sale de la cabeza).
   - `arm_point`/`hand_point`: deltoides, bíceps, tríceps, punta del codo, antebrazo y muñeca plana; mano de rectángulo redondeado con nudillos, surcos entre los dedos, dedos recogidos y pulgar (`tube`). El hombro se mete bajo la manga.
   - `tee_point`/`build_sleeve`: camiseta (`TEE_T*`) con caídas que crecen hacia abajo (`cloth_folds`), bajo ondulado y mangas anchas con hombro caído.
-  - `jeans_point`: perneras rectas de ~0.13 m de radio, más estrechas por dentro bajo la rodilla, con el amontonado sobre la zapatilla y las arrugas de la corva en la malla.
+  - Pantalones, vaqueros incluidos: `pants_point` de `vestuario.py` (ver *Piernas*).
   - `build_shoe`: suela con canto desde la huella (`shoe_outline`, arco por dentro) y empeine como Bézier de la huella a la boca del tobillo (puntera baja y redonda, talón alto).
   - UV: u alrededor (frente en u = 0.5), v de abajo a arriba. ~8.700 triángulos visibles (cabeza ~1.600, trenzas ~1.500).
   - La v1 (anillos redondos, nariz de pirámide, orejas y zapatillas de caja) queda en `personaje_v1_lofts.py`/`.blend`, solo de consulta.
@@ -26,6 +26,20 @@ El `.blend` **se genera** con el script (no se edita a mano: se sobrescribe). En
   - El vaquero es más estrecho por encima del bajo de la camiseta (no se ve).
   - **Comprobarlo:** `prueba_posturas.py` (en Blender, después de `personaje_base.py`: `exec(open(...).read()); print(run())`) pone posturas (agachado, zancada, apuntar, brazos arriba…) y cuenta los vértices que empiezan dentro de una prenda y acaban fuera. Luego, el grabador `AnimationCapturePlayTests` en la copia.
   - **Regla:** toda prenda nueva toma los pesos de lo que tiene debajo donde lo toca, y lo que tapa siempre se quita.
+
+## Piernas (2026-12-14)
+Queja del usuario: las animaciones de piernas se veían fatal. El pantalón era un tubo, y la rodilla se repartía en 40 cm: la pierna se curvaba como una manguera. Antes y después en `ingame/animaciones/v22_piernas_nuevas/`.
+- **Forma** (`pants_point`, `pants_table`): muslo, rótula, corva con dos pliegues, gemelo hacia atrás (`LEG_Y`) y bajo amontonado que deja ver la zapatilla. Los cuatro pantalones salen de ahí; cada uno da sus tres radios (bajo, rodilla, muslo).
+- **Pesos** (`skin_leg`): la rodilla dobla en ±6,5 cm y por debajo todo sigue a la espinilla; solo el bajo, por delante, va a medias con el pie.
+- **Huesos auxiliares** (`Rotula*`, `Punta*`): no están en los clips, los mueve `BodyHelpers` en el juego. La rótula gira la mitad que la rodilla, así que el pantalón no se aplasta al agacharse. La punta dobla el pie por la bola (`TOE_Y`, `skin_foot`).
+- **Regla:** un pantalón nuevo lleva `skin_leg` y anillos en la rodilla (z 0,39–0,53), y el calzado, `skin_foot`. Nunca pesos por distancia a lo largo de toda la pierna.
+
+## Tronco y brazos (2026-12-14)
+Petición del usuario: lo mismo que en las piernas, arriba. Antes y después en `ingame/animaciones/v23_tronco_y_brazos/`.
+- **Forma:** el tronco (`TEE_T*`) tiene pecho y cintura; antes era un barril casi tan hondo como ancho. Las mangas llevan punta de codo, pliegue y rollos de tela (`elbow_shape`) y anillos en el codo.
+- **Pesos:** `skin_arm` (el codo dobla en ±5,5 cm; el deltoides se reparte con el tronco) y `skin_torso` (la cintura se reparte en 26 cm). Valen para el brazo y para todas las prendas de arriba.
+- **Huesos auxiliares**, que mueve `BodyHelpers`: `Codillo*`, `Hombrera*` y `Cintura` giran la mitad que codo, hombro y columna; `GiroBrazo*`, la mitad de lo que se retuerce la muñeca. No se llama «Antebrazo» porque esa pieza ya existe en el cuerpo antiguo.
+- **Regla:** una prenda de arriba nueva lleva `skin_torso` y `skin_arm`, nunca pesos por distancia.
 
 ## Manos: `manos.py` (2026-11-30)
 Lo ejecuta `personaje_base.py` (como `vestuario.py`); sustituye a la manopla de `build_hand`.
@@ -83,7 +97,7 @@ El exportador también escribe:
 - **Las texturas de las caras sueltas.**
 - **Una versión ligera `<malla>_LOD1` de cada malla de más de 120 triángulos.** Se hace con Decimate por colapso al 35 %, conservando pesos y UV. Con el conjunto de inicio son 9.246 triángulos de cerca y 3.289 de lejos. Luego hay que regenerar la escena (*GTAChiraq > Construir escena prototipo*): `BuildSkinnedBody` monta la malla sobre las articulaciones del juego y `PlayerOutfit` la viste con cualquier ropa del catálogo. Detalle en `Assets/_Project/Scripts/Player/Docs/ropa.md` y `Assets/_Project/Editor/README.md`.
 
-**Cambiar el personaje:** retocar `personaje_base.py`, ejecutarlo, ejecutar `exportar_unity.py` y regenerar la escena. Un hueso nuevo o con otro nombre no entra (el juego anima los 15 de `BuildPlayerBody`).
+**Cambiar el personaje:** retocar `personaje_base.py`, ejecutarlo, ejecutar `exportar_unity.py` y regenerar la escena. Los huesos son los 15 de `BuildPlayerBody` y los 11 auxiliares (`AddBodyHelpers` en `PrototypeSceneBuilder.SkinnedBody.cs`); uno nuevo hay que crearlo también ahí.
 
 ## Limitaciones y pendiente
 - Cada pernera sigue solo a su pierna (`side`). Con los brazos muy abiertos hacia los lados, la manga se separa un poco de la camiseta (no sale en las animaciones de ahora).

@@ -59,7 +59,7 @@ namespace GTAChiraq
 
         // Clips de Mixamo (JointClip): paso, muerte, caída y aterrizaje, impulso al trepar. Y el respingo al recibir.
         ClipLocomotion clips;
-        JointClip clipDie, clipWalkDie, clipJumpDown, clipJumpUp, deathClip, actionClip;
+        JointClip clipDie, clipWalkDie, clipDoorPull, clipJumpDown, clipJumpUp, deathClip, actionClip;
         // Pasos de transición (2026-11-30): parar en seco, media vuelta corriendo y girar en el sitio, con clips.
         JointClip clipStop, clipTurnL, clipTurnR, clipTurn180, stepClip;
         float stepStart, stepDur, stepFrom, stepTo, prevSpeed, stepYaw0, stepClipYaw0;
@@ -163,6 +163,7 @@ namespace GTAChiraq
             clips = new ClipLocomotion();
             clipDie = JointClips.First("Dying", "Falling Back Death", "Death From The Back");
             clipWalkDie = JointClips.Get("Walking To Dying");
+            clipDoorPull = JointClips.Get("Car Door Pull");
             clipJumpDown = JointClips.Get("Jumping Down");
             clipStop = JointClips.First("Run To Stop", "Running To Stop");
             clipTurnL = JointClips.First("Left Turn 90", "Left Turn");
@@ -658,6 +659,15 @@ namespace GTAChiraq
                 clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
                 legsW = torsoW = armsW = 1f;
             }
+            else if (clipDoorPull && entry && entry.Current == VehicleEntry.Stage.Open)
+            {
+                // Tirar de la puerta del coche (hecho a mano en Blender): el peso hacia el coche, el tirón echándose atrás y
+                // los pasos del cuerpo, que mueve VehicleEntry. La izquierda va al tirador por IK.
+                float u = entry.StageT;
+                clipPose.Sample(clipDoorPull, u);
+                clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
+                legsW = torsoW = armsW = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.12f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.12f));
+            }
             else if (climb && climb.VaultingWithClip)
             {
                 // Saltar el coche ("Vault Over Box"): todo el cuerpo con el clip, sin su giro en el aire (el cuerpo va de
@@ -680,7 +690,7 @@ namespace GTAChiraq
                 clips.Update(moveDir, speed, jogBlend, sprintBlend, aiming, wounds != null ? wounds.Limp : 0f, wounds != null ? wounds.LimpSide : 0, dt,
                     relaxed: !aiming && !inCover && !crouched);
                 clipPose.CopyFrom(clips.Pose);
-                legsW = moveBlend;
+                legsW = Mathf.Max(moveBlend, clips.LimpWeight * Mathf.Clamp01(speed / 0.4f));
                 // Apuntando o en cobertura, el tronco y los brazos siguen siendo los de apuntar (IK a la pistola).
                 torsoW = aiming || inCover ? 0.3f * moveBlend : moveBlend;
                 armsW = aiming || inCover || (combat && combat.Punching) || boarding || (search && search.Searching) ? 0f : moveBlend;
@@ -1052,7 +1062,7 @@ namespace GTAChiraq
             bool armed = pistol && pistol.gameObject.activeInHierarchy && combat && !dead;
             bool melee = armed && combat.WeaponId != null && WeaponHold.Style(combat.WeaponId) == HoldStyle.Melee;
             float run = Mathf.Max(jogBlend, sprintBlend);
-            var loose = new FingerPose(0.3f * run, 0.42f * run, 0.3f * run); // corriendo, el puño suelto
+            var loose = new FingerPose(0.55f * run, 0.7f * run, 0.5f * run); // corriendo, el puño cerrado sin apretar
             for (int i = 0; i < 2; i++)
             {
                 FingerPose pose = loose;

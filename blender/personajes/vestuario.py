@@ -44,8 +44,9 @@ def build_top_body(name, spec):
     return surface(name, rows, us, vs)
 
 # Mangas largas: de la muñeca al hombro (el brazo cuelga en ARM_X), algo más anchas en el codo.
-LONG_SLEEVE = [(0.855, 0.262, 0.050), (0.875, 0.263, 0.056), (0.950, 0.264, 0.062), (1.040, 0.265, 0.068),
-               (1.120, 0.265, 0.074), (1.200, 0.264, 0.080), (1.270, 0.260, 0.086), (1.320, 0.254, 0.088),
+LONG_SLEEVE = [(0.855, 0.262, 0.050), (0.875, 0.263, 0.057), (0.920, 0.264, 0.060), (0.980, 0.264, 0.064), (1.040, 0.265, 0.067),
+               (1.065, 0.265, 0.067), (1.092, 0.265, 0.066), (1.120, 0.265, 0.066), (1.148, 0.265, 0.067), (1.180, 0.264, 0.070),
+               (1.225, 0.262, 0.076), (1.275, 0.260, 0.083), (1.320, 0.254, 0.086),
                (1.360, 0.243, 0.082), (1.395, 0.226, 0.068), (1.425, 0.200, 0.048)]
 
 def build_sleeve_spec(name, side, table, grow=0.0, folds=(0.004, 0.040), quilt=None, seed=8):
@@ -57,7 +58,7 @@ def build_sleeve_spec(name, side, table, grow=0.0, folds=(0.004, 0.040), quilt=N
         for th in ths[:-1]:
             s, c = math.sin(th), math.cos(th)
             fold = cloth_folds(th, z, 1.36, table[0][0], folds[0], folds[1], seed + side)
-            rr = (r + grow) * (1 + fold)
+            rr = (r + grow) * (1 + fold) * elbow_shape(z, c)
             if quilt:
                 rr *= 1 + quilt[0] * (abs(math.sin(math.pi * (z - table[0][0]) / quilt[1])) - 0.6)
             zz = z
@@ -96,15 +97,12 @@ def cut_armholes(ob, rx=0.08, rz=0.14, cx=0.25, cz=1.32):
 
 def finish_top(arm, body, sleeves, pants, extra=()):
     """Pesos de una prenda de arriba: tronco, faldón con los del pantalón, hombro a medias con el brazo, mangas."""
-    skin(body, arm, ["Cuerpo", "Columna"], {"Columna": 1.2})
+    skin_torso(body, arm)
     transfer_weights(body, pants, lambda co: 0.95 * clamp01((0.93 - co.z) / 0.17))
-    blend_weights(body, lambda co: {("HombroIzq" if co.x > 0 else "HombroDer"):
-                                    0.6 * clamp01((abs(co.x) - 0.13) / 0.08) * clamp01((co.z - 1.22) / 0.12)})
     for o in extra:
         skin(o, arm, ["Columna", "Craneo"], {"Craneo": 0.3})
     if sleeves:
-        skin(sleeves, arm, side_names("Hombro") + side_names("Codo") + side_names("Mano"),
-             {"CodoIzq": 0.6, "CodoDer": 0.6}, power=2.5)
+        skin_arm(sleeves, arm, 0.35)
         transfer_weights(sleeves, body, lambda co: clamp01((co.z - 1.29) / 0.10), k=4)
 
 def make_top(arm, pants, name, mat, spec, sleeves=None, sleeve_mat=None, extra=()):
@@ -131,15 +129,24 @@ def undershirt(arm, pants, prefix, mat):
     return obs
 
 # ---------------------------------------------------------------- pantalones
+# Forma de la pierna (2026-12-14): cuánto se va hacia atrás el centro de la pernera por altura (muslo adelante, gemelo
+# atrás), para que no sea un tubo.
+LEG_Z = [0.02, 0.12, 0.30, 0.38, 0.46, 0.56, 0.66, 0.78]
+LEG_Y = [0.000, 0.006, 0.014, 0.010, -0.002, -0.008, -0.008, 0.000]
+
 def pants_point(i, th, side, table, spec):
     z, off, r = table[i]
     s, c = math.sin(th), math.cos(th)
+    front, back = max(c, 0), max(-c, 0)
     k = 1.0 + cloth_folds(th, z, 0.75, 0.15, spec.get("ft", 0.010), spec.get("fb", 0.045), spec.get("seed", 20) + side) \
         * clamp01((0.70 - z) / 0.06)
     st = spec.get("stack", 0.035)
     if st:                                             # amontonado sobre la zapatilla
         k += st * math.sin(z * 2 * math.pi / 0.045 + 1.5 * math.sin(2 * th)) * max(0.0, (0.22 - z) / 0.20)
-    k += 0.018 * math.sin(z * 2 * math.pi / 0.06 + th) * g1(z, 0.46, 0.05) * max(-c, 0)          # corva
+    k += 0.070 * g1(z, 0.465, 0.035) * front ** 2                                                  # rótula
+    k -= 0.090 * g1(z, 0.455, 0.030) * back ** 1.5                                                 # corva
+    k += 0.030 * (g1(z, 0.505, 0.014) + g1(z, 0.405, 0.014)) * back                                # pliegues de la corva
+    k += 0.050 * g1(z, 0.320, 0.070) * back                                                        # gemelo
     pocket = spec.get("pocket")
     if pocket:                                         # bolsillo de pierna (caqui)
         k += pocket * g1(z, 0.56, 0.06) * max(s * side, 0) ** 3
@@ -148,14 +155,16 @@ def pants_point(i, th, side, table, spec):
     rr *= 1.0 - spec.get("inner", 0.24) * inner ** 1.5 * clamp01((0.72 - z) / 0.25)
     zz = z
     if i == 0:
-        zz = z + spec.get("hem_front", 0.040) * max(c, 0) ** 2 - 0.005 * max(-c, 0)
-    return (side * (off + 0.006) + rr * s, -rr * c * 0.97, zz)
+        zz = z + spec.get("hem_front", 0.040) * front ** 2 - 0.005 * back
+    return (side * (off + 0.006) + rr * s, -rr * c * 0.97 + lerp_table(z, LEG_Z, LEG_Y), zz)
 
 def pants_table(bottom, knee, thigh):
-    """Pernera por alturas: radio abajo, en la rodilla y en el muslo (arriba, bajo la prenda de arriba, se estrecha)."""
-    zs = [0.020, 0.060, 0.120, 0.200, 0.300, 0.400, 0.470, 0.540, 0.620]
-    rs = np.interp(zs, [0.02, 0.47, 0.62], [bottom, knee, thigh])
-    top = [(0.700, 0.098, 0.104), (0.780, 0.094, 0.098), (0.860, 0.090, 0.094), (0.930, 0.084, 0.090), (0.975, 0.080, 0.086)]
+    """Pernera por alturas: radio abajo, en la rodilla y en el muslo (arriba, bajo la prenda de arriba, se estrecha). Más
+    anillos en la rodilla, que es donde dobla."""
+    zs = [0.020, 0.060, 0.120, 0.200, 0.280, 0.350, 0.395, 0.428, 0.460, 0.492, 0.525, 0.570, 0.630]
+    calf = knee + 0.35 * max(0.0, bottom - knee) + 0.003
+    rs = np.interp(zs, [0.02, 0.12, 0.30, 0.46, 0.57, 0.63], [bottom, bottom * 0.97, calf, knee, 0.35 * knee + 0.65 * thigh, thigh])
+    top = [(0.700, 0.098, min(0.104, thigh)), (0.780, 0.094, 0.098), (0.860, 0.090, 0.094), (0.930, 0.084, 0.090), (0.975, 0.080, 0.086)]
     return [(z, 0.102, float(r)) for z, r in zip(zs, rs)] + top
 
 def make_pants(arm, name, mat, table, spec):
@@ -167,8 +176,7 @@ def make_pants(arm, name, mat, table, spec):
         vs = [(z - table[0][0]) / (table[-1][0] - table[0][0]) for z, _, _ in table]
         o = surface("Pernera" + ("Izq" if x > 0 else "Der"), rows, us, vs)
         give(o, mat)
-        skin(o, arm, ["Cuerpo"] + side_names("Cadera") + side_names("Rodilla") + side_names("Tobillo"), {"Cuerpo": 0.6},
-             side=o.name[-3:], power=2.5)
+        skin_leg(o, arm, hem_front=0.45)
         legs.append(o)
     return join(name, legs)
 
@@ -212,7 +220,7 @@ def make_shoes(arm, name, upper_mat, sole_mat, **kw):
         give(up, upper_mat); give(so, sole_mat)
         parts += [up, so]
     shoes = join(name, parts)
-    skin(shoes, arm, side_names("Tobillo"), top=1)
+    skin_foot(shoes, arm)
     if kw.get("collar", 0.132) > 0.15:                 # la caña alta va a medias con la espinilla
         blend_weights(shoes, lambda co: {("RodillaIzq" if co.x > 0 else "RodillaDer"): 0.5 * clamp01((co.z - 0.10) / 0.10)})
     return shoes

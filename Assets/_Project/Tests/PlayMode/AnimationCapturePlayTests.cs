@@ -39,6 +39,7 @@ namespace GTAChiraq.Tests
         public override void Setup()
         {
             base.Setup();
+            currentTime = TestScenes.InputClockStart;
             GameInput.Reset();
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
@@ -120,8 +121,14 @@ namespace GTAChiraq.Tests
             }
             // Dos fuman seguro (uno en la parada, otro en el corro).
             var smokerField = typeof(NpcAnimator).GetField("smoker", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var seedField = typeof(NpcAnimator).GetField("gestureSeed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             for (int i = 0; i < npcs.Count; i++)
-                if (npcs[i].TryGetComponent(out NpcAnimator anim)) smokerField?.SetValue(anim, i == 0 || i == 3);
+                if (npcs[i].TryGetComponent(out NpcAnimator anim))
+                {
+                    smokerField?.SetValue(anim, i == 0 || i == 3);
+                    // Una semilla par no, impar sí gesticula al hablar (NpcAnimator.ArmsCrossed): uno cruzado y el resto habla.
+                    seedField?.SetValue(anim, (i == 2 ? 0.4f : 1.4f) + 2f * i);
+                }
             // El jugador, lejos (a un lado del plató) y quieto.
             yield return Place(new Vector3(14f, 0f, -12f));
             yield return Wait(9f);
@@ -141,7 +148,7 @@ namespace GTAChiraq.Tests
                 yield return null;
                 Shot("npc_reposo", "frente", n, look + new Vector3(0.8f, 0.6f, -5.2f), look);
                 Shot("npc_reposo", "lado", n, look + new Vector3(4.6f, 0.5f, -1.6f), look + new Vector3(0f, 0f, 0.4f));
-                Shot("npc_reposo", "parada", n, Stage + new Vector3(1.4f, 1.3f, 3.2f), Stage + new Vector3(0.6f, 1.0f, 5.3f));
+                Shot("npc_reposo", "parada", n, Stage + new Vector3(2.6f, 1.4f, 1.9f), Stage + new Vector3(0.6f, 0.9f, 5.4f));
             }
             foreach (var n in npcs) if (n) Object.Destroy(n.gameObject);
             Object.Destroy(wait.gameObject);
@@ -235,7 +242,7 @@ namespace GTAChiraq.Tests
             Debug.Log($"[Grabador] forzar: etapa {entry.Current} forzando {entry.Forcing} cerradura {entry.ForceHandle - Stage} jugador {player.transform.position - Stage}");
             yield return Record("forzar", 12, 0.2f);
             Debug.Log($"[Grabador] subir: etapa {entry.Current} puerta {(entry.Door ? entry.Door.Open01 : -1f):0.00} jugador {player.transform.position - Stage}");
-            yield return Record("subir", 20, 0.12f);
+            yield return Record("subir", 48, 0.05f);
             Up(keyboard.fKey);
             yield return Wait(0.8f);
             Debug.Log($"[Grabador] conduciendo {entry.IsDriving} etapa {entry.Current}");
@@ -718,6 +725,49 @@ namespace GTAChiraq.Tests
             Object.Destroy(turn);
             Up(keyboard.wKey);
             feetShots = false;
+        }
+
+        /// <summary>
+        /// Andar despacio, trotar y esprintar recto (2026-12-14, fase 4), un ciclo largo de cada uno, midiendo el resbalón de
+        /// los pies. <c>-testFilter ...RecordGaits</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordGaits()
+        {
+            yield return Begin();
+            Equip(null);
+            foreach (var (name, key, interval) in new[] { ("andar", keyboard.leftAltKey, 0.09f), ("trotar", null, 0.055f), ("esprintar", keyboard.leftShiftKey, 0.05f) })
+            {
+                yield return Place(new Vector3(-4f, 0f, -16f));
+                yield return Hold(key != null ? new ButtonControl[] { keyboard.wKey, key } : new ButtonControl[] { keyboard.wKey }, 1.2f);
+                var probe = FootSlideProbe.Attach(player);
+                yield return Record(name, 12, interval);
+                probe.Log(name);
+                Object.Destroy(probe);
+            }
+        }
+
+        /// <summary>
+        /// Cojear (clip "Injured Walk") con cada pierna herida, al paso y con prisa. <c>-testFilter ...RecordLimp</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RecordLimp()
+        {
+            yield return Begin();
+            Equip(null);
+            var health = player.GetComponent<Health>();
+            foreach (var (name, side, slow) in new[] { ("cojear_izquierda", -1, true), ("cojear_derecha", 1, true), ("cojear_prisa", -1, false) })
+            {
+                health.Wounds.Clear();
+                health.Wounds.Hit(BodyZone.Leg, DamageKind.Melee, 200f, side);
+                yield return Place(new Vector3(-4f, 0f, -14f));
+                yield return Hold(slow ? new ButtonControl[] { keyboard.wKey, keyboard.leftAltKey } : new ButtonControl[] { keyboard.wKey }, 1.5f);
+                var probe = FootSlideProbe.Attach(player);
+                yield return Record(name, 14, 0.1f);
+                probe.Log(name);
+                Object.Destroy(probe);
+            }
+            health.Wounds.Clear();
         }
 
         sealed class CameraSpinner : MonoBehaviour

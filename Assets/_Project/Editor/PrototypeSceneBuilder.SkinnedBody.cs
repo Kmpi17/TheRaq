@@ -84,6 +84,7 @@ namespace GTAChiraq.Editor
                 return;
             }
             var data = JsonUtility.FromJson<SkinnedBodyData>(json.text);
+            var helpers = AddBodyHelpers(model);
             var joints = data.bones.Select(b => FindChild(model, b)).ToArray();
             if (joints.Any(j => !j))
             {
@@ -94,6 +95,7 @@ namespace GTAChiraq.Editor
 
             var root = new GameObject(SkinnedBodyRoot).transform;
             root.SetParent(model, false);
+            helpers(root.gameObject.AddComponent<BodyHelpers>());
             var bindposes = joints.Select(j => j.worldToLocalMatrix * root.localToWorldMatrix).ToArray();
             var pelvis = joints.First(j => j.name == "Cuerpo");
             var pieces = new List<SkinnedLooks.Piece>();
@@ -207,6 +209,35 @@ namespace GTAChiraq.Editor
             group.size = 1.9f;
             group.SetLODs(new[] { new LOD(0.12f, near.ToArray()), new LOD(0.015f, far.ToArray()) });
             root.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Los huesos auxiliares, que solo usa la malla de Blender: mismas posiciones que en BONES de personaje_base.py.
+        /// Devuelve cómo dárselos al <see cref="BodyHelpers"/> que los mueve.
+        /// </summary>
+        static Action<BodyHelpers> AddBodyHelpers(Transform model)
+        {
+            var sides = new[] { "Izq", "Der" };
+            Transform[] Both(string name) => sides.Select(s => FindChild(model, name + s)).ToArray();
+            Transform Helper(string name, Transform parent, Vector3 local)
+            {
+                var t = new GameObject(name).transform;
+                t.SetParent(parent, false);
+                t.localPosition = local;
+                return t;
+            }
+            // Los que giran la mitad van al lado de su articulación, con el mismo padre.
+            Transform[] Halves(string name, Transform[] of) =>
+                of.Select((j, i) => Helper(name + sides[i], j.parent, j.localPosition)).ToArray();
+
+            Transform[] knee = Both("Rodilla"), elbow = Both("Codo"), shoulder = Both("Hombro"), hand = Both("Mano"), foot = Both("Tobillo");
+            var spine = FindChild(model, "Columna");
+            var joints = knee.Concat(elbow).Concat(shoulder).Append(spine).ToArray();
+            var halves = Halves("Rotula", knee).Concat(Halves("Codillo", elbow)).Concat(Halves("Hombrera", shoulder))
+                .Append(Helper("Cintura", spine.parent, spine.localPosition)).ToArray();
+            var forearm = sides.Select((s, i) => Helper("GiroBrazo" + s, elbow[i], hand[i].localPosition * 0.5f)).ToArray();
+            var toe = sides.Select((s, i) => Helper("Punta" + s, foot[i], new Vector3(0f, -0.04f, 0.115f))).ToArray();
+            return h => h.Setup(joints, halves, hand, forearm, foot, toe);
         }
 
         /// <summary>Material por textura. La ropa es de dos caras (bajos y mangas abiertos).</summary>

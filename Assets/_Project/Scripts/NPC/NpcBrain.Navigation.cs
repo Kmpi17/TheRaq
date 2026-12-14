@@ -62,6 +62,26 @@ namespace GTAChiraq
             progressTime = Time.time;
         }
 
+        /// <summary>A qué distancia de la pared se pone quien va a apoyarse, y hasta dónde la busca por detrás de su plaza.</summary>
+        const float WallSlotGap = 0.45f, WallSlotReach = 1.5f;
+        bool slotByWall; // la plaza está pegada a una pared: hay que llegar justo, no a un paso
+
+        /// <summary>
+        /// Esperando o vendiendo, si hay una pared cerca por detrás de la plaza, la plaza se arrima a ella: así se apoya
+        /// (<c>NpcAnimator</c>, "Leaning Wall") en vez de quedarse a un metro. Devuelve si la ha arrimado.
+        /// </summary>
+        static bool WallSlot(NpcSpot s, ref Vector3 slot)
+        {
+            if (s.Activity is not (NpcActivity.Wait or NpcActivity.Sell)) return false;
+            var back = -s.FacingFrom(slot);
+            if (!Physics.Raycast(slot + Vector3.up * 1.1f, back, out var wall, WallSlotReach, BlockMask, QueryTriggerInteraction.Ignore)
+                || Vector3.Dot(wall.normal, -back) < 0.8f) return false;
+            var p = slot + back * (wall.distance - WallSlotGap);
+            if (!NavMesh.SamplePosition(p, out var hit, 0.25f, NavMesh.AllAreas) || Blocked(hit.position)) return false;
+            slot = hit.position;
+            return true;
+        }
+
         static bool Blocked(Vector3 p) =>
             Physics.CheckCapsule(p + Vector3.up * 0.55f, p + Vector3.up * 1.4f, 0.16f, BlockMask, QueryTriggerInteraction.Ignore);
 
