@@ -182,6 +182,7 @@ namespace GTAChiraq.Tests
                 foreach (var o in house.Occupants.ToList())
                 {
                     if (health.IsDead) break; // un tiro en la cabeza: reaparece lejos y se vuelve a empezar
+                    if (!o) continue; // ya lo han quitado (al reaparecer lejos, la casa se vacía)
                     // Delante de él, dentro del piso (o pegado a él, si tiene una pared delante).
                     var ahead = o.transform.position + o.transform.forward * 3f;
                     bool room = NavMesh.SamplePosition(ahead, out var hit, 2f, NavMesh.AllAreas) && house.Contains(hit.position + Vector3.up);

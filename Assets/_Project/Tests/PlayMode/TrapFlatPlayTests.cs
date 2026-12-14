@@ -34,6 +34,7 @@ namespace GTAChiraq.Tests
         public override void Setup()
         {
             base.Setup();
+            currentTime = TestScenes.InputClockStart;
             GameInput.Reset();
             pad = InputSystem.AddDevice<Gamepad>();
         }
@@ -90,6 +91,17 @@ namespace GTAChiraq.Tests
                     Assert.AreEqual(PassHeight, ClearAt(flat, p.center + Vector3.up, Vector3.up), 0.02f, $"{id}: alto de {p.name}");
                 }
             }
+        }
+
+        /// <summary>Los pisos ya amueblados: un puesto por persona y los sitios con los que sale su valor. Cada tipo entra al montarlo.</summary>
+        [UnityTest]
+        public IEnumerator FurnishedFlatHasAPostPerPersonAndItsLootSpots([Values(TrapFlatKind.Grow)] TrapFlatKind kind)
+        {
+            yield return LoadScene();
+            var flat = Flats().Single(f => f.Kind == kind);
+            var house = flat.GetComponent<TrapHouse>();
+            Assert.AreEqual(TrapHouseMath.Occupants(kind, TrapState.Discovered), house.Posts.Length, "puestos");
+            CollectionAssert.AreEquivalent(LootTables.FlatSpots(kind), house.Containers.Select(c => c.Kind).ToArray(), "sitios que registrar");
         }
 
         static Bounds Solid(TrapFlat flat)

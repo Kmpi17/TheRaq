@@ -370,6 +370,15 @@ namespace GTAChiraq.Editor
                 NoShadow(Box("Regleta", node, new Vector3(0f, tubeY + 0.06f, 0f), new Vector3(0.2f, 0.05f, 1.3f), f.M.Steel, collider: false));
                 NoShadow(Box("Tubo", node, new Vector3(0f, tubeY, 0f), new Vector3(0.07f, 0.07f, 1.2f), GlowMat($"TuboPiso_{tone}", color), collider: false));
             }
+            return FlatMainLight(node, color, intensity);
+        }
+
+        /// <summary>
+        /// La luz principal sola, con sombras, a <see cref="FlatLampY"/> sobre <paramref name="node"/>. La lámpara la pone
+        /// quien llama, justo encima y sin dar sombra (<see cref="NoShadow"/>).
+        /// </summary>
+        static Light FlatMainLight(Transform node, Color color, float intensity)
+        {
             var light = FlatLight(node, new Vector3(0f, FlatLampY, 0f), color, intensity, 11f);
             light.shadows = LightShadows.Hard;
             var data = new SerializedObject(light.gameObject.AddComponent<UniversalAdditionalLightData>());
