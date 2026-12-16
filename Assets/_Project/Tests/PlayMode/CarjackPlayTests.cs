@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -97,6 +99,118 @@ namespace GTAChiraq.Tests
                 $"Al levantarse, el conductor ni huye ni se encara ({state}).");
 
             entry.ExitVehicle();
+        }
+
+        /// <summary>
+        /// Fotogramas del asalto, de tres cuartos junto a la puerta del conductor, para mirar cómo queda: llegar, abrir,
+        /// sacar al conductor (cuatro momentos), meterse, sentarse y el conductor en el suelo y levantándose. Salida:
+        /// &lt;proyecto&gt;/ingame/trafico/&lt;GTACHIRAQ_CAPTURA&gt;/asalto_NN.ppm (se pasan a PNG fuera).
+        /// </summary>
+        [UnityTest, Explicit("Capturas del asalto: se lanzan a mano"), Timeout(300000)]
+        public IEnumerator Carjack_Capture()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            var outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "trafico", folder);
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            var weather = Object.FindFirstObjectByType<WeatherSystem>();
+            if (weather) weather.SetHour(12f);
+            var player = GameObject.FindWithTag("Player");
+            var entry = player.GetComponent<VehicleEntry>();
+            var controller = player.GetComponent<CharacterController>();
+
+            TrafficCar car = null;
+            Time.timeScale = 4f;
+            try
+            {
+                for (float t = 0f; t < 120f && !car; t += Time.deltaTime)
+                {
+                    yield return null;
+                    foreach (var c in TrafficCar.Active)
+                        if (c.CanBeJacked && c.Speed < 0.2f && c.GetComponent<CarDoor>()) { car = c; break; }
+                }
+            }
+            finally { Time.timeScale = 1f; }
+            Assert.IsNotNull(car, "Ningún coche del tráfico se para.");
+            var door = car.GetComponent<CarDoor>();
+            controller.enabled = false;
+            var stand = door.StandToOpen + door.Outward * 0.8f;
+            player.transform.SetPositionAndRotation(stand + Vector3.up * 0.05f, Quaternion.LookRotation(-door.Outward));
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            var camGo = new GameObject("CamaraAsalto");
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 50f;
+            cam.enabled = false;
+            var focus = door.SeatHip;
+            var eye = focus + door.Outward * 4.2f - door.Forward * 2.6f + Vector3.up * 0.9f;
+            int n = 0;
+            void Shot() => SavePpm(cam, eye, focus + door.Outward * 0.9f, Path.Combine(outDir, $"asalto_{n++:00}.ppm"));
+
+            Assert.IsTrue(entry.Carjack(car), "No empieza el asalto.");
+            var moments = new List<(VehicleEntry.Stage stage, float u)>
+            {
+                (VehicleEntry.Stage.Open, 0.5f), (VehicleEntry.Stage.PullOut, 0.15f), (VehicleEntry.Stage.PullOut, 0.38f),
+                (VehicleEntry.Stage.PullOut, 0.6f), (VehicleEntry.Stage.PullOut, 0.95f), (VehicleEntry.Stage.StepIn, 0.6f),
+                (VehicleEntry.Stage.Sit, 0.6f),
+            };
+            Shot(); // llegando a la puerta
+            int next = 0;
+            for (float t = 0f; t < 15f && !entry.IsDriving; t += Time.deltaTime)
+            {
+                if (next < moments.Count && entry.Current == moments[next].stage && entry.StageT >= moments[next].u)
+                {
+                    Shot();
+                    next++;
+                }
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.6f);
+            Shot(); // ya dentro; el conductor en el suelo
+            eye = focus + door.Outward * 6f + Vector3.up * 1.6f;
+            for (float t = 0f; t < 10f && entry.LastJackedDriver && entry.LastJackedDriver.Knocked; t += Time.deltaTime) yield return null;
+            yield return new WaitForSeconds(0.7f);
+            Shot(); // levantado: huye o va a por él
+            Object.Destroy(camGo);
+            entry.ExitVehicle();
+        }
+
+        static void SavePpm(Camera cam, Vector3 from, Vector3 lookAt, string path)
+        {
+            const int w = 960, h = 540;
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(lookAt - from));
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.Render();
+            cam.targetTexture = null;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var active = RenderTexture.active;
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = active;
+            RenderTexture.ReleaseTemporary(rt);
+            var pixels = tex.GetPixels32();
+            var header = System.Text.Encoding.ASCII.GetBytes($"P6\n{w} {h}\n255\n");
+            var data = new byte[header.Length + w * h * 3];
+            header.CopyTo(data, 0);
+            int o = header.Length;
+            for (int y = h - 1; y >= 0; y--)
+                for (int x = 0; x < w; x++)
+                {
+                    var c = pixels[y * w + x];
+                    data[o++] = c.r;
+                    data[o++] = c.g;
+                    data[o++] = c.b;
+                }
+            File.WriteAllBytes(path, data);
+            Object.Destroy(tex);
         }
     }
 }

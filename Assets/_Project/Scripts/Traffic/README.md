@@ -36,6 +36,7 @@ Los turismos del tráfico salen de `MakeJackableTrafficVehicle` (generador): son
 - `ReturnToTraffic()`: un asaltado aparcado, sin conductor y sin daños vuelve a la reserva; lo llama `TrafficPopulation` cuando está lejos y no se ve.
 - `TrafficCar.Active`: los activos, para buscar el más cercano.
 - Los avisos de choque llegan también a componentes apagados: `TrafficCar` y `VehicleController` los ignoran cuando no son ellos los que llevan el coche.
+- Capturas: `CarjackPlayTests.Carjack_Capture` (explícito) → `ingame/trafico/v03_asalto/` (hoja en `hoja.png`). Pendiente: en el momento del tirón el conductor aparece ya de pie en el hueco, en vez de salir arrastrado desde el asiento (los cristales opacos no dejan ver que estaba dentro).
 - Test: `Tests/PlayMode/CarjackPlayTests.cs`. Un coche lanzado no se puede asaltar; uno parado se asalta, el conductor cae fuera, el coche anda y el conductor huye o se encara.
 
 ## `TrafficPopulation`
