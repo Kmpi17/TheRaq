@@ -6,12 +6,16 @@ Todo va en el objeto `Jugador` (lo monta `BuildPlayer` en el generador). El mode
 Modelo
 └─ Cuerpo (pelvis, 0.92 m) ─ Pelvis, Cinturon, Hebilla
    ├─ CaderaIzq/Der ─ Muslo, BolsilloCargo · Rodilla ─ Espinilla, Bajo (del pantalón), Caña (botas) · Tobillo ─ Pie, Suela, Puntera
-   └─ Columna ─ Torso, Faldon y CuelloCamiseta (camiseta XL), Capucha (capucha caída y bolsillo), Cordones, CuelloAlto,
-      │         Chaleco, AberturaChaleco, CuelloCamisa, Botonera, Cuello, Cadena (eslabones y Colgante)
-      ├─ Craneo ─ Cabeza (con la cara pintada), Nariz, PuntaNariz, Orejas,
-      │           Gorra, Gorro, Pescador, Panuelo, Gafas (cristales y Montura)
-      └─ HombroIzq/Der ─ Deltoide, Brazo, Manga · Codo ─ Antebrazo · Mano ─ Palma, Dedos, Pulgar
+   └─ Columna (0.97 m)
+      └─ Pecho (1.22 m)
+         ├─ Tronco (vacío, en el sitio de la columna) ─ Torso, Faldon y CuelloCamiseta (camiseta XL), Capucha (capucha
+         │         caída y bolsillo), Cordones, CuelloAlto, Chaleco, AberturaChaleco, CuelloCamisa, Botonera, Cadena
+         ├─ Cuello (1.47 m) ─ PielCuello · Craneo ─ Cabeza (con la cara pintada), Nariz, PuntaNariz, Orejas,
+         │                    Gorra, Gorro, Pescador, Panuelo, Gafas (cristales y Montura)
+         └─ ClaviculaIzq/Der ─ HombroIzq/Der ─ Deltoide, Brazo, Manga · Codo ─ Antebrazo · Mano ─ Palma, Dedos, Pulgar
 ```
+
+Pecho, cuello y clavículas (2026-12-16, petición del usuario: «más partes dentro del cuerpo»): las cifras están en `SkeletonLayout` y las comparten `BuildPlayerBody`, `AnimationBaker` y el esqueleto de Blender. Los clips de Mixamo traen esos huesos; el giro procedural del tronco (inclinación, giro al apuntar) se reparte entre columna y pecho (`ChestShare`) y el de la cabeza entre cuello y cráneo (`NeckShare`). Las clavículas siguen al clip salvo con el brazo por IK. El chaleco antibalas (`ArmorVisual`) cuelga del pecho.
 
 La pinta sale de la referencia `img/gang.png` (solo la ropa y las proporciones, no las personas): camiseta blanca XL larga y ancha, vaqueros claros anchos amontonados en el tobillo, botas de trabajo color trigo, chaleco negro encima de la camiseta, polo de rayas, camisa vaquera, gorro de pescador, pañuelo de cabeza, gafas de sol y cadena.
 

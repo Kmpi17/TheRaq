@@ -26,7 +26,8 @@ namespace GTAChiraq.Editor
         // Mapa humanoide de Unity → nuestras articulaciones.
         static readonly (string human, string bone)[] HumanMap =
         {
-            ("Hips", "Cuerpo"), ("Spine", "Columna"), ("Head", "Craneo"),
+            ("Hips", "Cuerpo"), ("Spine", "Columna"), ("Chest", "Pecho"), ("Neck", "Cuello"), ("Head", "Craneo"),
+            ("LeftShoulder", "ClaviculaIzq"), ("RightShoulder", "ClaviculaDer"),
             ("LeftUpperArm", "HombroIzq"), ("LeftLowerArm", "CodoIzq"), ("LeftHand", "ManoIzq"),
             ("RightUpperArm", "HombroDer"), ("RightLowerArm", "CodoDer"), ("RightHand", "ManoDer"),
             ("LeftUpperLeg", "CaderaIzq"), ("LeftLowerLeg", "RodillaIzq"), ("LeftFoot", "TobilloIzq"),
@@ -145,12 +146,15 @@ namespace GTAChiraq.Editor
                 var ankle = J("Tobillo" + s, knee, new Vector3(0f, -0.4f, 0f));
                 J("Punta" + s, ankle, new Vector3(0f, -0.05f, 0.14f));
             }
-            var spine = J("Columna", pelvis, new Vector3(0f, 0.05f, 0f));
-            J("Craneo", spine, new Vector3(0f, 0.61f, 0f));
+            var spine = J("Columna", pelvis, SkeletonLayout.Spine);
+            var chest = J("Pecho", spine, SkeletonLayout.Chest);
+            var neck = J("Cuello", chest, SkeletonLayout.Neck);
+            J("Craneo", neck, SkeletonLayout.Head);
             foreach (float side in new[] { -1f, 1f })
             {
                 string s = side < 0f ? "Izq" : "Der";
-                var shoulder = J("Hombro" + s, spine, new Vector3(side * 0.235f, 0.45f, 0f));
+                var clavicle = J("Clavicula" + s, chest, SkeletonLayout.Clavicle(side));
+                var shoulder = J("Hombro" + s, clavicle, SkeletonLayout.Shoulder(side));
                 var elbow = J("Codo" + s, shoulder, new Vector3(0f, -0.3f, 0f));
                 J("Mano" + s, elbow, new Vector3(0f, -0.3f, 0f));
             }

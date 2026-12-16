@@ -668,8 +668,11 @@ def give(ob, mat):
 TOE_Y = -0.115   # por dónde dobla el pie (la bola del pie)
 BONES = [  # nombre, cabeza, cola, padre (mismas posiciones que BuildPlayerBody/AnimationBaker)
     ("Cuerpo", (0, 0, 0.92), (0, 0, 0.97), None),
-    ("Columna", (0, 0, 0.97), (0, 0, 1.58), "Cuerpo"),
-    ("Craneo", (0, 0, 1.58), (0, 0, 1.80), "Columna"),
+    # Pecho, cuello y clavículas (2026-12-16, «más partes dentro del cuerpo»): mismas cifras que SkeletonLayout.cs.
+    ("Columna", (0, 0, 0.97), (0, 0, 1.22), "Cuerpo"),
+    ("Pecho", (0, 0, 1.22), (0, 0, 1.47), "Columna"),
+    ("Cuello", (0, 0, 1.47), (0, 0, 1.58), "Pecho"),
+    ("Craneo", (0, 0, 1.58), (0, 0, 1.80), "Cuello"),
     ("Cintura", (0, 0, 0.97), (0, -0.08, 0.97), "Cuerpo"),   # auxiliar: la mitad de lo que gira la columna
 ]
 for s, x in (("Izq", 1), ("Der", -1)):
@@ -682,8 +685,9 @@ for s, x in (("Izq", 1), ("Der", -1)):
         # rodilla, para que doble sin aplastarse. Punta: los dedos, que se quedan en el suelo al levantar el talón.
         ("Rotula" + s, (0.1 * x, 0, 0.46), (0.1 * x, -0.08, 0.46), "Cadera" + s),
         ("Punta" + s, (0.1 * x, TOE_Y, 0.02), (0.1 * x, TOE_Y - 0.08, 0.02), "Tobillo" + s),
-        ("Hombrera" + s, (0.235 * x, 0, 1.42), (0.235 * x, -0.08, 1.42), "Columna"),
-        ("Hombro" + s, (0.235 * x, 0, 1.42), (0.235 * x, 0, 1.12), "Columna"),
+        ("Clavicula" + s, (0.04 * x, 0, 1.40), (0.235 * x, 0, 1.42), "Pecho"),
+        ("Hombrera" + s, (0.235 * x, 0, 1.42), (0.235 * x, -0.08, 1.42), "Clavicula" + s),
+        ("Hombro" + s, (0.235 * x, 0, 1.42), (0.235 * x, 0, 1.12), "Clavicula" + s),
         ("Codo" + s, (0.235 * x, 0, 1.12), (0.235 * x, 0, 0.82), "Hombro" + s),
         ("Mano" + s, (0.235 * x, 0, 0.82), (0.235 * x, 0, 0.66), "Codo" + s),
         ("Codillo" + s, (0.235 * x, 0, 1.12), (0.235 * x, -0.08, 1.12), "Hombro" + s),
@@ -858,15 +862,22 @@ def skin_arm(ob, arm, wrist):
 
 def skin_torso(ob, arm):
     """Pesos del tronco de una prenda: de la pelvis a la columna pasando por la cintura, repartido en 26 cm para que al
-    girar o doblarse no se pellizque en un punto; los hombros, con la hombrera."""
+    girar o doblarse no se pellizque en un punto; de la columna al pecho, en 24 cm (2026-12-16); el cuello de la prenda,
+    con el cuello; lo alto de los hombros, con la clavícula, y el hombro, con la hombrera."""
     skin(ob, arm, ["Columna"], top=1)
     out = []
     for v in ob.data.vertices:
         z, x = v.co.z, v.co.x
+        s = "Izq" if x > 0 else "Der"
         ws = mix({"Cuerpo": 1.0}, {"Cintura": 1.0}, smooth01((z - 0.90) / 0.11))
         ws = mix(ws, {"Columna": 1.0}, smooth01((z - 1.01) / 0.15))
+        ws = mix(ws, {"Pecho": 1.0}, smooth01((z - 1.10) / 0.24))
+        ws = mix(ws, {"Cuello": 1.0}, 0.7 * smooth01((z - 1.46) / 0.08) * smooth01((0.11 - abs(x)) / 0.04))
+        c = 0.6 * smooth01((abs(x) - 0.06) / 0.08) * smooth01((z - 1.30) / 0.10)
+        if c > 0:
+            ws = mix(ws, {"Clavicula" + s: 1.0}, c)
         f = 0.85 * smooth01((abs(x) - 0.12) / 0.09) * smooth01((z - 1.20) / 0.13)
-        out.append(mix(ws, {("HombreraIzq" if x > 0 else "HombreraDer"): 1.0}, f) if f > 0 else ws)
+        out.append(mix(ws, {"Hombrera" + s: 1.0}, f) if f > 0 else ws)
     set_weights(ob, out)
 
 def skin_foot(ob, arm):
@@ -889,10 +900,10 @@ def build_body(arm, m_skin, m_face, m_braids):
         (1.18, 0, -0.005, 0.160, 0.110, 2.4), (1.30, 0, -0.010, 0.180, 0.120, 2.4), (1.40, 0, 0, 0.195, 0.115, 2.6),
         (1.46, 0, 0, 0.160, 0.095, 2.4), (1.50, 0, 0, 0.075, 0.070, 2)], seg=16, cap_bottom=True, cap_top=True)
     cut_hidden(torso, lambda co: co.z > 1.22 and abs(co.x) < 0.13)   # solo se ve por el pico del cuello
-    give(torso, m_skin); skin(torso, arm, ["Cuerpo", "Columna"] + side_names("Cadera"), {"Columna": 1.3})
+    give(torso, m_skin); skin(torso, arm, ["Cuerpo", "Columna", "Pecho"] + side_names("Cadera"), {"Columna": 1.3})
 
     neck = loft("Cuerpo_Cuello", [(1.45, 0, 0.008, 0.074, 0.070, 2), (1.53, 0, 0.008, 0.069, 0.066, 2), (1.62, 0, 0.004, 0.064, 0.062, 2)], seg=12)
-    give(neck, m_skin); skin(neck, arm, ["Columna", "Craneo"])
+    give(neck, m_skin); skin(neck, arm, ["Pecho", "Cuello", "Craneo"])
 
     # Cabeza esculpida por funciones (fase 1 de la revisión): cráneo, mandíbula, pómulos, cuencas, ceja, nariz, labios
     # y barbilla salen de la misma malla; las orejas son una lámina con forma. La cara va pintada en Tex_Cara.
@@ -915,8 +926,8 @@ def build_body(arm, m_skin, m_face, m_braids):
     arms = join("Cuerpo_Brazos", arms)
     cut_hidden(arms, lambda co: co.z < ARM_CUT_Z)     # lo de arriba va siempre dentro de la manga
     skin_arm(arms, arm, 0.7)
-    # el hombro se reparte con la columna, como un deltoides (si no, se parte al levantar el brazo)
-    blend_weights(arms, lambda co: {"Columna": 0.45 * clamp01((co.z - 1.33) / 0.08)})
+    # el hombro se reparte con la clavícula, como un deltoides (si no, se parte al levantar el brazo)
+    blend_weights(arms, lambda co: {("ClaviculaIzq" if co.x > 0 else "ClaviculaDer"): 0.45 * clamp01((co.z - 1.33) / 0.08)})
     hands = join("Cuerpo_Manos", hands)
     skin(hands, arm, side_names("Mano"), top=1)
     hands["hand_sockets"] = json.dumps(HAND_SOCKETS)     # dónde va el mango en cada mano (lo exporta exportar_unity.py)

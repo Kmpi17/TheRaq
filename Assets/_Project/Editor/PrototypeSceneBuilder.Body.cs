@@ -249,33 +249,38 @@ namespace GTAChiraq.Editor
 
             // Columna: torso cuadrado, ancho de pecho y estrecho de cintura, con los hombros caídos hacia el cuello (no
             // de hombreras), y todo lo que cambia con la prenda de arriba.
-            var spine = Joint("Columna", pelvis, new Vector3(0f, 0.05f, 0f));
+            var spine = Joint("Columna", pelvis, SkeletonLayout.Spine);
+            // Pecho y cuello (2026-12-16): la columna dobla en dos tramos y la cabeza gira sobre el cuello. Las piezas del
+            // tronco cuelgan del pecho, en un contenedor que deja sus medidas en el espacio de la columna.
+            var chest = Joint("Pecho", spine, SkeletonLayout.Chest);
+            var neck = Joint("Cuello", chest, SkeletonLayout.Neck);
+            var trunk = Joint("Tronco", chest, -SkeletonLayout.Chest);
             var torsoRings = new[]
             {
                 new Ring(-0.02f, 0.18f, 0.122f), new Ring(0.12f, 0.188f, 0.13f, 0.005f), new Ring(0.3f, 0.205f, 0.145f, 0.012f),
                 new Ring(0.41f, 0.21f, 0.135f, 0.006f), new Ring(0.49f, 0.18f, 0.112f), new Ring(0.555f, 0.09f, 0.07f),
             };
-            Loft("Torso", spine, Vector3.zero, torsoMat, 10, 2.6f, true, true, torsoRings);
+            Loft("Torso", trunk, Vector3.zero, torsoMat, 10, 2.6f, true, true, torsoRings);
             // Camiseta XL: faldón que cae recto y se abre un poco hasta medio muslo, y cuello redondo.
-            Loft("Faldon", spine, Vector3.zero, teeMat, 10, 2.6f, false, false,
+            Loft("Faldon", trunk, Vector3.zero, teeMat, 10, 2.6f, false, false,
                 new Ring(0.04f, 0.195f, 0.135f, 0.005f), new Ring(-0.12f, 0.215f, 0.145f, 0.005f), new Ring(-0.28f, 0.235f, 0.16f, 0.008f))
                 .SetActive(false);
-            Loft("CuelloCamiseta", spine, Vector3.zero, teeMat, 10, 2f, false, true,
+            Loft("CuelloCamiseta", trunk, Vector3.zero, teeMat, 10, 2f, false, true,
                 new Ring(0.56f, 0.08f, 0.075f, 0.005f), new Ring(0.585f, 0.075f, 0.07f, 0.005f)).SetActive(false);
             // Sudadera: capucha caída, bolsillo canguro y cordones.
-            var hood = Joint("Capucha", spine, Vector3.zero);
+            var hood = Joint("Capucha", trunk, Vector3.zero);
             Loft("CapuchaCaida", hood, new Vector3(0f, 0f, -0.1f), torsoMat, 10, 2.2f, true, true,
                 new Ring(0.38f, 0.1f, 0.05f, -0.02f), new Ring(0.48f, 0.16f, 0.09f, -0.04f), new Ring(0.56f, 0.13f, 0.08f, -0.04f), new Ring(0.6f, 0.08f, 0.05f, -0.04f));
             Part(PrimitiveType.Cube, "Bolsillo", hood, new Vector3(0f, 0.12f, FrontZ(torsoRings, 0.12f) + 0.012f), new Vector3(0.28f, 0.14f, 0.03f), torsoMat);
-            var hoodCords = Joint("Cordones", spine, Vector3.zero);
+            var hoodCords = Joint("Cordones", trunk, Vector3.zero);
             foreach (float side in new[] { -0.045f, 0.045f })
                 Part(PrimitiveType.Cube, "Cordon", hoodCords, new Vector3(side, 0.45f, FrontZ(torsoRings, 0.45f) + 0.012f), new Vector3(0.012f, 0.16f, 0.012f), cord);
             // Plumífero: cuello alto.
-            Loft("CuelloAlto", spine, Vector3.zero, torsoMat, 10, 2.2f, false, true,
+            Loft("CuelloAlto", trunk, Vector3.zero, torsoMat, 10, 2.2f, false, true,
                 new Ring(0.5f, 0.15f, 0.1f), new Ring(0.64f, 0.12f, 0.105f, 0.005f)).SetActive(false);
             // Chaleco acolchado, abierto por delante (se ve la camiseta de debajo). Va por encima de la camiseta XL, que
             // ensancha el torso un 7 %.
-            var vest = Hidden("Chaleco", spine);
+            var vest = Hidden("Chaleco", trunk);
             var vestRings = new Ring[torsoRings.Length - 1];
             for (int i = 0; i < vestRings.Length; i++)
             {
@@ -284,19 +289,19 @@ namespace GTAChiraq.Editor
             }
             vestRings[^1] = new Ring(0.56f, 0.15f, 0.11f, -0.01f);
             Loft("ChalecoCuerpo", vest, Vector3.zero, vestMat, 10, 2.6f, false, false, vestRings);
-            Part(PrimitiveType.Cube, "AberturaChaleco", spine, new Vector3(0f, 0.27f, FrontZ(vestRings, 0.27f) + 0.004f), new Vector3(0.1f, 0.5f, 0.012f), teeMat)
+            Part(PrimitiveType.Cube, "AberturaChaleco", trunk, new Vector3(0f, 0.27f, FrontZ(vestRings, 0.27f) + 0.004f), new Vector3(0.1f, 0.5f, 0.012f), teeMat)
                 .SetActive(false);
             // Camisa y polo: cuello de solapas alrededor del cuello; la camisa, botonera.
-            var collar = Hidden("CuelloCamisa", spine);
+            var collar = Hidden("CuelloCamisa", trunk);
             foreach (float side in new[] { -1f, 1f })
                 Part(PrimitiveType.Cube, "Solapa", collar, new Vector3(side * 0.05f, 0.575f, 0.065f), new Vector3(0.08f, 0.025f, 0.07f), shirtMat)
                     .transform.localRotation = Quaternion.Euler(-25f, side * 30f, side * 10f);
-            Part(PrimitiveType.Cube, "Botonera", spine, new Vector3(0f, 0.28f, FrontZ(torsoRings, 0.28f) + 0.004f), new Vector3(0.035f, 0.5f, 0.012f), shirtMat)
+            Part(PrimitiveType.Cube, "Botonera", trunk, new Vector3(0f, 0.28f, FrontZ(torsoRings, 0.28f) + 0.004f), new Vector3(0.035f, 0.5f, 0.012f), shirtMat)
                 .SetActive(false);
-            Loft("Cuello", spine, Vector3.zero, skin, 8, 2f, false, false, new Ring(0.5f, 0.06f, 0.058f), new Ring(0.65f, 0.055f, 0.055f, 0.005f));
+            Loft("PielCuello", neck, -(SkeletonLayout.Chest + SkeletonLayout.Neck), skin, 8, 2f, false, false, new Ring(0.5f, 0.06f, 0.058f), new Ring(0.65f, 0.055f, 0.055f, 0.005f));
 
             // Cadena: eslabones en U alrededor del cuello, apoyados sobre el pecho, y colgante opcional.
-            var chain = Hidden("Cadena", spine);
+            var chain = Hidden("Cadena", trunk);
             const int links = 13;
             var linkPos = new Vector3[links];
             for (int k = 0; k < links; k++)
@@ -320,7 +325,7 @@ namespace GTAChiraq.Editor
             // Cabeza ovalada de 12 lados con mandíbula y barbilla adelantadas, con la cara pintada (U = 0.5 es el frente,
             // V de la barbilla, −0.075, a la coronilla, 0.215); nariz y orejas de malla. Encima, lo que se pone en la
             // cabeza (gorra, gorro, gorro de pescador, pañuelo, gafas).
-            var head = Joint("Craneo", spine, new Vector3(0f, 0.61f, 0f));
+            var head = Joint("Craneo", neck, SkeletonLayout.Head);
             Loft("Cabeza", head, Vector3.zero, face, 12, 2.2f, true, true,
                 new Ring(-0.075f, 0.035f, 0.03f, 0.085f), new Ring(-0.06f, 0.07f, 0.065f, 0.055f), new Ring(-0.03f, 0.098f, 0.1f, 0.025f),
                 new Ring(0.02f, 0.112f, 0.122f, 0.004f), new Ring(0.08f, 0.118f, 0.13f, -0.005f), new Ring(0.14f, 0.114f, 0.125f, -0.01f),
@@ -378,7 +383,8 @@ namespace GTAChiraq.Editor
             foreach (float side in new[] { -1f, 1f })
             {
                 string s = side < 0f ? "Izq" : "Der";
-                var shoulder = Joint("Hombro" + s, spine, new Vector3(side * 0.235f, 0.45f, 0f));
+                var clavicle = Joint("Clavicula" + s, chest, SkeletonLayout.Clavicle(side));
+                var shoulder = Joint("Hombro" + s, clavicle, SkeletonLayout.Shoulder(side));
                 Loft("Deltoide" + s, shoulder, new Vector3(-side * 0.01f, 0f, 0f), torsoMat, 8, 2f, true, true,
                     new Ring(-0.1f, 0.062f, 0.067f), new Ring(-0.03f, 0.075f, 0.082f), new Ring(0.025f, 0.064f, 0.073f), new Ring(0.055f, 0.03f, 0.038f));
                 Loft("Brazo" + s, shoulder, Vector3.zero, torsoMat, 8, 2f, false, false,

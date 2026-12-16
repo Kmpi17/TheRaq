@@ -5,11 +5,12 @@ namespace GTAChiraq
 {
     /// <summary>
     /// Las articulaciones del cuerpo de piezas (<c>BuildPlayerBody</c>) en el orden en que las guarda un
-    /// <see cref="JointClip"/>. Izq/Der van seguidas (Izq par, Der impar) para poder espejar cambiando el índice.
+    /// <see cref="JointClip"/>. Izq/Der van seguidas (desde las clavículas: Izq primero, Der después) para poder espejar cambiando el índice.
     /// </summary>
     public enum Bone
     {
-        Pelvis, Spine, Head,
+        Pelvis, Spine, Chest, Neck, Head,
+        ClavicleL, ClavicleR,
         ShoulderL, ShoulderR, ElbowL, ElbowR, HandL, HandR,
         HipL, HipR, KneeL, KneeR, AnkleL, AnkleR,
     }
@@ -23,11 +24,12 @@ namespace GTAChiraq
     /// </summary>
     public sealed class JointClip : ScriptableObject
     {
-        public const int BoneCount = 15;
+        public const int BoneCount = 19;
 
         public static readonly string[] BoneNames =
         {
-            "Cuerpo", "Columna", "Craneo",
+            "Cuerpo", "Columna", "Pecho", "Cuello", "Craneo",
+            "ClaviculaIzq", "ClaviculaDer",
             "HombroIzq", "HombroDer", "CodoIzq", "CodoDer", "ManoIzq", "ManoDer",
             "CaderaIzq", "CaderaDer", "RodillaIzq", "RodillaDer", "TobilloIzq", "TobilloDer",
         };
@@ -97,7 +99,7 @@ namespace GTAChiraq
         }
 
         /// <summary>El hueso del otro lado (los centrales se quedan).</summary>
-        public static int MirrorBone(int i) => i < (int)Bone.ShoulderL ? i : ((i - (int)Bone.ShoulderL) ^ 1) + (int)Bone.ShoulderL;
+        public static int MirrorBone(int i) => i < (int)Bone.ClavicleL ? i : ((i - (int)Bone.ClavicleL) ^ 1) + (int)Bone.ClavicleL;
 
         /// <summary>Rotación reflejada en el plano YZ (el plano medio del cuerpo).</summary>
         public static Quaternion MirrorRotation(Quaternion q) => new(q.x, -q.y, -q.z, q.w);

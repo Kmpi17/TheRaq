@@ -32,9 +32,9 @@ namespace GTAChiraq
         [Tooltip("Actitud (0–1): balanceo de hombros y caderas, cabeceo y brazos algo abiertos.")]
         [Range(0f, 1f)] [SerializeField] float swagger = 0.6f;
 
-        Transform model, pelvis, spine, head, pistol;
+        Transform model, pelvis, spine, chest, neck, head, pistol;
         readonly Transform[] hip = new Transform[2], knee = new Transform[2], ankle = new Transform[2];
-        readonly Transform[] shoulder = new Transform[2], elbow = new Transform[2], hand = new Transform[2];
+        readonly Transform[] clavicle = new Transform[2], shoulder = new Transform[2], elbow = new Transform[2], hand = new Transform[2];
         Vector3 pelvisRest;
 
         PlayerMovement movement;
@@ -129,6 +129,8 @@ namespace GTAChiraq
             Transform Find(string name) => model ? FindDeep(model, name) : null;
             pelvis = Find("Cuerpo");
             spine = Find("Columna");
+            chest = Find("Pecho");
+            neck = Find("Cuello");
             head = Find("Craneo");
             pistol = Find("Pistola");
             poser = model ? model.GetComponentInChildren<HandPoser>(true) : null;
@@ -138,6 +140,7 @@ namespace GTAChiraq
                 hip[i] = Find("Cadera" + sides[i]);
                 knee[i] = Find("Rodilla" + sides[i]);
                 ankle[i] = Find("Tobillo" + sides[i]);
+                clavicle[i] = Find("Clavicula" + sides[i]);
                 shoulder[i] = Find("Hombro" + sides[i]);
                 elbow[i] = Find("Codo" + sides[i]);
                 hand[i] = Find("Mano" + sides[i]);
@@ -811,7 +814,11 @@ namespace GTAChiraq
             }
             // Corriendo, el tronco se echa adelante con la velocidad (encima del clip, que va casi vertical); la cabeza lo compensa.
             float runLean = aiming || inCover || crouched || climbing || dead ? 0f : moveBlend * 6f * jogBlend * (1f - sprintBlend); // al esprintar manda el clip ("Sprint Forward" ya va echado; v13)
-            Blend(spine, hitReaction.Spine * Mix(Bone.Spine, Quaternion.Euler(lean, spineYaw, spineRoll), torsoW) * Quaternion.Euler(runLean, 0f, 0f), kTorso);
+            // El tronco dobla en dos tramos (columna y pecho, 2026-12-16): cada uno se lleva su parte del giro procedural.
+            var torsoBend = Quaternion.Euler(lean, spineYaw, spineRoll);
+            float chestShare = chest ? SkeletonLayout.ChestShare : 0f;
+            Blend(spine, hitReaction.Spine * Mix(Bone.Spine, SkeletonLayout.Part(torsoBend, 1f - chestShare), torsoW) * Quaternion.Euler(runLean * (1f - chestShare), 0f, 0f), kTorso);
+            if (chest) Blend(chest, Mix(Bone.Chest, SkeletonLayout.Part(torsoBend, chestShare), torsoW) * Quaternion.Euler(runLean * chestShare, 0f, 0f), kTorso);
             // Pies plantados: la pelvis (y con ella las piernas) gira hacia donde miran las piernas y la columna lo deshace,
             // así que del tronco para arriba todo sigue al cuerpo (la mira incluida).
             plantPelvis = Quaternion.Euler(0f, Mathf.DeltaAngle(yaw, legsYaw), 0f);
@@ -821,7 +828,11 @@ namespace GTAChiraq
             spine.localRotation = plantSpine * spine.localRotation;
             // La cabeza: casi nivelada y mirando al frente, contra el giro y la caída del tronco; quieto, mira alrededor.
             float headYaw = -(pelvisYaw + spineYaw) + lookYaw + (entry ? entry.GlanceYaw : 0f);
-            if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, Quaternion.Euler(headPitch, headYaw, headRoll), torsoW * 0.6f) * Quaternion.Euler(-0.8f * runLean, 0f, 0f), kTorso);
+            // La cabeza gira sobre el cuello: el cuello se lleva parte del giro y el cráneo el resto.
+            var headTurn = Quaternion.Euler(headPitch, headYaw, headRoll);
+            float neckShare = neck ? SkeletonLayout.NeckShare : 0f;
+            if (neck) Blend(neck, Mix(Bone.Neck, SkeletonLayout.Part(headTurn, neckShare), torsoW * 0.6f) * Quaternion.Euler(-0.8f * runLean * neckShare, 0f, 0f), kTorso);
+            if (head) Blend(head, hitReaction.Head * Mix(Bone.Head, SkeletonLayout.Part(headTurn, 1f - neckShare), torsoW * 0.6f) * Quaternion.Euler(-0.8f * runLean * (1f - neckShare), 0f, 0f), kTorso);
             // Las piernas no se mueven de sitio con la pelvis: compensan su desplazamiento y su caída.
             float legComp = -Mathf.Asin(Mathf.Clamp(swayX / 0.86f, -0.5f, 0.5f)) * Mathf.Rad2Deg - roll;
             for (int i = 0; i < 2; i++)
@@ -874,6 +885,9 @@ namespace GTAChiraq
             {
                 float side = i == 0 ? -1f : 1f;
                 float sway = Mathf.Sin(t * 1.7f + i * 1.3f) * 2f * idle;
+                // La clavícula (2026-12-16): el hombro sube y baja con el clip; apuntando o con el IK, en reposo. Va antes
+                // que el brazo, porque el IK sale de dónde queda el hombro.
+                if (clavicle[i]) Blend(clavicle[i], Mix(Side(Bone.ClavicleL, i), Quaternion.identity, i == 1 && carryPistol ? 0f : armsW), k);
                 Quaternion sh, el;
                 if (dead)
                 {

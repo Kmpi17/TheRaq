@@ -5,7 +5,7 @@ using UnityEngine;
 namespace GTAChiraq.Editor
 {
     /// <summary>
-    /// Las animaciones hechas en Blender sobre el esqueleto de 15 huesos del personaje (las escribe
+    /// Las animaciones hechas en Blender sobre el esqueleto del personaje (las escribe
     /// <c>blender/animaciones/clips_unity.py</c> en <c>Assets/animations/blender/*.json</c>, ya con las rotaciones locales
     /// de cada <see cref="Bone"/> en ejes de Unity). Las pasa a <see cref="JointClip"/> sin retargeting: lo que se ve en
     /// Blender es lo que sale en el juego. Lo llama <see cref="AnimationBaker.BakeAll"/> después de los FBX de Mixamo, así
@@ -27,7 +27,7 @@ namespace GTAChiraq.Editor
             /// <summary>Lo que avanza el cuerpo en todo el clip, en el espacio del modelo (cero si va en el sitio).</summary>
             public float[] motion;
             public string[] bones;
-            /// <summary>frames × 15 cuaterniones (x, y, z, w) seguidos.</summary>
+            /// <summary>frames × huesos cuaterniones (x, y, z, w) seguidos, en el orden de <see cref="bones"/>.</summary>
             public float[] rotations;
             /// <summary>frames × posición de la pelvis (x, y, z).</summary>
             public float[] pelvis;
@@ -75,9 +75,20 @@ namespace GTAChiraq.Editor
             clip.length = data.length;
             clip.frames = data.frames;
             clip.loop = data.loop;
+            // Por nombre: los clips hechos antes del pecho, el cuello y las clavículas (2026-12-16) traen 15 huesos, y los
+            // que faltan se quedan en reposo (todo lo de arriba sigue a la columna, como entonces).
+            int n = data.bones.Length;
             clip.rotations = new Quaternion[data.frames * JointClip.BoneCount];
-            for (int i = 0; i < clip.rotations.Length; i++)
-                clip.rotations[i] = new Quaternion(data.rotations[i * 4], data.rotations[i * 4 + 1], data.rotations[i * 4 + 2], data.rotations[i * 4 + 3]);
+            for (int i = 0; i < clip.rotations.Length; i++) clip.rotations[i] = Quaternion.identity;
+            for (int k = 0; k < n; k++)
+            {
+                int b = System.Array.IndexOf(JointClip.BoneNames, data.bones[k]);
+                for (int f = 0; f < data.frames; f++)
+                {
+                    int src = (f * n + k) * 4;
+                    clip.rotations[f * JointClip.BoneCount + b] = new Quaternion(data.rotations[src], data.rotations[src + 1], data.rotations[src + 2], data.rotations[src + 3]);
+                }
+            }
             clip.pelvis = new Vector3[data.frames];
             for (int f = 0; f < data.frames; f++)
                 clip.pelvis[f] = new Vector3(data.pelvis[f * 3], data.pelvis[f * 3 + 1], data.pelvis[f * 3 + 2]);
@@ -93,14 +104,15 @@ namespace GTAChiraq.Editor
         static void Validate(ClipData data)
         {
             if (data == null) throw new System.ArgumentException("JSON vacío");
-            if (data.bones == null || data.bones.Length != JointClip.BoneCount)
-                throw new System.ArgumentException($"hacen falta {JointClip.BoneCount} huesos");
-            for (int i = 0; i < JointClip.BoneCount; i++)
-                if (data.bones[i] != JointClip.BoneNames[i])
-                    throw new System.ArgumentException($"hueso {i}: '{data.bones[i]}', se esperaba '{JointClip.BoneNames[i]}'");
+            if (data.bones == null || data.bones.Length == 0) throw new System.ArgumentException("sin huesos");
+            foreach (string bone in data.bones)
+                if (System.Array.IndexOf(JointClip.BoneNames, bone) < 0)
+                    throw new System.ArgumentException($"hueso desconocido: '{bone}'");
+            if (System.Array.IndexOf(data.bones, JointClip.BoneNames[(int)Bone.Pelvis]) < 0)
+                throw new System.ArgumentException("falta la pelvis (Cuerpo)");
             if (data.fps != 0 && data.fps != 30) throw new System.ArgumentException($"{data.fps} fps; el juego va a 30");
             if (data.frames < 2) throw new System.ArgumentException("menos de 2 fotogramas");
-            if (data.rotations == null || data.rotations.Length != data.frames * JointClip.BoneCount * 4)
+            if (data.rotations == null || data.rotations.Length != data.frames * data.bones.Length * 4)
                 throw new System.ArgumentException("faltan rotaciones");
             if (data.pelvis == null || data.pelvis.Length != data.frames * 3)
                 throw new System.ArgumentException("faltan posiciones de la pelvis");

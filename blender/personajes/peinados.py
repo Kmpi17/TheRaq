@@ -211,8 +211,8 @@ def build_hairstyles(arm, head):
         ob = join(name, obs) if len(obs) > 1 else obs[0]
         ob.name = name
         skin(ob, arm, ["Craneo"], top=1)
-        if not name.endswith("_Cuero"):                # lo que cuelga va a medias con la columna
-            blend_weights(ob, lambda co: {"Columna": 0.6 * clamp01((1.66 - co.z) / 0.12)})
+        if not name.endswith("_Cuero"):                # lo que cuelga va a medias con el cuello (antes, la columna)
+            blend_weights(ob, lambda co: {"Cuello": 0.6 * clamp01((1.66 - co.z) / 0.12)})
         if hide:
             ob.hide_set(True); ob.hide_render = True
         out.append(ob)

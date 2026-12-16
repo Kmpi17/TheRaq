@@ -1,4 +1,4 @@
-# Animaciones del juego <-> Blender, sobre el esqueleto de 15 huesos del personaje (`Esqueleto` de
+# Animaciones del juego <-> Blender, sobre el esqueleto de 19 huesos del personaje (`Esqueleto` de
 # blender/personajes/personaje_base.blend, los mismos huesos y medidas que BuildPlayerBody y AnimationBaker).
 #
 # - exportar(arm, accion, ...) escribe una acción como JSON en Assets/animations/blender/<nombre>.json. Al hornear
@@ -30,8 +30,9 @@ import re
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-BONES = [
-    "Cuerpo", "Columna", "Craneo",
+BONES = [  # el orden de JointClip.BoneNames (pecho, cuello y clavículas desde el 2026-12-16)
+    "Cuerpo", "Columna", "Pecho", "Cuello", "Craneo",
+    "ClaviculaIzq", "ClaviculaDer",
     "HombroIzq", "HombroDer", "CodoIzq", "CodoDer", "ManoIzq", "ManoDer",
     "CaderaIzq", "CaderaDer", "RodillaIzq", "RodillaDer", "TobilloIzq", "TobilloDer",
 ]
@@ -55,7 +56,7 @@ def _check_skeleton(arm):
 # ---------- Exportar ----------
 
 def pose_to_unity(arm):
-    """Rotaciones locales del juego (15 Quaternion de Unity como (x, y, z, w)) y pelvis (x, y, z) de la pose actual."""
+    """Rotaciones locales del juego (un Quaternion por hueso de BONES de Unity como (x, y, z, w)) y pelvis (x, y, z) de la pose actual."""
     deltas = {}
     for name in BONES:
         pb = arm.pose.bones[name]
@@ -172,10 +173,16 @@ def leer_asset(path):
 
 
 def leer_json(path):
+    """Un JSON exportado, con las rotaciones en el orden de BONES (los de antes del 2026-12-16 traen 15 huesos: los
+    que faltan, en reposo)."""
     data = json.load(open(path, encoding="utf-8"))
     r = data["rotations"]
     p = data["pelvis"]
-    data["rotations"] = [tuple(r[i:i + 4]) for i in range(0, len(r), 4)]
+    names = data.get("bones") or BONES
+    quats = [tuple(r[i:i + 4]) for i in range(0, len(r), 4)]
+    rest = (0.0, 0.0, 0.0, 1.0)
+    data["rotations"] = [quats[f * len(names) + names.index(b)] if b in names else rest
+                         for f in range(data["frames"]) for b in BONES]
     data["pelvis"] = [tuple(p[i:i + 3]) for i in range(0, len(p), 3)]
     return data
 

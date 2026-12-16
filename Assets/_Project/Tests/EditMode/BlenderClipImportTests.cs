@@ -56,6 +56,43 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void ClipDeAntesDelPecho_DejaEnReposoLosHuesosNuevos()
+        {
+            // Los 15 huesos de antes del 2026-12-16 (sin pecho, cuello ni clavículas), con la columna doblada.
+            string[] old =
+            {
+                "Cuerpo", "Columna", "Craneo", "HombroIzq", "HombroDer", "CodoIzq", "CodoDer", "ManoIzq", "ManoDer",
+                "CaderaIzq", "CaderaDer", "RodillaIzq", "RodillaDer", "TobilloIzq", "TobilloDer",
+            };
+            var bend = Quaternion.Euler(20f, 10f, 0f);
+            var data = new BlenderClipImport.ClipData
+            {
+                fps = 30, frames = 2, length = 1f / 30f, bones = old,
+                rotations = new float[2 * old.Length * 4], pelvis = new float[2 * 3],
+            };
+            for (int i = 0; i < 2 * old.Length; i++)
+            {
+                var q = old[i % old.Length] == "Columna" ? bend : Quaternion.identity;
+                data.rotations[i * 4] = q.x; data.rotations[i * 4 + 1] = q.y; data.rotations[i * 4 + 2] = q.z; data.rotations[i * 4 + 3] = q.w;
+            }
+
+            var clip = BlenderClipImport.ToJointClip(data);
+            try
+            {
+                for (int f = 0; f < 2; f++)
+                {
+                    Assert.Less(Quaternion.Angle(bend, clip.rotations[f * JointClip.BoneCount + (int)Bone.Spine]), 0.01f, "columna");
+                    foreach (var b in new[] { Bone.Chest, Bone.Neck, Bone.ClavicleL, Bone.ClavicleR })
+                        Assert.Less(Quaternion.Angle(Quaternion.identity, clip.rotations[f * JointClip.BoneCount + (int)b]), 0.01f, b.ToString());
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
         public void ClipConOtroEsqueleto_SeRechaza()
         {
             var data = new BlenderClipImport.ClipData

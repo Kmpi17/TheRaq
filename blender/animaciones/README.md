@@ -1,6 +1,6 @@
 # Animaciones en Blender
 
-Animaciones del personaje hechas o retocadas en Blender (con Blender MCP y Keyframe Coach), sobre el **mismo esqueleto de 15 huesos que el juego** (`Esqueleto` de `blender/personajes/personaje_base.blend`). Sin retargeting: lo que se ve aquí es lo que sale en Unity. Plan de trabajo y diagnóstico de los clips: [`docs/animaciones/plan-blender.md`](../../docs/animaciones/plan-blender.md).
+Animaciones del personaje hechas o retocadas en Blender (con Blender MCP y Keyframe Coach), sobre el **mismo esqueleto que el juego** (19 huesos desde el 2026-12-16: pecho, cuello y clavículas) (`Esqueleto` de `blender/personajes/personaje_base.blend`). Sin retargeting: lo que se ve aquí es lo que sale en Unity. Plan de trabajo y diagnóstico de los clips: [`docs/animaciones/plan-blender.md`](../../docs/animaciones/plan-blender.md).
 
 ## `clips_unity.py` (2026-12-13, fase 1)
 En Blender, con el personaje cargado (`personaje_base.blend`, o después de `personaje_base.py`):
@@ -18,7 +18,7 @@ exportar(arm, bpy.data.actions["Walking"], loop=True)  # -> Assets/animations/bl
 - Se animan los **huesos**, no el objeto `Esqueleto`: lo que se mueva el objeto no se exporta.
 - **Ciclos**: el último fotograma del rango de la acción repite el primero y no se guarda. El avance del cuerpo (la posición de `Cuerpo` entre el primero y el último) es la zancada; la pelvis se guarda sin ese avance. Un ciclo hecho en el sitio vale: Unity saca la zancada de los pies, aunque da un 8 % menos en *Walking*, así que es mejor animarlo avanzando.
 - **Clips de acción**: la pelvis va tal cual, pero el juego solo usa su altura (regla de `Scripts/Player/Docs/animacion.md`).
-- **30 fps** y los 15 huesos con sus nombres; si no, Unity lo rechaza con un error en la consola.
+- **30 fps** y huesos con nombres del juego (al menos `Cuerpo`); si no, Unity lo rechaza con un error en la consola. Los que falten (un clip de 15 huesos de antes del pecho) quedan en reposo.
 - Ejes: Blender (Z arriba, mira a −Y, izquierda +X) → Unity con `(x, y, z) → (−x, z, −y)`, como `exportar_unity.py`. La rotación local del juego es `C (D_padre⁻¹ D) Cᵀ`, con `D` = rotación en pose × rotación en reposo⁻¹ de cada hueso, así que el giro (roll) de los huesos de Blender no importa.
 
 **Comprobado** (2026-12-13): *Walking* del juego → Blender → JSON → horneado de Unity sale igual que el original (0,05° como mucho, que es el redondeo del `.asset`; la misma zancada, 1,756 m, y la misma fase). En Blender, en la fase del clip el pie izquierdo va delante. Test: `BlenderClipImportTests` (EditMode).
@@ -33,7 +33,7 @@ Después de `clips_unity.py`, en sus globales: `exec(open(r"E:/gtachiraq/blender
 
 ## `poses.py` y `clips_nuevos.py` (2026-12-14, fase 3)
 Clips hechos a mano. Después de los dos anteriores, en los mismos globales: `exec` de `poses.py` y de `clips_nuevos.py`, y `for c in TODOS: hacer(arm, c)`.
-- **`poses.py`** es el aparejo: cada clip es un diccionario de canales (`pel_y`, `esp_rx`, `pieI_z`…) con unas pocas claves `(fotograma, valor)` que se ponen como curvas Bezier en un vacío «CTRL <clip>»; los pies y, si se pide, las manos van por IK. `hornear` lo pasa a los 15 huesos y `hacer` lo exporta. `retraso` hace que cabeza, tronco y brazos lleguen unos fotogramas tarde.
+- **`poses.py`** es el aparejo: cada clip es un diccionario de canales (`pel_y`, `esp_rx`, `pieI_z`…) con unas pocas claves `(fotograma, valor)` que se ponen como curvas Bezier en un vacío «CTRL <clip>»; los pies y, si se pide, las manos van por IK. `hornear` lo pasa a los 15 huesos de antes (aún no mueve pecho, cuello ni clavículas: el juego los deja en reposo y reparte él el giro procedural) y `hacer` lo exporta. `retraso` hace que cabeza, tronco y brazos lleguen unos fotogramas tarde.
 - **`clips_nuevos.py`** tiene los datos de los siete clips. Para cambiar uno se tocan ahí sus claves y se vuelve a hacer, no la acción horneada.
 - **Regla:** bajar la pelvis dobla las rodillas mucho más de lo que parece (3 cm, unos 31°; 1 cm, unos 18°). De pie y relajado, `pel_y` entre −0,01 y −0,02.
 

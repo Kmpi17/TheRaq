@@ -4,14 +4,14 @@ namespace GTAChiraq
 {
     /// <summary>
     /// El chaleco antibalas a la vista (pendiente del combate: "que el chaleco de los NPC se vea en el modelo"). Lo añade
-    /// <see cref="Health"/> a todo personaje con huesos. Monta en la <c>Columna</c> un chaleco de placas genérico (placa
+    /// <see cref="Health"/> a todo personaje con huesos. Monta en el <c>Pecho</c> (o la <c>Columna</c>) un chaleco de placas genérico (placa
     /// delante y detrás, laterales y tirantes, negro mate) y lo enseña mientras quede chaleco (<see cref="HealthPool.Armor"/>).
     /// Se ajusta al ancho de la prenda de arriba (un plumífero lo ensancha: <c>PlayerOutfit</c> escala el torso).
     /// </summary>
     public sealed class ArmorVisual : MonoBehaviour
     {
         Health health;
-        Transform spine, torso, vest;
+        Transform spine, chest, torso, vest;
         static Material plateMat, strapMat;
         bool shown;
         float nextCheck;
@@ -22,6 +22,7 @@ namespace GTAChiraq
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
                 if (t.name == "Columna") spine = t;
+                else if (t.name == "Pecho") chest = t;
                 else if (t.name == "Torso") torso = t;
             }
         }
@@ -51,7 +52,9 @@ namespace GTAChiraq
                 strapMat.SetColor("_Color", new Color(0.12f, 0.12f, 0.11f));
             }
             vest = new GameObject("ChalecoAntibalasVisible").transform;
-            vest.SetParent(spine, false);
+            // Va con el pecho (si lo hay), con las medidas en el espacio de la columna, como el torso de piezas.
+            vest.SetParent(chest ? chest : spine, false);
+            if (chest) vest.localPosition = -chest.localPosition;
             // Más ancho con una prenda gruesa encima (el torso se escala en X y Z para el plumífero o la sudadera).
             var widen = torso ? torso.localScale : Vector3.one;
             vest.localScale = new Vector3(Mathf.Max(1f, widen.x), 1f, Mathf.Max(1f, widen.z));

@@ -100,7 +100,7 @@ def finish_top(arm, body, sleeves, pants, extra=()):
     skin_torso(body, arm)
     transfer_weights(body, pants, lambda co: 0.95 * clamp01((0.93 - co.z) / 0.17))
     for o in extra:
-        skin(o, arm, ["Columna", "Craneo"], {"Craneo": 0.3})
+        skin(o, arm, ["Pecho", "Cuello", "Craneo"], {"Craneo": 0.3})
     if sleeves:
         skin_arm(sleeves, arm, 0.35)
         transfer_weights(sleeves, body, lambda co: clamp01((co.z - 1.29) / 0.10), k=4)
@@ -588,9 +588,9 @@ def build_wardrobe(arm, pants_proxy, mats):
     # Cara y cuello.
     out.append(make_head_item(arm, "Ropa_Sunglasses", build_glasses(m["Montura"], m["Cristal"])))
     chain = build_chain("Ropa_Chain", m["Metal"])
-    skin(chain, arm, ["Columna"], top=1)
+    skin(chain, arm, ["Pecho"], top=1)
     pendant = build_chain("Ropa_ChainPendant", m["Metal"], m["MetalColgante"])
-    skin(pendant, arm, ["Columna"], top=1)
+    skin(pendant, arm, ["Pecho"], top=1)
     out += [chain, pendant]
 
     for o in out:

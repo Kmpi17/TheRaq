@@ -49,6 +49,10 @@ POSES = {
     "apuntar": {"HombroDer": (-85, 0, 0), "CodoDer": (0, 0, 0), "HombroIzq": (-70, 0, -20), "CodoIzq": (-40, 0, 0), "Craneo": (0, 30, 0)},
     "escalar": {"HombroDer": (-160, 0, 0), "HombroIzq": (-160, 0, 0), "CodoDer": (-20, 0, 0), "CodoIzq": (-20, 0, 0)},
     "brazos": {"HombroIzq": (70, 0, 0), "CodoIzq": (-80, 0, 0), "HombroDer": (0, 0, 70), "CodoDer": (0, 0, 0), "Craneo": (0, 50, 0)},
+    # Pecho, cuello y clavículas (2026-12-16).
+    "encogerse": {"ClaviculaIzq": (0, 0, 15), "ClaviculaDer": (0, 0, -15)},
+    "doblarse": {"Columna": (25, 0, 0), "Pecho": (25, 0, 0), "Cuello": (-15, 0, 0)},
+    "girar": {"Columna": (0, 20, 0), "Pecho": (0, 25, 0), "Cuello": (0, 25, 0), "Craneo": (0, 30, 0)},
 }
 
 def run(names=None):
