@@ -28,6 +28,7 @@ namespace GTAChiraq.Editor
             tallGrass = CutoutMat("HierbaAlta", ProceduralTextures.TallGrass("HierbaAlta", new Color(0.62f, 0.54f, 0.34f), new Color(0.38f, 0.4f, 0.22f), false, 75));
             weeds = CutoutMat("Maleza", ProceduralTextures.TallGrass("Maleza", new Color(0.4f, 0.32f, 0.2f), new Color(0.3f, 0.34f, 0.18f), true, 76));
             snowDecalCount = 0;
+            PrepareSnowPiles(); // PrototypeSceneBuilder.Snow.cs: montones y cordones de nieve
         }
 
         // ---------- Árboles ----------
@@ -119,14 +120,6 @@ namespace GTAChiraq.Editor
                 if (rng.NextDouble() < 0.6)
                     SnowMound(parent, new Vector3(x + dx, LawnTop, back + away * 0.5f), new Vector3(Range(rng, 1.5f, 2.8f), Range(rng, 0.25f, 0.5f), 0.9f), 0f);
             }
-        }
-
-        /// <summary>Montón de nieve: media esfera aplastada sobre el suelo, sin colisión.</summary>
-        static void SnowMound(Transform parent, Vector3 ground, Vector3 size, float yaw)
-        {
-            var go = Primitive(PrimitiveType.Sphere, "MontonNieve", parent, ground, new Vector3(size.x, size.y * 2f, size.z), snowMat, keepCollider: false);
-            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            go.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
         /// <summary>Placa de nieve fina sobre el césped (calcomanía transparente, por encima de las manchas de barro).</summary>

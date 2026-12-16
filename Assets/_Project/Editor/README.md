@@ -6,6 +6,7 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.cs`: escena, calles, alrededores y barrio de viviendas.
 - `PrototypeSceneBuilder.StreetProps.cs`: detalle callejero del barrio de viviendas.
 - `PrototypeSceneBuilder.Vegetation.cs`: árboles, restos de nieve y maleza del barrio de viviendas.
+- `PrototypeSceneBuilder.Snow.cs` (2026-12-16): montones y cordones de nieve apilada (`SnowMound`, `SnowRidge`). Ver `Docs/nieve.md`.
 - `PrototypeSceneBuilder.Houses.cs`: barrio de casas, al norte del barrio de viviendas.
 - `PrototypeSceneBuilder.HousesWestExt.cs`: ampliación de la copia oeste del barrio de casas hasta la calle x = −110.
 - `PrototypeSceneBuilder.HousesNorth.cs`: ampliación de los barrios de casas hacia el norte (z hasta 298), a los dos lados de la avenida.
@@ -102,6 +103,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [detalle-vial.md](Docs/detalle-vial.md) | Detalle vial: `StreetDetail.cs` (nombres, semáforos, STOP, cables, alcantarillado) |
 | [props-calle.md](Docs/props-calle.md) | Detalle callejero: `StreetProps.cs` |
 | [vegetacion.md](Docs/vegetacion.md) | Vegetación de invierno: `Vegetation.cs` |
+| [nieve.md](Docs/nieve.md) | Nieve apilada (montones y cordones): `Snow.cs` |
 | [casas.md](Docs/casas.md) | Barrio de casas y sus copias y ampliaciones: `Houses.cs`, `HousesWestExt.cs`, `HousesNorth.cs` |
 | [negocios.md](Docs/negocios.md) | Franja de negocios: `Shops.cs` |
 | [torres.md](Docs/torres.md) | Manzana central: `Towers.cs` |

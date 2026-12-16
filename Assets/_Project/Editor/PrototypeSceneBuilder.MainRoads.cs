@@ -142,7 +142,6 @@ namespace GTAChiraq.Editor
 
             var iron = Mat("Hierro", new Color(0.07f, 0.07f, 0.08f));
             var grate = Mat("RejillaSumidero", new Color(0.05f, 0.05f, 0.055f));
-            var slush = Mat("NieveSucia", new Color(0.84f, 0.86f, 0.89f));
             var puddle = LoadMat("Charco");
             var oil = LoadMat("Aceite");
             var dirt = LoadMat("Suciedad");
@@ -194,9 +193,8 @@ namespace GTAChiraq.Editor
                         float t = Range(rng, MainRoadStart(alongX) + 5f, end - 5f);
                         if (NearCrossing(t, 3f) || AtMouth(alongX, center, t, side)) continue;
                         float width = Range(rng, 0.35f, 0.8f), height = Range(rng, 0.04f, 0.12f);
-                        var bank = Box("NieveBordillo", group, MainRoadPoint(alongX, center, t, side * (half - width / 2f - 0.05f), MainRoadTop + height / 2f),
-                            new Vector3(width, height, Range(rng, 1.5f, 6f)), slush, collider: false);
-                        bank.transform.localRotation = Quaternion.Euler(0f, yaw + Range(rng, -2f, 2f), 0f);
+                        SnowRidge(group, MainRoadPoint(alongX, center, t, side * (half - width / 2f - 0.05f), MainRoadTop),
+                            Range(rng, 1.5f, 6f), width, height, yaw + 90f + Range(rng, -2f, 2f));
                     }
 
                 // Charcos junto al bordillo y manchas de aceite en los carriles (más en las llegadas a los cruces).

@@ -647,6 +647,45 @@ namespace GTAChiraq.Editor
         }
 
         /// <summary>
+        /// Montón de nieve vieja apartada de la calle (V = altura del montón, 0 = pie): abajo, nieve gris parda
+        /// empapada con grava y hollín; una línea de suciedad que sube y baja; chorretones grises que bajan de ella, y
+        /// arriba nieve blanca azulada con manchas grandes y suaves de costra gris. Pocas motas y grandes, para que se
+        /// lea de lejos como en PS2 (con muchas parecía gravilla). Repite en U; en V no (la malla usa 0.03–0.97). 128 px.
+        /// </summary>
+        public static Texture2D SnowPile(string name, int seed)
+        {
+            const int S = 128;
+            var px = new Color[S * S];
+            var clean = new Color(0.84f, 0.86f, 0.9f);
+            var shade = new Color(0.66f, 0.67f, 0.7f);
+            var slush = new Color(0.34f, 0.32f, 0.3f);
+            var grit = new Color(0.16f, 0.15f, 0.14f);
+            for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                float u = (float)x / S, v = (float)y / S;
+                // Línea de suciedad: a ~1/3 de la altura, ondulada a lo largo.
+                float line = 0.32f + 0.2f * (Fbm(u, 0.37f, 3, 3, seed) - 0.5f);
+                float dirt = 1f - Ramp(line - 0.05f, line + 0.14f, v);
+                // Chorretones: columnas sueltas de 4 px que bajan grises desde un poco más arriba de la línea.
+                int column = x / 4;
+                float drip = Hash01(column, 7, seed + 3) > 0.7f
+                    ? 1f - Ramp(line, line + 0.12f + 0.25f * Hash01(column, 9, seed + 4), v) : 0f;
+                // Cuerpo: nieve con manchas grandes y suaves de sombra gris (la costra vieja), más limpia en la cima.
+                float blotch = Ramp(0.45f, 0.75f, Fbm(u, v, 3, 3, seed + 1));
+                var c = Color.Lerp(clean, shade, 0.85f * blotch * (1f - 0.4f * Ramp(0.75f, 1f, v)));
+                c = Color.Lerp(c, shade * 0.85f, drip * 0.5f);
+                c = Color.Lerp(c, slush * (0.9f + 0.2f * Fbm(u, v, 6, 2, seed + 2)), dirt);
+                c *= 0.97f + 0.05f * Hash01(x / 4, y / 4, seed + 5); // relieve de la costra, en bloques de 4 px
+                // Grava y hollín, en bloques de 2 px: casi solo en la franja sucia.
+                if (Hash01(x / 2, y / 2, seed + 7) > 0.998f - 0.04f * dirt) c = Color.Lerp(c, grit, 0.7f);
+                c.a = 1f;
+                px[y * S + x] = c;
+            }
+            return Save(name, S, S, px);
+        }
+
+        /// <summary>
         /// Matojo de hierba alta y seca, de solar abandonado: briznas que salen del borde de abajo, se curvan y
         /// se afinan, con espigas opcionales. 128 px = un matojo. Alfa = recorte.
         /// </summary>
@@ -1164,6 +1203,14 @@ namespace GTAChiraq.Editor
         }
 
         // ---------- Ruido tileable ----------
+
+        /// <summary>Rampa suave de 0 (en <paramref name="edge0"/>) a 1 (en <paramref name="edge1"/>), como el smoothstep de los
+        /// shaders (Mathf.SmoothStep es otra cosa: interpola entre sus dos primeros argumentos).</summary>
+        static float Ramp(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
 
         static float Hash01(int x, int y, int seed)
         {

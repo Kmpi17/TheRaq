@@ -483,7 +483,6 @@ namespace GTAChiraq.Editor
         {
             var group = new GameObject("Nieve").transform;
             group.SetParent(world, false);
-            var snow = Mat("NieveSucia", new Color(0.84f, 0.86f, 0.89f));
             var rng = new System.Random(99);
 
             float curbZ = BlockHalfZ + SidewalkWidth - 0.6f;
@@ -491,9 +490,9 @@ namespace GTAChiraq.Editor
             {
                 float side = rng.Next(2) == 0 ? 1f : -1f;
                 var size = new Vector3(Range(rng, 1.5f, 4f), Range(rng, 0.25f, 0.6f), Range(rng, 0.7f, 1.2f));
-                var position = new Vector3(Range(rng, -95f, 95f), 0.15f + size.y / 2f, side * curbZ);
-                if (InsideAny(TowersDriveways, position)) continue; // no tapar las entradas de los aparcamientos
-                Box("Monton", group, position, size, snow, collider: false);
+                var ground = new Vector3(Range(rng, -95f, 95f), 0.15f, side * curbZ);
+                if (InsideAny(TowersDriveways, ground)) continue; // no tapar las entradas de los aparcamientos
+                SnowMound(group, ground, size, Range(rng, -3f, 3f)); // PrototypeSceneBuilder.Snow.cs
             }
         }
 
