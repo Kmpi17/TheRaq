@@ -70,7 +70,7 @@ namespace GTAChiraq.Editor
         static Material[] carBodyPaints;
         static Material carPlayerPaint, carGlass, carChrome, carPlastic, carTire, carWell, carRimGrey, carHeadlight, carHeadlightOn,
             carTaillight, carPlate, carPrimer, carRust, carSnow, carBagPlastic, carSeat;
-        static readonly Dictionary<CarStyle, (Mesh body, Mesh cabin)> carMeshes = new();
+        static readonly Dictionary<CarStyle, (Mesh body, Mesh cabin, Mesh cabinInside)> carMeshes = new();
         static readonly Dictionary<string, Mesh> driverWindowMeshes = new();
 
         /// <summary>Materiales de los coches. Se llama al principio de Build(): los usan todas las zonas.</summary>
@@ -265,6 +265,9 @@ namespace GTAChiraq.Editor
             }
             MeshPart("Carroceria", root, meshes.body, paint);
             MeshPart("Habitaculo", root, meshes.cabin, carGlass, paint);
+            // Por dentro (2026-12-16): sin esto, por el vano de la puerta abierta se veía la calle a través del coche y,
+            // flotando, el montante del otro lado ("una raya dentro").
+            if (opening.has) MeshPart("HabitaculoDentro", root, meshes.cabinInside, carGlass, carSeat);
 
             // Faldones entre los pasos de rueda y paso de rueda oscuro (para no ver a través).
             void Skirt(float z0, float z1)
@@ -480,13 +483,13 @@ namespace GTAChiraq.Editor
                 Strut("MarcoVentanilla", hinge, new Vector3(x0, y0, r0 - zf - 0.015f), new Vector3(x1, y1 + 0.02f, r1 - zf - 0.015f), 0.03f, paint);
             }
             // Detrás, el interior que se ve por el vano (la carrocería y el habitáculo tienen ahí un hueco): suelo, paneles
-            // oscuros delante, detrás y al fondo, el techo por dentro, el asiento y el volante. Tapado por la puerta cerrada.
+            // oscuros delante, detrás y al fondo, el asiento y el volante (el techo y los cristales por dentro son el
+            // "HabitaculoDentro"). Tapado por la puerta cerrada.
             float inner = DoorInteriorDepth, dz = zf - zLow, xc = -hw + inner / 2f, zc = (zLow + zf) / 2f;
             Box("SueloInterior", root, new Vector3(xc, yb + 0.01f, zc), new Vector3(inner, 0.02f, dz), carWell, collider: false);
             Box("FondoInterior", root, new Vector3(-hw + inner + 0.01f, (yb + s.Belt) / 2f, zc), new Vector3(0.02f, s.Belt - yb, dz), carWell, collider: false);
             Box("PanelInterior", root, new Vector3(xc, (yb + s.Belt) / 2f, zf + 0.01f), new Vector3(inner, s.Belt - yb, 0.02f), carWell, collider: false);
             Box("PanelInterior", root, new Vector3(xc, (yb + s.Belt) / 2f, zLow - 0.01f), new Vector3(inner, s.Belt - yb, 0.02f), carWell, collider: false);
-            Box("TechoInterior", root, new Vector3(-hw + 0.2f + (inner - 0.2f) / 2f, s.Roof - 0.03f, (zr + zf) / 2f), new Vector3(inner - 0.2f, 0.02f, zf - zr), carSeat, collider: false);
             // La carrocería es maciza: su cara de arriba (la cintura) se vería blanca por la ventanilla abierta. Encima, el
             // interior oscuro (asientos, consola y salpicadero) de lado a lado bajo los cristales.
             Box("InteriorCintura", root, new Vector3(0f, s.Belt + 0.012f, (s.CabinFrontBase + s.CabinRearBase) / 2f),
@@ -562,7 +565,7 @@ namespace GTAChiraq.Editor
         }
 
         /// <summary>Mallas de un modelo: la carrocería (perfil de capó y maletero) y el habitáculo (cristales + techo).</summary>
-        static (Mesh body, Mesh cabin) BuildCarMeshes(CarStyle style, CarSpec s, float archTop, System.Func<float, float> cabinHalfWidth,
+        static (Mesh body, Mesh cabin, Mesh cabinInside) BuildCarMeshes(CarStyle style, CarSpec s, float archTop, System.Func<float, float> cabinHalfWidth,
             (bool has, float zf, float zr, float zLow, float yb) door)
         {
             float hl = s.Length / 2f, hw = s.Width / 2f;
@@ -590,16 +593,19 @@ namespace GTAChiraq.Editor
                 new(s.CabinRearBase, s.Belt), new(s.CabinRearTop, s.Roof), new(s.CabinFrontTop, s.Roof), new(s.CabinFrontBase, s.Belt),
             };
             var cabinMesh = ProfileMesh($"Habitaculo_{style}", cabin, cabinHalfWidth, new[] { 0, 1, 0, 1 }, 0, 2, cabinHole);
-            return (bodyMesh, cabinMesh);
+            // La misma forma con las caras hacia dentro: los cristales vistos desde el interior y el techo tapizado.
+            var insideMesh = door.has ? ProfileMesh($"HabitaculoDentro_{style}", cabin, cabinHalfWidth, new[] { 0, 1, 0, 1 }, 0, 2, cabinHole, inward: true) : null;
+            return (bodyMesh, cabinMesh, insideMesh);
         }
 
         /// <summary>
         /// Extruye un perfil lateral convexo (z, y) a lo ancho: el semiancho en cada punto lo da <paramref name="halfWidth"/>(y).
         /// Cada tramo del perfil es una banda con su submalla; los dos laterales usan <paramref name="capSub"/>.
-        /// Vértices sin compartir (sombreado plano, aire PS2) y caras orientadas hacia fuera desde el centro.
+        /// Vértices sin compartir (sombreado plano, aire PS2) y caras orientadas hacia fuera desde el centro (con
+        /// <paramref name="inward"/>, hacia dentro: la misma forma vista desde el interior).
         /// </summary>
         static Mesh ProfileMesh(string name, List<Vector2> profile, System.Func<float, float> halfWidth, int[] bandSub, int capSub, int subCount,
-            Vector4? leftHole = null)
+            Vector4? leftHole = null, bool inward = false)
         {
             var vertices = new List<Vector3>();
             var subs = new List<int>[subCount];
@@ -613,7 +619,7 @@ namespace GTAChiraq.Editor
             {
                 var normal = Vector3.Cross(b - a, d - a);
                 if (normal.sqrMagnitude < 1e-10f) return;
-                if (Vector3.Dot(normal, (a + b + d) / 3f - center) < 0f) (b, d) = (d, b);
+                if (Vector3.Dot(normal, (a + b + d) / 3f - center) < 0f != inward) (b, d) = (d, b);
                 int i = vertices.Count;
                 vertices.Add(a);
                 vertices.Add(b);

@@ -180,6 +180,51 @@ namespace GTAChiraq.Tests
             entry.ExitVehicle();
         }
 
+        /// <summary>
+        /// La puerta del conductor abierta del todo, de cerca, en un coche aparcado de cada modelo: de tres cuartos por
+        /// delante, de lado y desde detrás de la hoja, para mirar el vano y el interior. Salida:
+        /// &lt;proyecto&gt;/ingame/coches/&lt;GTACHIRAQ_CAPTURA&gt;/puerta_&lt;modelo&gt;_N.ppm.
+        /// </summary>
+        [UnityTest, Explicit("Capturas de la puerta abierta: se lanzan a mano"), Timeout(300000)]
+        public IEnumerator CarDoor_Capture()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            var outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "coches", folder);
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            var weather = Object.FindFirstObjectByType<WeatherSystem>();
+            if (weather) weather.SetHour(12f);
+
+            var camGo = new GameObject("CamaraPuerta");
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 45f;
+            cam.enabled = false;
+            var seen = new HashSet<string>();
+            foreach (var door in Object.FindObjectsByType<CarDoor>(FindObjectsSortMode.None))
+            {
+                if (!door.HasLeaf || door.GetComponent<TrafficCar>()) continue;
+                string model = $"{door.DoorLength:0.00}_{door.SeatHeight:0.00}"; // medidas propias de cada modelo
+                if (!seen.Add(model) || seen.Count > 6) continue;
+                door.Open01 = 1f;
+                var focus = door.SeatHip + Vector3.up * 0.25f;
+                var views = new[]
+                {
+                    focus + door.Outward * 2.6f + door.Forward * 1.6f + Vector3.up * 0.5f,
+                    focus + door.Outward * 2.8f + Vector3.up * 0.3f,
+                    focus + door.Outward * 1.6f - door.Forward * 2.2f + Vector3.up * 0.6f,
+                };
+                for (int i = 0; i < views.Length; i++)
+                    SavePpm(cam, views[i], focus, Path.Combine(outDir, $"puerta_{seen.Count:00}_{i}.ppm"));
+                door.Open01 = 0f;
+            }
+            Object.Destroy(camGo);
+            Assert.Greater(seen.Count, 0, "No hay coches aparcados con puerta.");
+        }
+
         static void SavePpm(Camera cam, Vector3 from, Vector3 lookAt, string path)
         {
             const int w = 960, h = 540;
