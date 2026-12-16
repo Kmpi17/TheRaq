@@ -41,6 +41,15 @@ Petición del usuario: lo mismo que en las piernas, arriba. Antes y después en 
 - **Huesos auxiliares**, que mueve `BodyHelpers`: `Codillo*`, `Hombrera*` y `Cintura` giran la mitad que codo, hombro y columna; `GiroBrazo*`, la mitad de lo que se retuerce la muñeca. No se llama «Antebrazo» porque esa pieza ya existe en el cuerpo antiguo.
 - **Regla:** una prenda de arriba nueva lleva `skin_torso` y `skin_arm`, nunca pesos por distancia.
 
+## Guía visual drill (2026-12-15, fase Blender del jugador)
+Aplica la [guía visual](../../docs/npcs/guia_visual.md). Antes y después en `capturas/v05_guia_drill/`.
+- **Cabeza un 8 % mayor** (`grow_head`, `HEAD_GROW`): crece alrededor de la articulación `Craneo`, sin moverla, y cada vértice según su peso en ese hueso; así crecen también orejas, peinados, gorros y gafas, y lo que va a medias (nuca de las trenzas, lo alto del cuello) no hace escalón.
+- **Cara** (`tex_face_variant`, ahora a 512 px, `FACE_TEX`): más clara, con luz en frente, nariz y pómulos; ojos y blanco mayores, cejas gruesas, labios gruesos; la sombra bajo la mandíbula casi desaparece para que el cuello tenga el mismo tono. La barba de la cara 0 es una sombra suave, no un bloque.
+- **Camiseta:** cae recta desde hombros naturales (`TEE_T*` sin cintura ni campana; vale para todas las prendas de arriba), el bajo sube a la entrepierna (`TEE_HEM` = 0,72) y la manga acaba encima del codo (`SLEEVE` de 1,15; menos ancha). El brazo se corta por encima de `ARM_CUT_Z` (1,20) y queda dentro de la manga.
+- **Vaquero** más recto y ancho (`pants_table(0.116, 0.101, 0.112)`) y **zapatillas** algo más grandes (`SHOE_*` y la huella, también para el resto del calzado).
+- **Comprobado:** 9.486 triángulos visibles (≤ 9.500). `prueba_posturas.py`: el brazo ya no se sale de la manga en ninguna postura (antes 28 vértices con los brazos abiertos); el vaquero bajo la camiseta al agacharse, 50 (antes 47). La prueba ya no cuenta el antebrazo, que va a la vista.
+- En el juego (exportado y escena regenerada en la copia): `ingame/personaje/v10_guia_visual_drill/` y `ingame/animaciones/v25_guia_visual_drill/`. EditMode 359/359.
+
 ## Manos: `manos.py` (2026-11-30)
 Lo ejecuta `personaje_base.py` (como `vestuario.py`); sustituye a la manopla de `build_hand`.
 - **Forma:** palma (con el pulpejo del pulgar), índice suelto, los otros tres dedos juntos y pulgar, en estilo PS2. Unos 460 triángulos por mano. La palma empieza dentro del antebrazo, para que al doblar la muñeca no se abra hueco.

@@ -302,9 +302,12 @@ def build_hand(name, side):
 # Camiseta XL (fase 3): por altura, medio ancho W, delante F y detrás B. Cae recta desde el pecho y los omóplatos; y
 # deja sitio a los brazos, que cuelgan a los lados.
 TEE_TZ = [0.680, 0.760, 0.860, 1.100, 1.220, 1.320, 1.400, 1.460, 1.500, 1.515]
-TEE_TW = [0.226, 0.214, 0.198, 0.186, 0.203, 0.226, 0.238, 0.185, 0.120, 0.090]   # 2026-12-14: con cintura y pecho,
-TEE_TF = [0.162, 0.157, 0.150, 0.139, 0.151, 0.152, 0.126, 0.100, 0.085, 0.078]   # ya no un barril casi tan hondo
-TEE_TB = [0.154, 0.149, 0.140, 0.127, 0.141, 0.144, 0.124, 0.096, 0.080, 0.074]   # como ancho
+# 2026-12-15 (guía visual, docs/npcs/guia_visual.md): cae recta desde hombros naturales, sin cintura ni vuelo de
+# campana; de frente, casi la misma anchura de la axila al bajo. De lado sigue con pecho y espalda (no es un barril).
+TEE_TW = [0.206, 0.206, 0.207, 0.208, 0.214, 0.224, 0.230, 0.182, 0.120, 0.090]
+TEE_TF = [0.150, 0.149, 0.146, 0.140, 0.150, 0.152, 0.126, 0.100, 0.085, 0.078]
+TEE_TB = [0.142, 0.141, 0.138, 0.128, 0.140, 0.144, 0.124, 0.096, 0.080, 0.074]
+TEE_HEM = 0.72   # bajo de la camiseta XL: a la altura de la entrepierna (antes, medio muslo: 0.68)
 TEE_ROWS = [0.680, 0.720, 0.770, 0.830, 0.890, 0.950, 1.010, 1.070, 1.130, 1.190, 1.250, 1.300, 1.345, 1.385,
             1.420, 1.450, 1.478, 1.500, 1.515]
 
@@ -326,21 +329,24 @@ def tee_point(z, th):
     e = 2.0 / 2.7
     x = w * math.copysign(abs(s) ** e, s)
     y = -f * math.copysign(abs(c) ** e, c) if c >= 0 else b * abs(c) ** e
-    k = 1.0 + cloth_folds(th, z, 1.30, 0.68, 0.006, 0.060, 3) * (1 - 0.6 * abs(s) ** 4)   # menos en los costados
-    zz = z + (0.010 * math.sin(3 * th + 1.0) + 0.006 * math.sin(5 * th + 2.0)) * (z < 0.70)    # bajo ondulado
+    k = 1.0 + cloth_folds(th, z, 1.30, TEE_HEM, 0.006, 0.060, 3) * (1 - 0.6 * abs(s) ** 4)   # menos en los costados
+    zz = z + (0.010 * math.sin(3 * th + 1.0) + 0.006 * math.sin(5 * th + 2.0)) * (z <= TEE_HEM + 1e-4)   # bajo ondulado
     return (x * k, y * k + 0.004, zz)
 
 def build_tee(name):
-    ths = front_angles(44, 1.15)
-    rows = [[tee_point(z, th) for th in ths[:-1]] for z in TEE_ROWS]
+    ths = front_angles(40, 1.15)   # 2026-12-15: 40 columnas, para caber en 9.500 triángulos
+    rows_z = [TEE_HEM] + [z for z in TEE_ROWS if z > TEE_HEM + 0.02]
+    rows = [[tee_point(z, th) for th in ths[:-1]] for z in rows_z]
     us = [(th + math.pi) / (2 * math.pi) for th in ths]
-    vs = [(z - TEE_ROWS[0]) / (TEE_ROWS[-1] - TEE_ROWS[0]) for z in TEE_ROWS]
+    vs = [(z - rows_z[0]) / (rows_z[-1] - rows_z[0]) for z in rows_z]
     return surface(name, rows, us, vs)
 
+# 2026-12-15 (guía visual): la manga acaba encima del codo (la articulación está en 1.12) y es menos ancha (antes
+# bajaba a 1.03 con radio 0.09 y parecía una tabla). Las cinco últimas filas (hombro) no cambian.
 SLEEVE = [  # z, separación del centro, radio (de la boca de la manga al hombro, que entra en el torso)
-    (1.030, 0.268, 0.090), (1.060, 0.267, 0.087), (1.090, 0.266, 0.085), (1.120, 0.265, 0.084), (1.150, 0.264, 0.084),
-    (1.185, 0.262, 0.085), (1.240, 0.260, 0.087),
-    (1.310, 0.254, 0.088), (1.360, 0.243, 0.082), (1.395, 0.226, 0.068), (1.425, 0.200, 0.048)]
+    (1.150, 0.267, 0.077), (1.172, 0.266, 0.076), (1.200, 0.264, 0.078),
+    (1.240, 0.260, 0.083), (1.310, 0.254, 0.087), (1.360, 0.243, 0.082), (1.395, 0.226, 0.068), (1.425, 0.200, 0.048)]
+ARM_CUT_Z = 1.20   # el brazo se quita por encima: siempre va dentro de la manga (que baja a 1.15)
 
 def elbow_shape(z, c):
     """Codo de la manga (2026-12-14): punta detrás, pliegue delante y los dos rollos de tela que lo rodean. c = 1 delante."""
@@ -358,7 +364,9 @@ def build_sleeve(name, side):
             fold = cloth_folds(th, z, 1.36, 1.03, 0.004, 0.040, 8 + side)
             rr = r * (1 + fold) * elbow_shape(z, c)
             zz = z + (0.008 * math.sin(2 * th + 0.5) - 0.010 * max(s * side, 0)) * (i == 0)   # boca: más larga fuera
-            zz -= 0.030 * max(s * side, 0) * (0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.8, 0.2)[i]         # hombro caído: arriba, el lado de fuera baja
+            n = len(SLEEVE)
+            drop = (0, 0, 0.4, 0.8, 0.2)[i - (n - 5)] if i >= n - 5 else 0.0
+            zz -= 0.030 * max(s * side, 0) * drop         # hombro caído: arriba, el lado de fuera baja
             row.append((side * off + rr * s, -rr * c, zz))
         rows.append(row)
     us = [(th + math.pi) / (2 * math.pi) for th in ths]
@@ -368,13 +376,13 @@ def build_sleeve(name, side):
 # Los vaqueros salen de make_pants (vestuario.py), como los demás pantalones.
 
 # Zapatillas (fase 5): bota baja de baloncesto blanca, de suela gruesa y puntera redonda. Todo sale de la huella.
-SHOE_YC, SHOE_LF, SHOE_LB = -0.050, 0.152, 0.140
+SHOE_YC, SHOE_LF, SHOE_LB = -0.054, 0.162, 0.146   # 2026-12-15: algo más grandes (guía visual)
 
 def shoe_outline(th, side, grow=1.0):
     """Huella del pie (th = 0 puntera, −Y): más ancha en la planta que en el talón y metida por dentro en el arco."""
     s, c = math.sin(th), math.cos(th)
     l = SHOE_LF if c >= 0 else SHOE_LB
-    w = 0.050 + 0.011 * max(c, 0) ** 0.7 - 0.002 * max(-c, 0)
+    w = 0.054 + 0.012 * max(c, 0) ** 0.7 - 0.002 * max(-c, 0)
     inner = max(-s * side, 0.0)
     w *= 1.0 - 0.13 * inner * g1(c, 0.0, 0.45)       # arco por dentro
     e = 2.0 / (2.4 + 0.5 * max(c, 0))
@@ -905,7 +913,7 @@ def build_body(arm, m_skin, m_face, m_braids):
     for o in arms + hands:
         give(o, m_skin)
     arms = join("Cuerpo_Brazos", arms)
-    cut_hidden(arms, lambda co: co.z < 1.17)          # lo de arriba va siempre dentro de la manga
+    cut_hidden(arms, lambda co: co.z < ARM_CUT_Z)     # lo de arriba va siempre dentro de la manga
     skin_arm(arms, arm, 0.7)
     # el hombro se reparte con la columna, como un deltoides (si no, se parte al levantar el brazo)
     blend_weights(arms, lambda co: {"Columna": 0.45 * clamp01((co.z - 1.33) / 0.08)})
@@ -952,7 +960,7 @@ def build_outfit(arm, mats):
     skin_torso(tee, arm)
     skin_arm(sleeves, arm, 0.0)
 
-    jeans = make_pants(arm, "Ropa_Jeans", mats["denim"], pants_table(0.112, 0.094, 0.110), {})
+    jeans = make_pants(arm, "Ropa_Jeans", mats["denim"], pants_table(0.116, 0.101, 0.112), {})
 
     # Integración con las animaciones: la tela sigue a lo que tiene debajo. El faldón de la camiseta toma los pesos de
     # los vaqueros (sube con el muslo al correr o agacharse y no lo deja asomar); el hombro de la camiseta se reparte
@@ -976,6 +984,27 @@ def build_outfit(arm, mats):
     cap.hide_set(True); cap.hide_render = True
     return [tee, sleeves, jeans, shoes, cap]
 
+# ---------------------------------------------------------------- cabeza algo mayor (estilo PS2)
+HEAD_GROW = 0.08                   # 2026-12-15 (guía visual): la cabeza un 8 % mayor, como en los juegos de PS2
+HEAD_PIVOT = Vector((0.0, 0.0, 1.58))   # la articulación Craneo: crece a su alrededor, sin moverla
+
+def grow_head(obs):
+    """Agranda todo lo que mueve Craneo (cabeza, orejas, peinados, gorros, gafas) según su peso en ese hueso, para que
+    lo que va a medias (la nuca de las trenzas, lo alto del cuello, las capuchas) haga la transición sin escalón."""
+    for ob in obs:
+        g = ob.vertex_groups.get("Craneo") if ob.type == 'MESH' else None
+        if g is None:
+            continue
+        ks = [ob.data.vertices] + ([kb.data for kb in ob.data.shape_keys.key_blocks] if ob.data.shape_keys else [])
+        for v in ob.data.vertices:
+            w = next((e.weight for e in v.groups if e.group == g.index), 0.0)
+            if w <= 0:
+                continue
+            k = 1.0 + HEAD_GROW * w
+            for data in ks:
+                d = data[v.index]
+                d.co = HEAD_PIVOT + (d.co - HEAD_PIVOT) * k
+
 # ---------------------------------------------------------------- todo
 def build():
     if bpy.context.object and bpy.context.object.mode != 'OBJECT':
@@ -997,6 +1026,7 @@ def build():
     jeans = bpy.data.objects["Ropa_Jeans"]
     outfit += build_wardrobe(arm, jeans, mats)
     # Bajo la ropa no se ven las piernas ni los pies (el torso sí: asoma por el cuello de pico).
+    grow_head([o for o in bpy.data.objects if o.type == 'MESH'])
     for ob in body:
         if ob.name in ("Cuerpo_Piernas", "Cuerpo_Pies"):
             ob.hide_set(True); ob.hide_render = True

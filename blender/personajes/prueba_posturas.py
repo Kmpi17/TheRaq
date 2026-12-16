@@ -26,8 +26,8 @@ def outside_set(inner, outer, tol=0.003):
             out.add(v.index)
     return out, len(bi.verts)
 
-PAIRS = [("Ropa_VaqueroBaggy", "Ropa_CamisetaXL"), ("Cuerpo_Brazos", "Ropa_CamisetaXL_Mangas"),
-         ("Cuerpo_Torso", "Ropa_CamisetaXL"), ("Cuerpo_Brazos", "Ropa_CamisetaXL")]
+PAIRS = [("Ropa_Jeans", "Ropa_Tee"), ("Cuerpo_Brazos", "Ropa_Tee_Mangas"),
+         ("Cuerpo_Torso", "Ropa_Tee"), ("Cuerpo_Brazos", "Ropa_Tee")]
 
 def rest_inside():
     reset(); bpy.context.view_layer.update()
@@ -35,7 +35,10 @@ def rest_inside():
     for a, b in PAIRS:
         out, n = outside_set(a, b)
         ob = bpy.data.objects[a]
-        hidden = {v.index for v in ob.data.vertices if a == "Ropa_VaqueroBaggy" and v.co.z < 0.66}
+        hidden = {v.index for v in ob.data.vertices if a == "Ropa_Jeans" and v.co.z < 0.66}
+        if a == "Cuerpo_Brazos":   # el antebrazo, por debajo de la boca de la manga, va a la vista: no cuenta
+            mouth = min(v.co.z for v in bpy.data.objects["Ropa_Tee_Mangas"].data.vertices)
+            hidden |= {v.index for v in ob.data.vertices if v.co.z < mouth}
         res[(a, b)] = set(range(n)) - out - hidden
     return res
 

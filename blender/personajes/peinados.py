@@ -40,33 +40,47 @@ def tex_dreads(name):
     tip = np.clip((v - 0.72) / 0.18, 0, 1)[..., None]
     return to_image(name, rgb * (1 - tip) + paint((0.42, 0.28, 0.14), shade) * tip)
 
+FACE_TEX = 512   # 2026-12-15 (guía visual): la cara, a 512 px; a 256 la boca y los ojos ocupaban pocos píxeles
+
 def tex_face_variant(name, variant):
+    global TEX
+    old, TEX = TEX, FACE_TEX
+    try:
+        return _tex_face_variant(name, variant)
+    finally:
+        TEX = old
+
+def _tex_face_variant(name, variant):
     """Cara pintada como las de la referencia (luz delante, cuencas, ojos pequeños, labios gruesos) en cuatro
     versiones; el cráneo, rapado (sombra de pelo), para que vaya bien con cualquier peinado o con la cabeza rapada."""
     rng = np.random.default_rng(100 + variant)
     u, v = grid()
     shade = 1.0 + blur_noise(16, 0.03) + noise(0.008)
     side = np.minimum(abs(u - 0.5), 1 - abs(u - 0.5)) / 0.5
-    shade -= 0.14 * np.clip(side - 0.25, 0, 1)
-    shade += 0.10 * gauss(u, v, 0.5, hv(1.765), 0.07, 0.03)
+    # 2026-12-15 (guía visual): más clara y con más contraste, como las caras de la referencia: luz pintada en la
+    # frente, la nariz y los pómulos; los lados y la nuca no se oscurecen tanto y bajo la mandíbula casi nada, para que
+    # el cuello (Tex_Piel) tenga el mismo tono que la cara.
+    shade += 0.04
+    shade -= 0.10 * np.clip(side - 0.25, 0, 1)
+    shade += 0.17 * gauss(u, v, 0.5, hv(1.765), 0.07, 0.03)
     for s in (-1, 1):
-        shade += 0.08 * gauss(u, v, 0.5 + s * 0.075, hv(1.682), 0.03, 0.02)
-    shade -= 0.18 * np.clip((hv(1.615) - v) / 0.12, 0, 1)
+        shade += 0.15 * gauss(u, v, 0.5 + s * 0.075, hv(1.682), 0.03, 0.02)
+    shade -= 0.07 * np.clip((hv(1.615) - v) / 0.12, 0, 1)
     rgb = paint(SKIN, shade)
 
     def put(mask, color, a=1.0):
         m = np.clip(mask, 0, 1)[..., None] * a
         rgb[:] = rgb * (1 - m) + np.asarray(color)[None, None, :] * m
 
-    eye_w = (0.020, 0.022, 0.019, 0.018)[variant]
-    eye_h = (0.0075, 0.0085, 0.0070, 0.0065)[variant]
+    eye_w = (0.023, 0.025, 0.022, 0.021)[variant]       # algo mayores: el blanco se lee a 10 m
+    eye_h = (0.0090, 0.0100, 0.0085, 0.0080)[variant]
     eye_u = (0.060, 0.058, 0.062, 0.060)[variant]
-    brow = (0.011, 0.008, 0.012, 0.010)[variant]
+    brow = (0.013, 0.010, 0.014, 0.012)[variant]        # cejas gruesas
     for s in (-1, 1):
         cu, cv = 0.5 + s * eye_u, hv(1.709)
         put(gauss(u, v, cu, cv, 0.032, 0.018), SKIN * 0.62, 0.6)
-        put(((u - cu) / eye_w) ** 2 + ((v - cv) / eye_h) ** 2 < 1, (0.74, 0.66, 0.58))
-        put(((u - cu) / 0.0085) ** 2 + ((v - cv) / 0.0085) ** 2 < 1, (0.10, 0.06, 0.04))
+        put(((u - cu) / eye_w) ** 2 + ((v - cv) / eye_h) ** 2 < 1, (0.88, 0.84, 0.78))
+        put(((u - cu) / 0.0095) ** 2 + ((v - cv) / 0.0095) ** 2 < 1, (0.10, 0.06, 0.04))
         put((abs(u - cu) < eye_w + 0.002) & (v > cv + 0.004) & (v < cv + 0.012), (0.08, 0.05, 0.04))
         tilt = (u - cu) * s
         bmask = (abs(u - cu) < 0.032) & (abs(v - (cv + 0.088 - 0.25 * tilt)) < brow)
@@ -74,21 +88,24 @@ def tex_face_variant(name, variant):
             bmask &= ~(abs(u - (cu + 0.010)) < 0.004)
         put(bmask, HAIR, 0.95)
         t = np.clip((v - hv(1.628)) / (hv(1.668) - hv(1.628)), 0, 1)
-        put((abs(u - (0.5 + s * (0.052 - 0.025 * t))) < 0.006) & (v > hv(1.628)) & (v < hv(1.668)), SKIN * 0.72, 0.4)
-    put(gauss(u, v, 0.5, hv(1.72), 0.012, 0.05), SKIN * 1.18, 0.5)
+        put((abs(u - (0.5 + s * (0.052 - 0.025 * t))) < 0.006) & (v > hv(1.628)) & (v < hv(1.668)), SKIN * 0.72, 0.2)
+    put(gauss(u, v, 0.5, hv(1.72), 0.012, 0.05), SKIN * 1.32, 0.7)     # caballete de la nariz con luz
+    put(gauss(u, v, 0.5, hv(1.668), 0.010, 0.008), SKIN * 1.30, 0.6)   # punta de la nariz
     put(gauss(u, v, 0.5, hv(1.656), 0.03, 0.010), SKIN * 0.55, 0.7)
     lip = (0.030, 0.028, 0.031, 0.029)[variant]
-    put(gauss(u, v, 0.5, hv(1.647), lip, 0.010), (0.30, 0.17, 0.13), 0.75)
-    put(gauss(u, v, 0.5, hv(1.636), lip - 0.004, 0.010), (0.40, 0.24, 0.18), 0.6)
-    put((abs(u - 0.5) < lip + 0.002) & (abs(v - hv(1.642)) < 0.0025), (0.12, 0.06, 0.05), 0.9)
+    # labios gruesos: el de arriba oscuro, el de abajo más claro con un brillo mate, y la raya de la boca
+    put(gauss(u, v, 0.5, hv(1.648), lip, 0.016) ** 0.7, (0.27, 0.15, 0.12), 0.85)
+    put(gauss(u, v, 0.5, hv(1.634), lip - 0.002, 0.016) ** 0.7, (0.42, 0.25, 0.19), 0.8)
+    put(gauss(u, v, 0.5, hv(1.631), lip * 0.5, 0.005), SKIN * 1.25, 0.35)
+    put((abs(u - 0.5) < lip + 0.002) & (abs(v - hv(1.642)) < 0.004), (0.11, 0.05, 0.04), 0.95)
     stubble = np.clip(0.3 + blur_noise(32, 0.1), 0, 1)
     # zona de la barba con bordes suaves (sin rectángulos): mejillas bajas, mandíbula y barbilla
-    beard_zone = np.clip((0.17 - np.abs(u - 0.5)) / 0.04, 0, 1) * np.clip((hv(1.668) - v) / 0.025, 0, 1)
+    beard_zone = np.clip((0.17 - np.abs(u - 0.5)) / 0.08, 0, 1) * np.clip((hv(1.668) - v) / 0.06, 0, 1)
     mouth = np.clip(1 - ((u - 0.5) / 0.036) ** 2 - ((v - hv(1.641)) / 0.012) ** 2, 0, 1)
     if variant == 0:                                   # bigote fino y perilla
         put(gauss(u, v, 0.5, hv(1.654), 0.035, 0.005), HAIR, 0.45)
         put(gauss(u, v, 0.5, hv(1.600), 0.028, 0.018), HAIR, 0.85)
-        put(beard_zone * stubble * (1 - mouth), HAIR, 0.4)
+        put(beard_zone * stubble * (1 - mouth), HAIR, 0.22)   # sombra de barba suave (no un bloque)
     elif variant == 1:                                 # afeitado
         put(beard_zone * stubble * (1 - mouth), HAIR, 0.15)
     elif variant == 2:                                 # barba corta cerrada
