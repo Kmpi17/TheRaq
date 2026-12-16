@@ -40,6 +40,13 @@ El fallo: los de dentro usaban la percepción de calle (encararse → ir hacia t
 - **Tiros o alarma**: corren a la escalera. El que tiene el peligro a menos de 2.5 m o en medio del camino se agacha y se queda hasta que pasa.
 - **Durante la alarma no llega nadie**; tampoco con el piso saqueado, rehaciéndose o sin vendedor.
 
+## Le sacan de su coche (2026-12-16, `NpcBrain.PullFromCar`)
+El jugador asalta un coche del tráfico y saca al conductor a tirones. El conductor cae fuera (`Knocked`, sin daño) y, al levantarse:
+- si se atreve (`CanFightPlayer` provocado: agresivos y seguros de sí, o armado), va a por el jugador;
+- si no, huye y puede llamar a la policía (`Witness(Crime.CarTheft)`).
+
+En territorio de una banda, uno de cada cinco conductores es de ella (la mitad, armados): ahí el asalto puede acabar a tiros.
+
 ## Peatones y coches (`NpcBrain.Vehicles.cs`, `NpcMath.Evade`)
 Antes, a 110 km/h reaccionaban a 40 m (horizonte fijo de 1.3 s). Ahora se mira la trayectoria (`NpcMath.CarApproach`: tiempo al punto más cercano y a cuánto pasa), la distancia (nada a más de 28 m), un tiempo de reacción por persona (0.12–0.4 s) y si hay algo sólido entre medias:
 - pasa a más de 2.6 m → nada; pasa cerca sin dar → se echa atrás si ya está encima;

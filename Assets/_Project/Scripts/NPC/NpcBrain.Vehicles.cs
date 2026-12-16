@@ -190,11 +190,49 @@ namespace GTAChiraq
             stateUntil = now;
             if (!agent.enabled) return; // fuera de la malla: se queda quieto hasta que la población lo quite
 
+            // Le han sacado de su coche: los que se atreven (CanFightPlayer, provocado) van a por el jugador a puñetazos
+            // (o con lo que lleven); los demás huyen y llaman a la policía.
+            if (carjacked)
+            {
+                carjacked = false;
+                if (playerHealth && knockSource && player && knockSource.transform == player && CanFightPlayer(provoked: true))
+                    Engage(playerHealth);
+                else
+                {
+                    Flee(knockFrom);
+                    Witness(Crime.CarTheft, knockFrom, null);
+                }
+                return;
+            }
+
             // Levantado: los civiles huyen del coche; los de una banda a los que el jugador ha ido a atropellar van a por él.
             bool angry = Role == NpcRole.Gang && knockSource && player && knockSource.transform == player && (Armed || Morale > 0.5f);
             if (angry && playerHealth) Engage(playerHealth);
             else if (Role == NpcRole.Police && knockSource) Engage(playerHealth);
             else Flee(knockFrom);
+        }
+
+        bool carjacked;
+
+        /// <summary>Le acaban de sacar a tirones de su coche (<see cref="VehicleEntry"/>): cae junto al coche y se levanta.</summary>
+        public bool Carjacked => carjacked;
+
+        /// <summary>
+        /// El jugador (<paramref name="by"/>) le saca a tirones del asiento de <paramref name="car"/> y le tira al suelo con
+        /// <paramref name="velocity"/>. Sin daño. Al levantarse se encara con él o huye y llama a la policía (GetUp).
+        /// </summary>
+        public void PullFromCar(VehicleController car, Vector3 velocity, GameObject by)
+        {
+            if (Current == State.Dead) return;
+            FindPlayer();
+            knockSource = by;
+            knockFrom = car ? car.transform.position : transform.position;
+            lastHitByPlayer = by && player && by.transform == player;
+            if (Role == NpcRole.Gang && lastHitByPlayer) Grudge = true;
+            carjacked = true;
+            ActionClip = null;
+            IgnoreCar(car);
+            StartKnock(velocity, 0f, dive: false);
         }
 
         /// <summary>Un golpe que le tumba (el tercero del bate): sale un poco despedido, cae y se levanta.</summary>

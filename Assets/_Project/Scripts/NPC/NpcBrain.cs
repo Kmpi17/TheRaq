@@ -147,6 +147,7 @@ namespace GTAChiraq
             skill = Random.Range(0f, 1f);
             Personality = PersonalityMath.Roll(role, raider, Random.value); // NpcBrain.Threat.cs
             ClearThreat();
+            carjacked = false;
             InitFight();
             nextThink = Time.time + Random.Range(0f, ThinkInterval);
             agent.speed = Role == NpcRole.Gang ? walkSpeed * 0.9f : walkSpeed * Random.Range(0.9f, 1.15f);

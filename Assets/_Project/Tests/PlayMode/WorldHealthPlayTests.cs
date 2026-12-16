@@ -79,7 +79,7 @@ namespace GTAChiraq.Tests
 
             // Los coches aparcados al empezar: luego se mira si se han movido solos o volcado.
             foreach (var v in Object.FindObjectsByType<VehicleController>(FindObjectsSortMode.None))
-                if (!v.GetComponent<PoliceCar>()) parkedStart[v] = v.transform.position;
+                if (!v.GetComponent<PoliceCar>() && !v.GetComponent<TrafficCar>()) parkedStart[v] = v.transform.position; // los del tráfico circulan
 
             var timing = new StringBuilder();
             foreach (var (name, pos, hour) in Spots)

@@ -201,7 +201,7 @@ namespace GTAChiraq
         {
             foreach (var v in VehicleController.All)
             {
-                if (!v || v.HasDriver || v.AutoDriving || v.GetComponent<PoliceCar>() || v.GetComponent<GangCar>()) continue;
+                if (!v || v.HasDriver || v.AutoDriving || v.GetComponent<PoliceCar>() || v.GetComponent<GangCar>() || v.GetComponent<TrafficCar>()) continue;
                 return v;
             }
             return null;
@@ -455,6 +455,22 @@ namespace GTAChiraq
         }
 
         bool policeTactical;
+
+        /// <summary>Probabilidad de que el conductor que se saca de un coche en territorio de una banda sea de ella.</summary>
+        const double GangDriverChance = 0.2, ArmedGangDriverChance = 0.5;
+
+        /// <summary>
+        /// El conductor de un coche del tráfico que asalta el jugador, de pie en <paramref name="position"/>: un civil o,
+        /// a veces en territorio de una banda, uno de los suyos (armado o no). Null si no hay plantilla.
+        /// </summary>
+        public NpcBrain SpawnDriver(Vector3 position, float yaw)
+        {
+            var territory = FactionCatalog.TerritoryAt(position);
+            bool gang = territory != Faction.None && rng.NextDouble() < GangDriverChance;
+            return gang
+                ? Spawn(territory, NpcRole.Gang, rng.NextDouble() < ArmedGangDriverChance, position, false, default, yaw)
+                : Spawn(Faction.None, NpcRole.Civilian, false, position, false, default, yaw);
+        }
 
         /// <summary>Un agente que baja de su patrulla (<see cref="PoliceCar"/>): uniforme (o de paisano con chaleco, la unidad táctica) y chaleco antibalas.</summary>
         public NpcBrain SpawnPolice(Vector3 position, float yaw, PoliceCar car, bool tactical)

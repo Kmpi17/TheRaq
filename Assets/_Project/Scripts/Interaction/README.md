@@ -31,6 +31,14 @@ Va en el **jugador**. Sube y baja de los coches con `Interact` (F) por la **puer
 
 `static FindNearest(from, candidates, range)`: el coche libre más cercano (pura). `followCamera` se busca con `FindAnyObjectByType<ThirdPersonCamera>()` si no está asignada.
 
+### Asaltar un coche del tráfico (2026-12-16)
+- `NearbyTraffic`: el coche del tráfico que se puede asaltar más cercano (`TrafficCar.CanBeJacked`, `FindJackable`), si está más cerca que cualquier coche libre. El HUD avisa: «F: sacar al conductor y robar el coche».
+- F o `Carjack(car)`: `TrafficCar.Hijack()` lo para y lo deja como coche conducible; luego la secuencia de siempre con una fase más entre `Open` y `StepIn`:
+  - **`PullOut`** (`PullOutSeconds` 0.95 s): se echa hacia el hueco con las dos manos al cuello de la ropa del conductor (`HandGoal`) y, en `GrabAt`, lo saca: `NpcPopulation.SpawnDriver` (un civil o, en territorio de una banda, a veces uno de los suyos, armado o no) y `NpcBrain.PullFromCar` lo tiran fuera y atrás (`ThrowOut`, `ThrowBack`, `ThrowUp`). Las manos siguen su pecho un momento y el cuerpo hace el mismo tirón que al abrir la puerta (`Car Door Pull`).
+  - El tirón avisa a `NpcAlerts.Hit` y a `WantedSystem.CarTheftAt`: los agentes que lo ven lo denuncian y los civiles que lo ven pueden llamar.
+- Si se corta antes de sacarlo (no hay sitio, muere, abre un menú), el conductor se baja solo (`ReleaseDriver`, con su puerta) y huye.
+- `LastJackedDriver`: el último conductor sacado (para los tests).
+
 ### Limitaciones
 - Solo se sube por la puerta del conductor (no hay pasajeros ni se pasa por el asiento del copiloto).
 - La puerta abierta no choca con nada: si el coche está pegado a una pared, la hoja la atraviesa (el jugador no: si no cabe, no sube).

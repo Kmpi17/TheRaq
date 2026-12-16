@@ -35,7 +35,7 @@ namespace GTAChiraq.Tests
             // Un aparcado de la escena (con su CarDoor y su puerta), abierto, mirando a +Z, con el suelo a ras de la plataforma.
             CarDoor source = null;
             foreach (var d in Object.FindObjectsByType<CarDoor>(FindObjectsSortMode.None))
-                if (d.HasLeaf && d.GetComponent<VehicleLock>()) { source = d; break; }
+                if (d.HasLeaf && d.GetComponent<VehicleLock>() && !d.GetComponent<TrafficCar>()) { source = d; break; } // aparcado, no del tráfico
             Assert.IsNotNull(source, "Ningún coche de la escena tiene puerta del conductor (CarDoor con hoja).");
             var carGo = Object.Instantiate(source.gameObject);
             carGo.transform.SetPositionAndRotation(Origin, Quaternion.identity);

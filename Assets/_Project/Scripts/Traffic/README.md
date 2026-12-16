@@ -28,9 +28,19 @@ El coche mira en la dirección del carril con su inclinación: en las rampas de 
 
 Las ruedas giran con la velocidad. El autobús lleva `route` (nodos en bucle) y `stops` (paradas en el carril): no elige al azar y espera `stopSeconds` en cada parada.
 
+## Asaltar un coche (2026-12-16)
+Los turismos del tráfico salen de `MakeJackableTrafficVehicle` (generador): son coches conducibles de `MakeDrivable` (puerta `CarDoor`, ruedas de física, colliders del modelo) con el `VehicleController` y los WheelColliders **apagados**, una `VehicleLock` abierta y el `TrafficCar` encima, que los lleva cinemáticos por los carriles. Como el origen de un coche conducible está a la altura de las ruedas de física, el `TrafficCar` lo sube `rideHeight` sobre el carril.
+- `CanBeJacked`: turismo (no el autobús), en el tráfico y a menos de `JackMaxSpeed` (2.5 m/s): parado en un semáforo, en un STOP, en una cola o porque el jugador se le ha puesto delante.
+- `Hijack()`: se para en seco, se apaga el `TrafficCar` (sale del cruce si estaba girando), se enciende el `VehicleController` aparcado (`ParkNow`) y la cerradura queda **robada** (una patrulla puede reconocerlo). Desde ahí es un coche conducible más.
+- El jugador saca al conductor con `VehicleEntry` (F; fase `PullOut`): ver `Scripts/Interaction/README.md`.
+- `ReturnToTraffic()`: un asaltado aparcado, sin conductor y sin daños vuelve a la reserva; lo llama `TrafficPopulation` cuando está lejos y no se ve.
+- `TrafficCar.Active`: los activos, para buscar el más cercano.
+- Los avisos de choque llegan también a componentes apagados: `TrafficCar` y `VehicleController` los ignoran cuando no son ellos los que llevan el coche.
+- Test: `Tests/PlayMode/CarjackPlayTests.cs`. Un coche lanzado no se puede asaltar; uno parado se asalta, el conductor cae fuera, el coche anda y el conductor huye o se encara.
+
 ## `TrafficPopulation`
 Mantiene activos `maxCars` × `TrafficMath.Density(hora)` coches de una reserva ya construida (desactivados). Cada 0.4 s:
-- quita los que están a más de 235 m y no se ven, y los atascados o embestidos más de 25 s sin que se vean;
+- no cuenta los asaltados (`Hijacked`, devueltos a la reserva con `ReturnToTraffic` cuando están lejos y no se ven); quita los que están a más de 235 m y no se ven, y los atascados o embestidos más de 25 s sin que se vean;
 - saca hasta dos nuevos en carriles a 70–190 m del jugador, fuera de la vista (o a más de 150 m) y a más de 14 m de otro coche; nunca en tramos de menos de 40 m ni en los últimos 30 m antes de un cruce. Al empezar los saca todos de golpe, desde 20 m.
 
 ## `TrafficMath` (lógica pura)
@@ -38,6 +48,6 @@ Mantiene activos `maxCars` × `TrafficMath.Density(hora)` coches de una reserva 
 
 **Limitaciones:**
 - No adelantan ni cambian de carril, y los cruces sin semáforo no se reparten el paso (solo el `SphereCast`), así que en un STOP puede llegar alguien por la calle con preferencia mientras otro cruza.
-- No se pueden robar en marcha: los coches del tráfico no llevan `VehicleController`.
+- Solo se asaltan parados o casi (`JackMaxSpeed`): no se puede saltar a un coche en marcha. El conductor no se ve dentro (los cristales son opacos): sale de la reserva de NPC al sacarlo.
 - La diagonal del barrio norte (S HALDANE AVE) no está en la red, porque no es un rectángulo.
 - Al llegar a la salida del borde oeste desaparecen de golpe (se ve si el jugador está allí).

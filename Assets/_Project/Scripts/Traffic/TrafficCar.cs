@@ -11,6 +11,11 @@ namespace GTAChiraq
     /// cerrados (<see cref="LevelCrossing"/>) para antes de la vía.
     /// Es cinemático: no lo mueve la física. Lo saca y lo quita <see cref="TrafficPopulation"/>; el autobús lleva una
     /// ruta fija (<see cref="route"/>) y para en sus paradas.
+    /// Robar el coche (2026-12-16): los turismos llevan también su <see cref="VehicleController"/> (apagado, con las ruedas
+    /// de física apagadas). Parado o casi, el jugador lo puede asaltar (<see cref="Hijack"/>): el coche se queda quieto,
+    /// deja el tráfico y pasa a ser un coche conducible más, sin cerradura y marcado como robado; al conductor lo saca a
+    /// tirones <see cref="VehicleEntry"/>. Si luego se queda aparcado lejos y sin daños, vuelve a la reserva del tráfico
+    /// (<see cref="ReturnToTraffic"/>).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class TrafficCar : MonoBehaviour
@@ -26,6 +31,13 @@ namespace GTAChiraq
         [SerializeField] Vector3[] stops = new Vector3[0];
         [SerializeField] float stopSeconds = 8f;
         [SerializeField] TrafficNetwork network;
+        [Tooltip("Altura del origen del coche sobre el carril (los que se pueden robar tienen el origen a la altura de las ruedas de física).")]
+        [SerializeField] float rideHeight;
+
+        /// <summary>Velocidad por debajo de la cual se puede asaltar (parado en un semáforo, en un STOP o en un atasco).</summary>
+        public const float JackMaxSpeed = 2.5f;
+        /// <summary>Los coches del tráfico activos (para buscar el más cercano sin recorrer la escena).</summary>
+        public static readonly System.Collections.Generic.List<TrafficCar> Active = new();
 
         const float TurnSpeed = 5f, StopLine = 0.8f, MinGap = 2.2f, ProbeRadius = 0.85f;
         static readonly int ObstacleMask = (1 << GameLayers.Vehicle) | (1 << GameLayers.Npc) | (1 << GameLayers.IgnoreRaycast);
@@ -55,10 +67,15 @@ namespace GTAChiraq
         public string DebugState => $"giro={turning} comprometido={committed} sujeto={holding} ámbar={amberGo} v={speed:F1}";
         public float Speed => speed;
         public float BlockedSeconds => blockedTimer;
+        /// <summary>Lo ha asaltado el jugador: ya no es del tráfico, es un coche conducible (hasta que vuelva a la reserva).</summary>
+        public bool Hijacked { get; private set; }
+        /// <summary>Se puede asaltar ahora: turismo del tráfico, conducible y parado o casi.</summary>
+        public bool CanBeJacked => enabled && !Hijacked && !IsBus && lane != null && speed < JackMaxSpeed && TryGetComponent(out VehicleController _);
 
         public void Configure(TrafficNetwork net, float carLength, float driverTemper, Transform[] wheelTransforms, float radius,
-            Renderer[] hazardLights = null, int[] fixedRoute = null, Vector3[] routeStops = null)
+            Renderer[] hazardLights = null, int[] fixedRoute = null, Vector3[] routeStops = null, float originHeight = 0f)
         {
+            rideHeight = originHeight;
             network = net;
             length = carLength;
             temper = driverTemper;
@@ -125,7 +142,7 @@ namespace GTAChiraq
                 if (routeIndex < 0) routeIndex = 0;
             }
             BeginLane();
-            var p = lane.Evaluate(s, out var tangent);
+            var p = lane.Evaluate(s, out var tangent) + Vector3.up * rideHeight;
             transform.SetPositionAndRotation(p, Quaternion.LookRotation(tangent));
             if (body) { body.position = p; body.rotation = transform.rotation; }
         }
@@ -140,13 +157,53 @@ namespace GTAChiraq
 
         void OnEnable()
         {
+            Active.Add(this);
             if (lane == null && IsBus && network) PlaceOnRoute();
         }
 
         void OnDisable()
         {
+            Active.Remove(this);
             if (turning && lane != null) network.Leave(lane.Data.To);
             turning = false;
+        }
+
+        /// <summary>
+        /// El jugador lo asalta: se para en seco, deja el tráfico y pasa a ser un coche conducible normal (aparcado, sin
+        /// cerradura y robado). Devuelve ese coche, o null si ahora no se puede (<see cref="CanBeJacked"/>).
+        /// </summary>
+        public VehicleController Hijack()
+        {
+            if (!CanBeJacked) return null;
+            var vehicle = GetComponent<VehicleController>();
+            Hijacked = true;
+            speed = 0f;
+            SetHazards(false);
+            if (engine) engine.Stop();
+            enabled = false; // deja el cruce si estaba girando (OnDisable)
+            vehicle.enabled = true;
+            vehicle.ParkNow();
+            if (TryGetComponent(out VehicleLock carLock)) carLock.Stolen = true;
+            return vehicle;
+        }
+
+        /// <summary>
+        /// Vuelve a la reserva del tráfico (apagado) un coche asaltado que ya nadie usa: aparcado y sin daños. Devuelve si
+        /// ha vuelto. Lo llama <see cref="TrafficPopulation"/> cuando está lejos y no se ve.
+        /// </summary>
+        public bool ReturnToTraffic()
+        {
+            if (!Hijacked || !TryGetComponent(out VehicleController vehicle)) return false;
+            if (vehicle.HasDriver || vehicle.AutoDriving || !vehicle.Parked) return false;
+            if (TryGetComponent(out CarDamage damage) && damage.Damage > 0.02f) return false;
+            vehicle.enabled = false;
+            if (TryGetComponent(out VehicleLock carLock)) carLock.Stolen = false;
+            Hijacked = false;
+            lane = null;
+            body.interpolation = RigidbodyInterpolation.Interpolate; // aparcado lo había quitado
+            gameObject.SetActive(false);
+            enabled = true;
+            return true;
         }
 
         void BeginLane()
@@ -364,7 +421,7 @@ namespace GTAChiraq
             else position = lane.Evaluate(s, out tangent);
             // Las rampas de la autopista este tienen pendiente: el coche se inclina con ella (en llano, y no cambia).
             if (tangent.sqrMagnitude < 1e-6f) tangent = transform.forward;
-            body.MovePosition(position);
+            body.MovePosition(position + Vector3.up * rideHeight);
             body.MoveRotation(Quaternion.LookRotation(tangent.normalized));
         }
 
@@ -378,7 +435,8 @@ namespace GTAChiraq
 
         void OnCollisionEnter(Collision collision)
         {
-            if (wrecked || IsBus) return;
+            // Los avisos de choque llegan también con el componente apagado (asaltado: ya lo lleva VehicleController).
+            if (!enabled || wrecked || IsBus) return;
             var other = collision.rigidbody;
             if (other && !other.isKinematic && collision.relativeVelocity.magnitude > 5f)
             {

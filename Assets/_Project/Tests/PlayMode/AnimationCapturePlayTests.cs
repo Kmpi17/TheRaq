@@ -274,7 +274,7 @@ namespace GTAChiraq.Tests
         {
             CarDoor source = null;
             foreach (var d in Object.FindObjectsByType<CarDoor>(FindObjectsSortMode.None))
-                if (d.HasLeaf && d.GetComponent<VehicleLock>() && (!source || string.CompareOrdinal(d.transform.position.ToString(), source.transform.position.ToString()) < 0))
+                if (d.HasLeaf && d.GetComponent<VehicleLock>() && !d.GetComponent<TrafficCar>() && (!source || string.CompareOrdinal(d.transform.position.ToString(), source.transform.position.ToString()) < 0))
                     source = d;
             GameObject root;
             if (source)

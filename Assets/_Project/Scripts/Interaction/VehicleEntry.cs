@@ -14,6 +14,10 @@ namespace GTAChiraq
     /// Todas las posiciones salen del coche en cada fotograma: el cuerpo nunca flota ni salta. Mientras conduce, el jugador
     /// va emparentado al coche con su control y sus renderers apagados. <see cref="EnterVehicle"/>/<see cref="ExitVehicle"/>
     /// a secas son instantáneos (tests y misiones).
+    /// Asaltar un coche del tráfico (2026-12-16): con un coche del tráfico parado o casi al alcance (<see cref="NearbyTraffic"/>),
+    /// F lo para (<see cref="TrafficCar.Hijack"/>), va a la puerta, la abre y saca al conductor a tirones
+    /// (<see cref="Stage.PullOut"/>: <see cref="NpcPopulation.SpawnDriver"/> y <see cref="NpcBrain.PullFromCar"/>), que cae al
+    /// suelo; luego sube como siempre. Los que lo ven pueden llamar a la policía (<see cref="WantedSystem.CarTheftAt"/>).
     /// </summary>
     public sealed class VehicleEntry : MonoBehaviour
     {
@@ -29,6 +33,10 @@ namespace GTAChiraq
         public bool IsDriving => CurrentVehicle != null;
         /// <summary>Coche libre al alcance (para el aviso del HUD), o null.</summary>
         public VehicleController Nearby { get; private set; }
+        /// <summary>Coche del tráfico que se puede asaltar al alcance (más cerca que cualquier coche libre), o null.</summary>
+        public TrafficCar NearbyTraffic { get; private set; }
+        /// <summary>El conductor que acaba de sacar del último coche asaltado (para los tests), o null.</summary>
+        public NpcBrain LastJackedDriver { get; private set; }
 
         // ---------- Etapas ----------
 
@@ -42,6 +50,8 @@ namespace GTAChiraq
             Force,
             /// <summary>Tira del tirador y abre dando un paso atrás.</summary>
             Open,
+            /// <summary>Coche asaltado: mete las manos, saca al conductor a tirones y lo tira al suelo.</summary>
+            PullOut,
             /// <summary>Se mete en el hueco de la puerta abierta.</summary>
             StepIn,
             /// <summary>Se sienta girando hacia el volante.</summary>
@@ -61,7 +71,7 @@ namespace GTAChiraq
         }
 
         // Duraciones (s). El total para subir sin forzar es ~2 s más lo que ande; para bajar, ~1.9 s.
-        public const float OpenSeconds = 0.7f, StepInSeconds = 0.35f, SitSeconds = 0.7f, CloseSeconds = 0.45f;
+        public const float OpenSeconds = 0.7f, PullOutSeconds = 0.95f, StepInSeconds = 0.35f, SitSeconds = 0.7f, CloseSeconds = 0.45f;
         public const float ExitOpenSeconds = 0.45f, ExitOutSeconds = 0.7f, ExitStepSeconds = 0.35f, ExitCloseSeconds = 0.45f;
         const float WalkSpeed = 2.3f;
 
@@ -71,6 +81,10 @@ namespace GTAChiraq
         CarDoor door;
         VehicleLock forcing;
         bool wantsForce;
+        // Asalto: el conductor sigue dentro hasta PullOut (los cristales no dejan verlo: sale entonces de la reserva de NPC).
+        bool jacking, driverOut;
+        // Cuándo se agarra al conductor dentro de PullOut, y con qué fuerza se le tira (m/s hacia fuera, atrás y arriba).
+        const float GrabAt = 0.32f, ThrowOut = 2.6f, ThrowBack = 1.1f, ThrowUp = 1.3f;
         readonly List<Vector3> path = new();
         int pathIndex;
         float bestDist, bestAt, approachStart;
@@ -90,7 +104,7 @@ namespace GTAChiraq
         public bool Aligning => stage == Stage.Approach && wantsForce;
         public float ForceProgress => forcing ? forcing.Progress : 0f;
         /// <summary>Subiendo (de abrir a cerrar), antes de tener el volante.</summary>
-        public bool Entering => stage is Stage.Open or Stage.StepIn or Stage.Sit or Stage.Close;
+        public bool Entering => stage is Stage.Open or Stage.PullOut or Stage.StepIn or Stage.Sit or Stage.Close;
         /// <summary>La cerradura del coche que se fuerza, y hacia fuera de la chapa (para el animador y los tests).</summary>
         public Vector3 ForceHandle => door ? door.LockWorld : transform.position;
         public Vector3 ForceNormal => door ? door.Outward : -transform.forward;
@@ -129,6 +143,7 @@ namespace GTAChiraq
             }
 
             Nearby = null;
+            NearbyTraffic = null;
             if (GameUi.MenuOpen) return;
             if (IsDriving)
             {
@@ -142,9 +157,57 @@ namespace GTAChiraq
             if (MenuInteractable.LastClosedFrame == Time.frameCount) return;
 
             Nearby = FindNearest(transform.position, VehicleController.All, enterRange);
-            if (!Nearby || !actions.Interact.WasPressedThisFrame()) return;
+            NearbyTraffic = FindJackable(transform.position, TrafficCar.Active, enterRange);
+            // El más cercano de los dos.
+            if (Nearby && NearbyTraffic)
+            {
+                if ((NearbyTraffic.transform.position - transform.position).sqrMagnitude < (Nearby.transform.position - transform.position).sqrMagnitude)
+                    Nearby = null;
+                else NearbyTraffic = null;
+            }
+            if (!actions.Interact.WasPressedThisFrame()) return;
+            if (NearbyTraffic)
+            {
+                Carjack(NearbyTraffic);
+                return;
+            }
+            if (!Nearby) return;
             bool locked = Nearby.TryGetComponent(out VehicleLock carLock) && carLock.Locked;
             BeginBoarding(Nearby, locked ? carLock : null);
+        }
+
+        /// <summary>Coche del tráfico que se puede asaltar más cercano dentro de <paramref name="range"/>, o null.</summary>
+        public static TrafficCar FindJackable(Vector3 from, IEnumerable<TrafficCar> candidates, float range)
+        {
+            TrafficCar best = null;
+            float bestSqr = range * range;
+            foreach (var car in candidates)
+            {
+                if (!car || !car.CanBeJacked) continue;
+                float sqr = (car.transform.position - from).sqrMagnitude;
+                if (sqr <= bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = car;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Asalta <paramref name="car"/> con la secuencia entera, como con F: lo para, va a la puerta, saca al conductor y
+        /// sube. False si ahora no se puede (va deprisa, es el autobús, ya está subiendo a otro...).
+        /// </summary>
+        public bool Carjack(TrafficCar car)
+        {
+            if (!car || IsDriving || Boarding || !car.CanBeJacked) return false;
+            var vehicle = car.Hijack();
+            if (!vehicle) return false;
+            jacking = true;
+            driverOut = false;
+            LastJackedDriver = null;
+            BeginBoarding(vehicle, null);
+            return true;
         }
 
         /// <summary>Vehículo libre más cercano dentro de <paramref name="range"/>, o null.</summary>
@@ -266,6 +329,23 @@ namespace GTAChiraq
                         door.Open01 = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u * OpenSeconds - 0.12f) / 0.5f));
                         if (u >= 1f)
                         {
+                            moveFrom = transform.position;
+                            SetStage(jacking ? Stage.PullOut : Stage.StepIn, jacking ? PullOutSeconds : StepInSeconds);
+                        }
+                        break;
+                    }
+
+                case Stage.PullOut:
+                    {
+                        // Se echa hacia el hueco y mete las manos; agarra al conductor, lo saca de un tirón echándose atrás
+                        // y lo tira al suelo; vuelve fuera del barrido de la puerta para meterse.
+                        float lean = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / GrabAt)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((u - GrabAt) / 0.35f)));
+                        var pos = Vector3.Lerp(door.StandAside, OpeningSpot(), 0.45f * lean);
+                        Glide(pos, Face(door.SeatHip - pos), 720f, walking: true);
+                        if (!driverOut && u >= GrabAt) ThrowDriverOut();
+                        if (u >= 1f)
+                        {
+                            jacking = false;
                             moveFrom = transform.position;
                             SetStage(Stage.StepIn, StepInSeconds);
                         }
@@ -457,6 +537,9 @@ namespace GTAChiraq
         void Abort()
         {
             if (forcing) forcing.ResetForce();
+            // Asalto a medias: el conductor se baja solo y sale corriendo.
+            if (jacking && !driverOut && target) ReleaseDriver();
+            jacking = false;
             bool inside = transform.parent && target && transform.parent == target.transform;
             if (inside)
             {
@@ -485,6 +568,41 @@ namespace GTAChiraq
                     movement.SetPlanarVelocity(Vector3.zero);
                 }
             }
+        }
+
+        // ---------- Asalto ----------
+
+        /// <summary>Saca al conductor del asiento a tirones y lo tira al suelo, fuera de la puerta (PullOut).</summary>
+        void ThrowDriverOut()
+        {
+            driverOut = true;
+            var driver = SpawnDriver(door.StandInOpening + door.Outward * 0.1f, Face(door.Outward));
+            if (driver)
+            {
+                var velocity = door.Outward * ThrowOut - door.Forward * ThrowBack + Vector3.up * ThrowUp;
+                driver.PullFromCar(target, velocity, gameObject);
+                NpcAlerts.Hit(door.StandInOpening + Vector3.up, gameObject, driver.gameObject);
+            }
+            if (WantedSystem.Instance) WantedSystem.Instance.CarTheftAt(target.transform.position);
+        }
+
+        /// <summary>El asalto se ha cortado antes de sacarlo: el conductor se baja solo (con su puerta) y huye.</summary>
+        void ReleaseDriver()
+        {
+            driverOut = true;
+            var driver = SpawnDriver(door ? door.StandToClose : target.ExitPoint.position, Face(door ? door.Outward : target.transform.right));
+            if (door && door.Open01 <= 0f) door.Pulse();
+            if (driver) NpcAlerts.Hit(driver.transform.position + Vector3.up, gameObject, driver.gameObject);
+            if (WantedSystem.Instance) WantedSystem.Instance.CarTheftAt(target.transform.position);
+        }
+
+        NpcBrain SpawnDriver(Vector3 at, Quaternion facing)
+        {
+            var population = NpcPopulation.Instance;
+            var driver = population ? population.SpawnDriver(at, facing.eulerAngles.y) : null;
+            if (driver) driver.transform.SetPositionAndRotation(at, facing); // Spawn lo lleva a la malla; aquí va junto a la puerta
+            LastJackedDriver = driver;
+            return driver;
         }
 
         // ---------- Bajar ----------
@@ -629,6 +747,18 @@ namespace GTAChiraq
                     if (hand != 0 || u > 0.75f) return false;
                     wrist = door.HandleWorld + door.Outward * 0.07f;
                     return true;
+                case Stage.PullOut:
+                    {
+                        // Las dos manos dentro, al cuello de la ropa del conductor; agarrado, siguen su pecho mientras sale.
+                        if (u > GrabAt + 0.3f) return false;
+                        var collar = door.SeatHip + Vector3.up * 0.45f + n * 0.05f + door.Right * (hand == 0 ? -0.12f : 0.12f);
+                        var driver = LastJackedDriver;
+                        if (driver && u > GrabAt)
+                            collar = Vector3.Lerp(collar, driver.transform.position + Vector3.up * 1.1f + door.Right * (hand == 0 ? -0.15f : 0.15f),
+                                Mathf.Clamp01((u - GrabAt) / 0.15f));
+                        wrist = collar;
+                        return true;
+                    }
                 case Stage.Sit:
                     // Se agarra al marco del techo con la izquierda al sentarse.
                     if (hand != 0 || u > 0.7f) return false;

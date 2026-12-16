@@ -202,11 +202,10 @@ namespace GTAChiraq.Editor
             for (int i = 0; i < pool.Length; i++)
             {
                 var style = styles[rng.Next(styles.Length)];
-                var spec = Spec(style);
                 var model = CarModel(carsRoot, $"CocheTrafico_{i}", Vector3.zero, 0f, style, carBodyPaints[rng.Next(carBodyPaints.Length)], rng,
-                    weathered: rng.NextDouble() < 0.5, lightsOn: true, collider: false);
-                pool[i] = MakeTrafficVehicle(model, network, spec.Length, spec.Width, spec.Roof, spec.WheelRadius, Range(rng, 0.85f, 1.1f), hazardMat);
-                model.gameObject.SetActive(false);
+                    weathered: rng.NextDouble() < 0.5, lightsOn: true, collider: true);
+                pool[i] = MakeJackableTrafficVehicle(model, style, $"CocheTrafico_{i}", carsRoot, network, Range(rng, 0.85f, 1.1f), hazardMat);
+                pool[i].gameObject.SetActive(false);
             }
             var population = root.gameObject.AddComponent<TrafficPopulation>();
             population.Configure(network, pool, TrafficMaxCars);
@@ -227,12 +226,8 @@ namespace GTAChiraq.Editor
             return best;
         }
 
-        /// <summary>
-        /// Convierte un modelo en coche del tráfico: capa de vehículos, caja de colisión, cuerpo cinemático, ruedas que
-        /// giran e intermitentes (apagados) en las cuatro esquinas.
-        /// </summary>
-        static TrafficCar MakeTrafficVehicle(Transform model, TrafficNetwork network, float length, float width, float height, float wheelRadius,
-            float temper, Material hazardMat, int[] route = null, Vector3[] stops = null)
+        /// <summary>Intermitentes (apagados) en las cuatro esquinas de un modelo con el suelo en y = 0.</summary>
+        static Renderer[] HazardLights(Transform model, float length, float width, Material hazardMat)
         {
             var hazards = new List<Renderer>();
             foreach (float z in new[] { -1f, 1f })
@@ -243,6 +238,40 @@ namespace GTAChiraq.Editor
                 r.enabled = false;
                 hazards.Add(r);
             }
+            return hazards.ToArray();
+        }
+
+        /// <summary>
+        /// Turismo del tráfico que el jugador puede asaltar (2026-12-16): un coche conducible de <see cref="MakeDrivable"/>
+        /// (puerta, ruedas de física, colliders del modelo) con su <see cref="VehicleController"/> y sus WheelColliders
+        /// apagados, una cerradura abierta (para marcarlo robado) y el <see cref="TrafficCar"/> que lo lleva por los carriles
+        /// mientras no lo asalten. El origen queda a la altura de las ruedas de física: el TrafficCar lo sube eso.
+        /// </summary>
+        static TrafficCar MakeJackableTrafficVehicle(Transform model, CarStyle style, string name, Transform parent, TrafficNetwork network,
+            float temper, Material hazardMat)
+        {
+            var spec = Spec(style);
+            var hazards = HazardLights(model, spec.Length, spec.Width, hazardMat);
+            var car = MakeDrivable(model, style, name, parent);
+            car.GetComponent<VehicleController>().enabled = false;
+            foreach (var wc in car.GetComponentsInChildren<WheelCollider>(true)) wc.enabled = false;
+            car.GetComponent<Rigidbody>().isKinematic = true;
+            car.AddComponent<VehicleLock>().Configure(isLocked: false, seconds: 0f, chanceOfAlarm: 0f);
+            var wheels = new List<Transform>();
+            foreach (Transform child in car.transform) if (child.name.StartsWith("Rueda_")) wheels.Add(child);
+            var traffic = car.AddComponent<TrafficCar>();
+            traffic.Configure(network, spec.Length, temper, wheels.ToArray(), spec.WheelRadius, hazards, originHeight: -CarGroundY(spec));
+            return traffic;
+        }
+
+        /// <summary>
+        /// Convierte un modelo en coche del tráfico: capa de vehículos, caja de colisión, cuerpo cinemático, ruedas que
+        /// giran e intermitentes (apagados) en las cuatro esquinas. Lo usa el autobús (no se puede robar).
+        /// </summary>
+        static TrafficCar MakeTrafficVehicle(Transform model, TrafficNetwork network, float length, float width, float height, float wheelRadius,
+            float temper, Material hazardMat, int[] route = null, Vector3[] stops = null)
+        {
+            var hazards = HazardLights(model, length, width, hazardMat);
             var wheels = new List<Transform>();
             foreach (Transform child in model) if (child.name == "Rueda") wheels.Add(child);
 
@@ -254,7 +283,7 @@ namespace GTAChiraq.Editor
             body.interpolation = RigidbodyInterpolation.Interpolate;
             SetLayerRecursively(model.gameObject, GameLayers.Vehicle);
             var car = model.gameObject.AddComponent<TrafficCar>();
-            car.Configure(network, length, temper, wheels.ToArray(), wheelRadius, hazards.ToArray(), route, stops);
+            car.Configure(network, length, temper, wheels.ToArray(), wheelRadius, hazards, route, stops);
             return car;
         }
 

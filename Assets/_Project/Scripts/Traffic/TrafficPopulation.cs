@@ -7,6 +7,8 @@ namespace GTAChiraq
     /// de coches ya construidos (los pone el generador, desactivados) y mantiene activos tantos como pida la hora
     /// (<see cref="TrafficMath.Density"/>; con nieve, menos). Los nuevos salen en carriles lejos del jugador y fuera de la
     /// vista; los que se alejan demasiado (o se quedan atascados o embestidos sin que se vea) se guardan otra vez.
+    /// Los asaltados por el jugador (<see cref="TrafficCar.Hijacked"/>) no cuentan: son coches conducibles hasta que se
+    /// quedan aparcados lejos y sin que se vean, y entonces vuelven a la reserva.
     /// </summary>
     public class TrafficPopulation : MonoBehaviour
     {
@@ -29,7 +31,7 @@ namespace GTAChiraq
             get
             {
                 int n = 0;
-                foreach (var car in pool) if (car && car.gameObject.activeSelf) n++;
+                foreach (var car in pool) if (car && car.gameObject.activeSelf && !car.Hijacked) n++;
                 return n;
             }
         }
@@ -64,6 +66,11 @@ namespace GTAChiraq
                 var p = car.transform.position;
                 float d = Vector3.Distance(p, center);
                 bool seen = Seen(p, d);
+                if (car.Hijacked)
+                {
+                    if (d > despawnDistance && !seen) car.ReturnToTraffic();
+                    continue;
+                }
                 bool stuck = car.Wrecked || car.Speed < 0.2f;
                 if (stuck) { if (!stuckSince.ContainsKey(car)) stuckSince[car] = Time.time; }
                 else stuckSince.Remove(car);
@@ -122,7 +129,7 @@ namespace GTAChiraq
             for (int i = 0; i < pool.Length; i++)
             {
                 var car = pool[(start + i) % pool.Length];
-                if (car && !car.gameObject.activeSelf) return car;
+                if (car && !car.gameObject.activeSelf && !car.Hijacked) return car;
             }
             return null;
         }

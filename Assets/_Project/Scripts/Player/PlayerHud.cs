@@ -189,8 +189,12 @@ namespace GTAChiraq
                 };
             else if (cover && cover.Available) hint = "Q: cubrirse";
             if (hint == null && interactor && interactor.Focused) hint = interactor.Focused.Prompt;
+            else if (hint == null && entry && entry.NearbyTraffic)
+                hint = "F: sacar al conductor y robar el coche";
             else if (hint == null && entry && entry.Nearby)
                 hint = entry.Nearby.TryGetComponent(out VehicleLock carLock) && carLock.Locked ? "Mantén F: forzar la puerta y robar el coche" : "F: subir al coche";
+            else if (hint != null && entry && entry.NearbyTraffic && !(cover && cover.InCover))
+                hint += "  ·  F: robar el coche";
             else if (hint != null && entry && entry.Nearby && !entry.Forcing && !(cover && cover.InCover))
                 hint += "  ·  " + (entry.Nearby.TryGetComponent(out VehicleLock nearLock) && nearLock.Locked ? "Mantén F: forzar la puerta" : "F: subir");
             if (hint == null && movement && movement.Crouching && !(cover && cover.InCover)) hint = "C: levantarse";

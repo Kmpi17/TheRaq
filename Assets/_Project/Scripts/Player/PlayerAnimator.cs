@@ -659,10 +659,11 @@ namespace GTAChiraq
                 clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);
                 legsW = torsoW = armsW = 1f;
             }
-            else if (clipDoorPull && entry && entry.Current == VehicleEntry.Stage.Open)
+            else if (clipDoorPull && entry && entry.Current is VehicleEntry.Stage.Open or VehicleEntry.Stage.PullOut)
             {
                 // Tirar de la puerta del coche (hecho a mano en Blender): el peso hacia el coche, el tirón echándose atrás y
-                // los pasos del cuerpo, que mueve VehicleEntry. La izquierda va al tirador por IK.
+                // los pasos del cuerpo, que mueve VehicleEntry. La izquierda va al tirador por IK. Al asaltar un coche, el
+                // mismo tirón saca al conductor (las dos manos a su ropa por IK).
                 float u = entry.StageT;
                 clipPose.Sample(clipDoorPull, u);
                 clipPose.Pelvis = new Vector3(pelvisRest.x, clipPose.Pelvis.y, pelvisRest.z);

@@ -229,8 +229,16 @@ namespace GTAChiraq
 
         void OnCarOpened(VehicleLock carLock)
         {
-            if (!player || !carLock) return;
-            var pos = carLock.transform.position;
+            if (carLock) CarTheftAt(carLock.transform.position);
+        }
+
+        /// <summary>
+        /// El jugador roba un coche en <paramref name="pos"/> (forzando la cerradura o sacando al conductor): los agentes
+        /// que lo ven lo denuncian y los civiles que lo ven pueden llamar.
+        /// </summary>
+        public void CarTheftAt(Vector3 pos)
+        {
+            if (!player) return;
             var population = NpcPopulation.Instance;
             if (!population) return;
             foreach (var b in population.Active)

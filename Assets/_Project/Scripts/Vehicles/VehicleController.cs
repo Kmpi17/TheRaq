@@ -126,12 +126,22 @@ namespace GTAChiraq
             body.WakeUp();
         }
 
+        /// <summary>Lo aparca ya, sin esperar a que lleve un rato quieto (un coche del tráfico que se acaba de asaltar).</summary>
+        public void ParkNow()
+        {
+            if (!body) body = GetComponent<Rigidbody>();
+            if (!Parked) Park();
+        }
+
         void Park()
         {
             Parked = true;
             savedInterpolation = body.interpolation;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
+            if (!body.isKinematic) // un coche del tráfico recién asaltado ya es cinemático
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
             body.interpolation = RigidbodyInterpolation.None;
             body.isKinematic = true;
             foreach (var w in wheels) if (w?.collider) { w.collider.enabled = false; w.grounded = false; }
@@ -335,6 +345,8 @@ namespace GTAChiraq
 
         void OnCollisionEnter(Collision collision)
         {
+            // Los avisos de choque llegan aunque el componente esté apagado: apagado, el coche es del tráfico (TrafficCar).
+            if (!enabled) return;
             // Aparcado (cinemático): el golpe lo despierta; el que le ha dado rebota contra él solo en este paso.
             Wake();
             // Un NPC: sale despedido y el coche sigue casi sin frenar (NpcBrain.RunOver); muy despacio, solo le empuja.
@@ -368,7 +380,7 @@ namespace GTAChiraq
         {
             if (!other || speed < CarDamageMath.MinDentSpeed) return;
             var root = other.attachedRigidbody ? other.attachedRigidbody.transform : other.transform.root;
-            if (!root || root == transform || root.GetComponent<VehicleController>()) return;
+            if (!root || root == transform || (root.TryGetComponent(out VehicleController driven) && driven.enabled)) return;
             if (!root.GetComponent<TrafficCar>() && !root.GetComponent<HighwayCar>()) return;
             var otherDamage = root.GetComponent<CarDamage>() ?? root.gameObject.AddComponent<CarDamage>();
             otherDamage.OnImpact(point, normal, speed);
