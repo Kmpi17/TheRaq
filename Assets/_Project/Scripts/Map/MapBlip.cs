@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GTAChiraq
 {
     /// <summary>Lo que se marca en el mapa (fijo, puesto por el generador).</summary>
-    public enum MapIcon { Home, Studio, Food, Market, Pawn, Clothes, Accessories, Mission, Objective, Corner, TrapHouse, Fence, Warehouse, Gunsmith }
+    public enum MapIcon { Home, Studio, Food, Market, Pawn, Clothes, Accessories, Mission, Objective, Corner, TrapHouse, Fence, Warehouse, Gunsmith, Waypoint }
 
     /// <summary>
     /// Marca fija del mapa: la casa, el estudio y las tiendas. La pone el generador; <see cref="Minimap"/>
@@ -47,6 +47,7 @@ namespace GTAChiraq
             MapIcon.Fence => ("P", new Color(0.6f, 0.95f, 0.55f)),
             MapIcon.Warehouse => ("A", new Color(0.55f, 0.85f, 0.95f)),
             MapIcon.Gunsmith => ("Ar", new Color(0.8f, 0.8f, 0.85f)),
+            MapIcon.Waypoint => ("X", new Color(1f, 0.6f, 0.18f)),
             _ => ("?", Color.white),
         };
 
@@ -66,6 +67,7 @@ namespace GTAChiraq
             MapIcon.Fence => "Perista (compra lo robado)",
             MapIcon.Warehouse => "Tu almacén",
             MapIcon.Gunsmith => "Armero (piezas, acabados y limpieza; 14:00–4:00)",
+            MapIcon.Waypoint => "Tu marca (clic derecho en el mapa; otra vez encima, se quita)",
             _ => "",
         };
 

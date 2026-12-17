@@ -23,10 +23,10 @@ Petición del usuario (2026-12-16): «que se vea mejor y no sea una captura ceni
 
 ## Limitaciones
 
-- Sin ruta marcada (GPS) ni puntos que ponga el jugador.
+- Sin ruta marcada (GPS). Desde el 2026-12-17 el jugador pone **su marca** con clic derecho en el mapa grande (sin arrastrar: arrastrar mueve el mapa); otro clic encima la quita (`MapMath.ToggleWaypoint`, `Minimap.Waypoint`, icono `MapIcon.Waypoint` con la distancia). Solo sale en el mapa (no hay radar).
 - A 6× se nota el píxel de la foto (4 px por metro).
 - Los NPC no salen en el mapa (solo la policía).
-- El mapa no se oscurece de noche.
+- ~~El mapa no se oscurece de noche.~~ Desde el 2026-12-17 se tiñe con la luz del día (`MapMath.DaylightTint`: de noche, azul oscuro).
 - Un material nuevo que no diga lo que es (`MapStyle.LayerFor`, por palabras del nombre) sale como suelo, o como edificio si es alto y ancho; lo que deba verse distinto necesita su palabra.
 - Sin radar, lo que está cerca (policía, objetivo) solo se ve abriendo el mapa.
 

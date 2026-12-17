@@ -70,7 +70,11 @@ namespace GTAChiraq
             var kb = Keyboard.current;
             if (FullMapOpen && (toggle || kb != null && kb.escapeKey.wasPressedThisFrame)) SetFullMap(false);
             else if (!FullMapOpen && toggle && !GameUi.MenuOpen) SetFullMap(true);
-            if (FullMapOpen) Navigate(kb);
+            if (FullMapOpen)
+            {
+                Navigate(kb);
+                if (lastView.width > 0f) PlaceWaypoint(Mouse.current);
+            }
         }
 
         /// <summary>Rueda o +/−: zoom hacia el ratón; arrastrar, WASD o flechas: mover; Espacio: volver al jugador.</summary>
@@ -131,6 +135,32 @@ namespace GTAChiraq
         }
 
         void CenterOnPlayer() => centerUv = frame.ToUv(transform.position);
+
+        /// <summary>La marca que pone el jugador con clic derecho en el mapa grande (x, z del mundo), o null.</summary>
+        public Vector2? Waypoint { get; private set; }
+
+        /// <summary>Clic derecho en ese punto del mundo: pone la marca o, encima de la que hay, la quita.</summary>
+        public void ClickWaypoint(Vector3 world) => Waypoint = MapMath.ToggleWaypoint(Waypoint, new Vector2(world.x, world.z));
+
+        Vector2 rightPressAt;
+        float rightDragged;
+
+        /// <summary>Un clic derecho sin arrastrar (arrastrar mueve el mapa) dentro de la vista pone o quita la marca.</summary>
+        void PlaceWaypoint(Mouse mouse)
+        {
+            if (mouse == null) return;
+            var m = mouse.position.ReadValue();
+            var gui = new Vector2(m.x, Screen.height - m.y);
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                rightPressAt = gui;
+                rightDragged = 0f;
+            }
+            if (mouse.rightButton.isPressed) rightDragged = Mathf.Max(rightDragged, Vector2.Distance(gui, rightPressAt));
+            if (!mouse.rightButton.wasReleasedThisFrame || rightDragged > 6f || !lastView.Contains(gui)) return;
+            var area = MapMath.Zoomed(lastFit, lastView, zoom, centerUv);
+            ClickWaypoint(frame.ToWorld(MapMath.FromScreen(gui, area)));
+        }
 
         /// <summary>Abre o cierra el mapa grande (M; también para los tests).</summary>
         public void SetFullMap(bool open)
@@ -236,8 +266,10 @@ namespace GTAChiraq
             GUI.BeginGroup(view);
             var area = new Rect(full.x - view.x, full.y - view.y, full.width, full.height);
             Fill(new Rect(area.x - 2f, area.y - 2f, area.width + 4f, area.height + 4f), new Color(0f, 0f, 0f, 0.8f));
-            if (map) GUI.DrawTexture(area, map);
             var old = GUI.color;
+            var weather = WeatherSystem.Instance;
+            GUI.color = MapMath.DaylightTint(weather ? weather.LastLook.Daylight : 1f); // de noche, el mapa a oscuras
+            if (map) GUI.DrawTexture(area, map);
             GUI.color = new Color(1f, 1f, 1f, 0.35f);
             GUI.DrawTexture(area, territories);
             GUI.color = old;
@@ -294,6 +326,13 @@ namespace GTAChiraq
                 Label(new Rect(pos.x - 90f, pos.y + iconSize / 2f + 2f, 180f, 16f), $"{h.DisplayName} {TrapHouseMath.Stars(h.Tier)}", 11, Color.Lerp(color, Color.white, 0.4f), new Color(0f, 0f, 0f, 0.55f));
             }
             if (wanted && wanted.Level > 0) DrawPolice((w, _) => Place(w), 8f);
+            if (Waypoint is { } mark)
+            {
+                var p = Place(new Vector3(mark.x, 0f, mark.y));
+                Icon(p, MapIcon.Waypoint, iconSize + 4f);
+                float meters = Vector2.Distance(mark, new Vector2(transform.position.x, transform.position.z));
+                Label(new Rect(p.x - 60f, p.y + iconSize / 2f + 4f, 120f, 16f), $"{meters:0} m", 11, Color.white, new Color(0f, 0f, 0f, 0.6f));
+            }
             var me = Place(transform.position);
             Dot(me, 34f, new Color(1f, 1f, 1f, 0.18f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f)));
             Arrow(me, transform.eulerAngles.y, 24f);

@@ -128,6 +128,26 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void RightClickPlacesMovesAndClearsTheWaypoint()
+        {
+            var a = new Vector2(10f, 20f);
+            Assert.AreEqual(a, MapMath.ToggleWaypoint(null, a), "sin marca: se pone");
+            var far = new Vector2(200f, 20f);
+            Assert.AreEqual(far, MapMath.ToggleWaypoint(a, far), "lejos de la que hay: se mueve");
+            Assert.IsNull(MapMath.ToggleWaypoint(a, a + new Vector2(3f, 4f)), "encima de la que hay: se quita");
+        }
+
+        [Test]
+        public void MapDarkensAtNight()
+        {
+            Assert.AreEqual(Color.white, MapMath.DaylightTint(1f), "de día, tal cual");
+            var night = MapMath.DaylightTint(0f);
+            Assert.Less(night.grayscale, 0.6f, "de noche, oscuro");
+            Assert.Greater(night.b, night.r, "y azulado");
+            Assert.Less(MapMath.DaylightTint(0.3f).grayscale, MapMath.DaylightTint(0.7f).grayscale, "al atardecer, entre medias");
+        }
+
+        [Test]
         public void FullMap_ZoomKeepsPointUnderCursorAndNoGaps()
         {
             var view = new Rect(0f, 0f, 1000f, 800f);

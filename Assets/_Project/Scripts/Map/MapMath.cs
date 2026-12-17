@@ -24,6 +24,25 @@ namespace GTAChiraq
 
     public static class MapMath
     {
+        /// <summary>Metros alrededor de la marca del jugador en los que otro clic la quita en vez de moverla.</summary>
+        public const float WaypointClearMeters = 12f;
+
+        /// <summary>
+        /// La marca del jugador tras un clic derecho en <paramref name="clicked"/> (x, z del mundo): encima de la que hay
+        /// (a menos de <see cref="WaypointClearMeters"/>), se quita; si no, se pone ahí.
+        /// </summary>
+        public static Vector2? ToggleWaypoint(Vector2? current, Vector2 clicked) =>
+            current.HasValue && Vector2.Distance(current.Value, clicked) < WaypointClearMeters ? null : clicked;
+
+        /// <summary>Color con el que se pinta el mapa de noche (azul oscuro, como la ciudad a oscuras).</summary>
+        public static readonly Color Night = new(0.42f, 0.47f, 0.6f);
+
+        /// <summary>
+        /// Tinte del mapa según la luz del día (0 noche, 1 pleno día; <c>DayCycleMath.Daylight</c>): de día, tal cual; de
+        /// noche, oscuro y azulado. Petición pendiente del mapa (2026-12-17).
+        /// </summary>
+        public static Color DaylightTint(float daylight) => Color.Lerp(Night, Color.white, Mathf.Clamp01(daylight));
+
         /// <summary>En el mapa grande (norte arriba): de la textura a la pantalla dentro de <paramref name="area"/>.</summary>
         public static Vector2 ToScreen(Vector2 uv, Rect area) => new(area.x + uv.x * area.width, area.y + (1f - uv.y) * area.height);
 
