@@ -139,7 +139,7 @@ namespace GTAChiraq
 
         static readonly Dictionary<Faction, string[]> accentTops = new()
         {
-            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris", "baloncesto_negra", "sudadera_blanca", "camiseta_estampada" },
+            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris", "baloncesto_negra", "sudadera_blanca", "camiseta_rip", "camiseta_estampada" },
             [Faction.Kessler] = new[] { "sudadera_granate", "camiseta_granate", "plumifero_negro", "universitaria_granate", "baloncesto_roja", "polo_emblema" },
             [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera", "universitaria_negra", "camiseta_negra", "chaqueta_cuero", "sudadera_capucha_negra" },
             [Faction.Dunmore] = new[] { "sudadera_mostaza", "camiseta_amarilla", "plumifero_beige" },
@@ -151,16 +151,16 @@ namespace GTAChiraq
         {
             [Faction.AshBlock] = new[] { "gorro_gris", "pescador_blanco", "gorra_blanca", null },
             [Faction.Kessler] = new[] { "gorra_granate", "gorro_negro", null },
-            [Faction.Crestline] = new[] { "gorra_negra", "gorro_negro", "panuelo_negro", null },
+            [Faction.Crestline] = new[] { "gorra_negra", "gorro_negro", "panuelo_negro", "gorra_pegatina", null },
             [Faction.Dunmore] = new[] { "gorro_mostaza", "gorra_negra", null },
             [Faction.Larkin] = new[] { "gorra_verde", "gorro_negro", null },
             [Faction.Holloway] = new[] { "gorra_morada", "gorro_morado", "panuelo_negro", null },
             [Faction.Merrin] = new[] { "gorro_naranja", "gorra_negra", "gorra_naranja", null },
         };
         static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros", "pitillo_negro", "pitillo_lavado", "chandal_negro", "cargo_camuflaje", "pitillo_roto" };
-        static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "altas_negras", "altas_rojas", "botas_trigo" };
+        static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "altas_negras", "altas_rojas", "botas_trigo", "botas_sin_atar" };
         static readonly string[] civTops = { "plumifero_beige", "camisa_vaquera", "sudadera_azul", "plumifero_azul", "polo_rayas", "abrigo_marron", "sudadera_gris", "camiseta_blanca", "baloncesto_azul", "camiseta_roja", "chaleco_rojo", "camiseta_estampada", "chaqueta_cuero", "cortavientos", "polo_emblema" };
-        static readonly string[] civHeads = { null, null, "gorro_gris", "pescador_beige", "gorra_negra", null, "gorra_azul", "pescador_negro" };
+        static readonly string[] civHeads = { null, null, "gorro_gris", "pescador_beige", "gorra_negra", null, "gorra_azul", "pescador_negro", "gorra_pegatina" };
         static readonly string[] civLegs = { "vaqueros_oscuros", "pantalon_caqui", "chandal_gris", "vaqueros_claros", "pitillo_oscuro" };
         static readonly string[] civFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "botas_trigo" };
 

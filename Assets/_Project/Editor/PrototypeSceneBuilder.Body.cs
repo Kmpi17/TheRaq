@@ -166,6 +166,10 @@ namespace GTAChiraq.Editor
                 ProceduralTextures.ClothPattern.Satin,   // Windbreaker
                 ProceduralTextures.ClothPattern.Denim,   // SkinnyRipped
                 ProceduralTextures.ClothPattern.Knit,    // HoodieUp
+                ProceduralTextures.ClothPattern.Twill,   // CapSticker
+                ProceduralTextures.ClothPattern.Suede,   // BootsOpen
+                ProceduralTextures.ClothPattern.Twill,   // TacticalVest
+                ProceduralTextures.ClothPattern.Cotton,  // TeeMemorial
             };
             clothTextures = new Texture2D[patternOf.Length];
             for (int i = 0; i < patternOf.Length; i++)

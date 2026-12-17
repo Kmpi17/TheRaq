@@ -679,6 +679,140 @@ def build_raised_hood(name):
     bm.to_mesh(hood.data); bm.free()
     return hood
 
+def tex_cap_sticker(name):
+    """Gorra plana negra de los 2010: sarga con costuras de panel, ojales, bordado blanco inventado delante (una corona
+    de tres puntas sobre una barra) y botón arriba. La visera va aparte (tex_brim_sticker)."""
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.04) + 0.03 * np.sin((u * 120 + v * 120) * np.pi)
+    shade -= 0.18 * (np.abs(((u * 6) % 1.0) - 0.5) > 0.488)
+    shade -= 0.30 * ((np.hypot((u % (1 / 6)) * 6 - 0.5, (v - 0.70) * 6) < 0.09))          # ojales
+    rgb = paint((0.07, 0.07, 0.08), shade)
+    du, dv = (u - 0.5) / 0.07, (v - 0.40) / 0.16
+    bar = (np.abs(du) < 1) & (np.abs(dv + 0.55) < 0.14)
+    crown = (dv > -0.35) & (dv < 0.6) & (np.abs(du) < 0.9) & ((np.abs(np.abs(du) - 0.7) < 0.16) | (np.abs(du) < 0.15) | (dv < -0.05))
+    rgb[bar | crown] = np.array((0.88, 0.87, 0.82)) * (0.9 + 0.1 * np.sin(u[bar | crown] * 2 * np.pi * 140))[..., None]
+    return to_image(name, rgb)
+
+def tex_brim_sticker(name):
+    """Visera plana negra con la pegatina dorada redonda de la talla todavía puesta (se dejaba a propósito)."""
+    u, v = grid()
+    rgb = paint((0.07, 0.07, 0.08), shade_base(0.02, 16, 0.03))
+    rgb[v < 0.06] *= 0.7                                                                    # costuras del borde
+    d = np.hypot((u - 0.36) / 0.055, (v - 0.55) / 0.22)
+    sticker = d < 1
+    shine = 0.85 + 0.25 * np.cos((u - 0.36) * 60) ** 2
+    rgb[sticker] = (np.array((0.86, 0.70, 0.30)) * shine[..., None])[sticker]
+    rgb[sticker & (np.abs(d - 0.75) < 0.08)] = np.array((0.55, 0.42, 0.15))                 # aro de la pegatina
+    return to_image(name, rgb)
+
+def build_tongue(side):
+    """Lengüeta de la bota sin atar: sale de la boca, sube y cae hacia delante."""
+    pts = [(0.178, -0.060), (0.203, -0.072), (0.218, -0.092), (0.220, -0.112)]       # (z, y) del centro
+    rows = []
+    for i, (z, y) in enumerate(pts):
+        w = 0.034 - 0.002 * i
+        rows.append([(side * 0.1 + w * math.sin(a), y - 0.006 * math.cos(a), z) for a in
+                     [-math.pi + 2 * math.pi * j / 8 for j in range(8)]])
+    us = [j / 8 for j in range(9)]
+    return surface("Lengueta", rows, us, [i / 3 for i in range(4)])
+
+def make_open_boots(arm, upper_mat, sole_mat):
+    """Botas de trabajo color trigo sin atar: la caña algo más abierta y la lengüeta fuera."""
+    parts = []
+    for x in (1, -1):
+        so, up = build_shoe_spec(x, collar=0.200, toe=0.118, sole=0.050, width=1.06, pad=0.012)
+        tg = build_tongue(x)
+        give(up, upper_mat); give(so, sole_mat); give(tg, upper_mat)
+        parts += [up, so, tg]
+    boots = join("Ropa_BootsOpen", parts)
+    skin_foot(boots, arm)
+    blend_weights(boots, lambda co: {("RodillaIzq" if co.x > 0 else "RodillaDer"): 0.5 * clamp01((co.z - 0.10) / 0.10)})
+    return boots
+
+def tex_boot_open(name):
+    """Bota trigo de nobuk sin atar: rozaduras, pespuntes dobles, ojales de latón sin cordón arriba, los cordones sueltos
+    colgando y el cuello acolchado oscuro."""
+    u, v = grid()
+    shade = shade_base(0.03, 16, 0.07) + 0.04 * blur_noise(32, 1.0)
+    shade -= 0.10 * (np.abs(v - 0.30) < 0.006) + 0.10 * (np.abs(v - 0.33) < 0.006)    # pespunte doble de la puntera
+    shade += 0.10 * gauss(u, v, 0.5, 0.25, 0.08, 0.10)                                  # puntera gastada
+    rgb = paint((0.78, 0.58, 0.30), shade)
+    for side in (-1, 1):                                                                # ojales de latón
+        eye = (np.abs(u - (0.5 + side * 0.035)) < 0.008) & (v > 0.45) & ((((v - 0.45) * 14) % 1.0) < 0.35)
+        rgb[eye] = np.array((0.80, 0.66, 0.30))
+    lace = (np.abs(u - 0.5) < 0.03) & (v > 0.45) & (v < 0.62) & (((v * 14) % 1.0) < 0.3)  # solo abajo atada
+    rgb[lace] = np.array((0.55, 0.40, 0.18))
+    loose = (np.abs(u - 0.52 - 0.02 * np.sin(v * 30)) < 0.008) & (v > 0.62)              # cordón suelto
+    rgb[loose] = np.array((0.60, 0.45, 0.20))
+    rgb[v > 0.9] *= 0.45
+    return to_image(name, rgb)
+
+def tex_plate_carrier(name):
+    """Chaleco portaplacas negro verdoso de cordura: filas de cinta MOLLE (bandas con pespuntes verticales), tres
+    portacargadores delante abajo, un parche liso en el pecho (sin letras), cierres de velcro a los lados y bordes
+    ribeteados. u = 0.5 es el centro de delante; 0 y 1, la espalda."""
+    u, v = grid()
+    shade = shade_base(0.02, 32, 0.05) + 0.03 * blur_noise(32, 1.0)
+    rgb = paint((0.27, 0.29, 0.23), shade)
+    rows = ((v * 14) % 1.0 < 0.42) & (v > 0.12) & (v < 0.78)
+    tacks = ((u * 70) % 1.0) < 0.12
+    rgb[rows] *= 0.70
+    rgb[rows & tacks] *= 0.45
+    front = np.abs(u - 0.5) < 0.16
+    for k in (-1, 0, 1):                                                                   # portacargadores
+        pouch = (np.abs(u - 0.5 - k * 0.055) < 0.024) & (v > 0.10) & (v < 0.42)
+        rgb[pouch] = np.array((0.31, 0.33, 0.26)) * (0.9 + 0.2 * (v[pouch] > 0.36))[..., None]
+        rgb[pouch & (np.abs(u - 0.5 - k * 0.055) > 0.021)] *= 0.55                         # costura del bolsillo
+    patch = front & (np.abs(u - 0.5) < 0.07) & (np.abs(v - 0.64) < 0.06)
+    rgb[patch] = np.array((0.11, 0.11, 0.10))
+    side = (np.abs(u - 0.25) < 0.03) | (np.abs(u - 0.75) < 0.03)                         # velcro del costado
+    rgb[side & (v < 0.5)] *= 0.7
+    rgb[(v < 0.03) | (v > 0.96)] *= 0.55                                                  # ribete
+    return to_image(name, rgb)
+
+def block_letter(du, dv, letter):
+    """Máscara de una letra de palo (R, I o P) en una celda de -1..1: para rótulos cortos sin fuente."""
+    stem = (du > -0.9) & (du < -0.45)
+    top = (dv > 0.65) & (dv < 1.0) & (du > -0.9) & (du < 0.7)
+    mid = (np.abs(dv - 0.05) < 0.18) & (du > -0.9) & (du < 0.7)
+    bowl = (du > 0.35) & (du < 0.8) & (dv > 0.0) & (dv < 1.0)
+    inside = (np.abs(du) <= 1) & (np.abs(dv) <= 1)
+    if letter == "I":
+        return inside & (np.abs(du) < 0.25)
+    if letter == "P":
+        return inside & (stem | top | mid | bowl)
+    leg = (dv < 0.0) & (np.abs(du - 0.05 + dv * 0.55) < 0.24)
+    return inside & (stem | top | mid | bowl | leg)
+
+def tex_memorial_tee(name):
+    """Camiseta blanca de memorial: un retrato inventado y borroso (solo la silueta de
+    una cabeza y unos hombros en gris, sin cara reconocible) dentro de un marco con nubes y dos alas, debajo «RIP» en letras de palo y una franja
+    que hacen de fechas sin leerse. No es nadie real."""
+    u, v = grid()
+    base = np.array((0.92, 0.92, 0.90))
+    shade = 1.0 + noise(0.015) + blur_noise(8, 0.03)
+    shade -= 0.08 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))
+    rgb = paint(base, shade)
+    ink = np.array((0.10, 0.10, 0.12))
+    for i, letter in enumerate("RIP"):
+        m = block_letter((u - (0.466 + 0.034 * i)) / 0.013, (v - 0.49) / 0.026, letter)
+        rgb[m] = ink
+    du, dv = (u - 0.5) / 0.062, (v - 0.64) / 0.11
+    frame = (np.abs(du) < 1) & (np.abs(dv) < 1)
+    clouds = np.clip(0.5 + 0.25 * smooth_field(5), 0.0, 1.0)
+    rgb[frame] = (np.array((0.62, 0.70, 0.82)) * (0.85 + 0.25 * clouds)[..., None])[frame]
+    head = np.hypot(du / 0.32, (dv - 0.28) / 0.30) < 1
+    body = np.hypot(du / 0.72, (dv + 1.0) / 0.95) < 1                                 # hombros redondos
+    person = frame & (head | body)
+    rgb[person] = np.array((0.30, 0.30, 0.32)) * (0.9 + 0.2 * clouds[person])[..., None]
+    for sgn in (-1, 1):                                                                  # alas
+        wing = (np.hypot((u - 0.5 - sgn * 0.080) / 0.032, (v - 0.66) / 0.08) < 1) & (np.abs(du) >= 1)
+        rgb[wing] = np.array((0.86, 0.86, 0.88)) * (0.80 + 0.20 * (np.cos((v[wing] - 0.66) * 160) > 0))[..., None]
+    rgb[frame & ((np.abs(du) > 0.94) | (np.abs(dv) > 0.95))] = ink
+    dates = ((np.abs(v - 0.445) < 0.009) & (np.abs(u - 0.5) < 0.06) & ((((u - 0.44) / 0.012) % 1.0) < 0.7))
+    rgb[dates] = ink
+    return to_image(name, rgb)
+
 def build_balaclava(mat):
     """Pasamontañas de solo ojos: casquete de punto a 7 mm de la cabeza (sigue nariz y barbilla), cuello hasta la
     clavícula y la abertura de los ojos recortada en la malla, para que se vean los ojos de verdad."""
@@ -888,6 +1022,27 @@ def build_wardrobe(arm, pants_proxy, mats):
     skin(raised, arm, ["Craneo"], top=1)
     blend_weights(raised, lambda co: {"Cuello": 0.5 * clamp01((1.60 - co.z) / 0.05), "Pecho": 0.9 * clamp01((1.53 - co.z) / 0.05)})
     out += hood_up + [raised]
+    # Chaleco portaplacas de la policía sobre camiseta negra de manga larga (2026-12-17).
+    m["Portaplacas"] = material("Ropa_Portaplacas", tex_plate_carrier("Tex_Portaplacas"))
+    out += make_top(arm, pants_proxy, "Ropa_TacticalVest", m["Portaplacas"],
+                    {"hem": 0.86, "grow": 0.030, "folds": (0.001, 0.006), "seed": 17, "band": 0.02})
+    m["AzulMarino"] = material("Ropa_AzulMarino", tex_flat("Tex_AzulMarino", (0.09, 0.11, 0.19), 0.03))
+    out += make_top(arm, pants_proxy, "Ropa_TacticalVest_Camiseta", m["AzulMarino"], {"hem": 0.70, "folds": (0.004, 0.03), "seed": 18},
+                    sleeves="long")
+    # Camiseta de memorial (RIP) con retrato inventado y borroso (2026-12-17).
+    m["Memorial"] = material("Ropa_Memorial", tex_memorial_tee("Tex_Memorial"))
+    m["BlancoLiso"] = material("Ropa_BlancoLiso", tex_flat("Tex_BlancoLiso", (0.92, 0.92, 0.90), 0.02))
+    out += [copy_object("Ropa_Tee", "Ropa_TeeMemorial", m["Memorial"]),
+            copy_object("Ropa_Tee_Mangas", "Ropa_TeeMemorial_Mangas", m["BlancoLiso"])]
+    # Gorra plana con la pegatina y botas trigo sin atar (2026-12-17).
+    m["GorraPlana"] = material("Ropa_GorraPlana", tex_cap_sticker("Tex_GorraPlana"))
+    m["ViseraPegatina"] = material("Ropa_ViseraPegatina", tex_brim_sticker("Tex_ViseraPegatina"))
+    crown = head_shell("Copa", 1.733, 0.016, 0.010)
+    brim = flat_brim("Visera", 1.742, -0.088, 0.084, 0.078, 0.006)
+    give(crown, m["GorraPlana"]); give(brim, m["ViseraPegatina"])
+    out.append(make_head_item(arm, "Ropa_CapSticker", [crown, brim]))
+    m["BotaAbierta"] = material("Ropa_BotaAbierta", tex_boot_open("Tex_BotaAbierta"))
+    out.append(make_open_boots(arm, m["BotaAbierta"], m["SuelaBota"]))
     for o in out:
         o.hide_set(True); o.hide_render = True
     return out

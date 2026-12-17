@@ -156,7 +156,7 @@ namespace GTAChiraq
 
             // Cabeza: gorra, gorro de lana, gorro de pescador o pañuelo; o nada (se ve el pelo rapado).
             var headStyle = head?.Style;
-            Show("Gorra", headStyle == ClothingStyle.Cap);
+            Show("Gorra", headStyle is ClothingStyle.Cap or ClothingStyle.CapSticker);
             Show("Gorro", headStyle is ClothingStyle.Beanie or ClothingStyle.Balaclava);
             Show("Pescador", headStyle == ClothingStyle.BucketHat);
             Show("Panuelo", headStyle == ClothingStyle.Durag);
@@ -164,7 +164,7 @@ namespace GTAChiraq
             {
                 string piece = head.Style switch
                 {
-                    ClothingStyle.Cap => "Gorra",
+                    ClothingStyle.Cap or ClothingStyle.CapSticker => "Gorra",
                     ClothingStyle.Beanie or ClothingStyle.Balaclava => "Gorro",
                     ClothingStyle.BucketHat => "Pescador",
                     _ => "Panuelo",
@@ -186,9 +186,9 @@ namespace GTAChiraq
             {
                 var tex = TextureOf(torso);
                 var style = torso.Style;
-                bool vest = style == ClothingStyle.Vest;
-                bool shortSleeve = style is ClothingStyle.Tee or ClothingStyle.Polo or ClothingStyle.Vest or ClothingStyle.TeeGraphic or ClothingStyle.PoloEmblem;
-                bool longTee = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.TeeGraphic;
+                bool vest = style is ClothingStyle.Vest or ClothingStyle.TacticalVest;
+                bool shortSleeve = style is ClothingStyle.Tee or ClothingStyle.Polo or ClothingStyle.Vest or ClothingStyle.TeeGraphic or ClothingStyle.PoloEmblem or ClothingStyle.TeeMemorial;
+                bool longTee = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.TeeGraphic or ClothingStyle.TeeMemorial;
                 // Lo que se ve del cuerpo: la camiseta de debajo en el chaleco.
                 var bodyColor = vest ? UnderTee : torso.Color;
                 var bodyTex = vest ? TextureOf(ClothingCatalog.Get("camiseta_blanca")) : tex;
@@ -257,7 +257,7 @@ namespace GTAChiraq
             if (feet != null)
                 foreach (var s in sides)
                 {
-                    Show("Cana" + s, feet.Style == ClothingStyle.Boots);
+                    Show("Cana" + s, feet.Style is ClothingStyle.Boots or ClothingStyle.BootsOpen);
                     Paint("Cana" + s, feet.Color, TextureOf(feet));
                     Paint("Pie" + s, feet.Color, TextureOf(feet));
                 }

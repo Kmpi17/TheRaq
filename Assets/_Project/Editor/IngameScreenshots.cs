@@ -188,7 +188,10 @@ namespace GTAChiraq.Editor
             ("04_polo_y_rotos", new[] { "polo_emblema", "pitillo_roto", "altas_rojas", "cadena_oro" }),
             ("05_cortavientos", new[] { "cortavientos", "pitillo_roto", "zapatillas_blancas" }),
             ("06_capucha_puesta", new[] { "sudadera_capucha_negra", "chandal_negro", "botas_trigo" }),
-            ("07_inicio", null),
+            ("07_gorra_y_botas_sin_atar", new[] { "gorra_pegatina", "camiseta_blanca", "pitillo_lavado", "botas_sin_atar" }),
+            ("08_chaleco_tactico", new[] { "gorra_policia", "chaleco_tactico", "pantalon_policia", "botas_negras" }),
+            ("09_memorial", new[] { "camiseta_rip", "vaqueros_oscuros", "zapatillas_blancas" }),
+            ("10_inicio", null),
         };
         static readonly Vector3 OutfitPlayer = new(-10f, 1.1f, -71.5f);
 

@@ -88,8 +88,8 @@ namespace GTAChiraq
             foreach (var def in new[] { head, torso, legs, feet, face, neck })
                 if (def != null) worn[def.Style.ToString()] = def;
             var style = torso?.Style;
-            bool longSleeves = style is ClothingStyle.Hoodie or ClothingStyle.Puffer or ClothingStyle.Shirt or ClothingStyle.Varsity or ClothingStyle.LeatherJacket or ClothingStyle.Windbreaker or ClothingStyle.HoodieUp;
-            bool torsoSkin = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.Jersey or ClothingStyle.TeeGraphic;
+            bool longSleeves = style is ClothingStyle.Hoodie or ClothingStyle.Puffer or ClothingStyle.Shirt or ClothingStyle.Varsity or ClothingStyle.LeatherJacket or ClothingStyle.Windbreaker or ClothingStyle.HoodieUp or ClothingStyle.TacticalVest;
+            bool torsoSkin = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.Jersey or ClothingStyle.TeeGraphic or ClothingStyle.TeeMemorial;
             bool uniform = torso is { Uniform: true } || head is { Uniform: true };
             (Hair, Face) = looks.Look(look, uniform);
             var tone = new Color(skinTone, skinTone, skinTone);

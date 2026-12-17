@@ -24,6 +24,12 @@ namespace GTAChiraq
         PoloEmblem, Windbreaker, SkinnyRipped,
         // Sudadera con la capucha puesta (tapa el pelo).
         HoodieUp,
+        // Gorra plana con la pegatina dorada en la visera y botas trigo sin atar con la lengüeta fuera.
+        CapSticker, BootsOpen,
+        // Chaleco portaplacas de verdad (MOLLE, cargadores) sobre camiseta azul marino de manga larga: el de la policía.
+        TacticalVest,
+        // Camiseta blanca de memorial: retrato inventado y borroso, alas y «RIP» (no es nadie real).
+        TeeMemorial,
     }
 
     public sealed class ClothingDef
@@ -151,6 +157,9 @@ namespace GTAChiraq
             Add("cortavientos", "Cortavientos negro y blanco", ClothingSlot.Torso, ClothingStyle.Windbreaker, new Color(0.5f, 0.5f, 0.5f));
             Add("sudadera_capucha_negra", "Sudadera negra con la capucha puesta", ClothingSlot.Torso, ClothingStyle.HoodieUp, new Color(0.07f, 0.07f, 0.08f));
             Add("sudadera_capucha_gris", "Sudadera gris con la capucha puesta", ClothingSlot.Torso, ClothingStyle.HoodieUp, new Color(0.42f, 0.43f, 0.45f));
+            Add("gorra_pegatina", "Gorra plana negra con pegatina", ClothingSlot.Head, ClothingStyle.CapSticker, new Color(0.07f, 0.07f, 0.08f));
+            Add("botas_sin_atar", "Botas trigo sin atar", ClothingSlot.Feet, ClothingStyle.BootsOpen, new Color(0.78f, 0.58f, 0.3f));
+            Add("camiseta_rip", "Camiseta de memorial (RIP)", ClothingSlot.Torso, ClothingStyle.TeeMemorial, Color.white);
             Add("pitillo_roto", "Vaqueros pitillo rotos", ClothingSlot.Legs, ClothingStyle.SkinnyRipped, new Color(0.48f, 0.49f, 0.52f));
 
             // Uniformes de la policía (docs/npcs/policia.md): no salen en el armario del jugador.
@@ -158,7 +167,7 @@ namespace GTAChiraq
             Add("camisa_policia", "Camisa de policía", ClothingSlot.Torso, ClothingStyle.Shirt, new Color(0.11f, 0.14f, 0.24f));
             Add("pantalon_policia", "Pantalón de policía", ClothingSlot.Legs, ClothingStyle.Khakis, new Color(0.06f, 0.07f, 0.1f));
             Add("botas_negras", "Botas negras", ClothingSlot.Feet, ClothingStyle.Boots, new Color(0.05f, 0.05f, 0.06f));
-            Add("chaleco_tactico", "Chaleco táctico", ClothingSlot.Torso, ClothingStyle.Vest, new Color(0.13f, 0.14f, 0.12f));
+            Add("chaleco_tactico", "Chaleco táctico", ClothingSlot.Torso, ClothingStyle.TacticalVest, new Color(0.13f, 0.14f, 0.12f));
             foreach (var id in UniformIds) items[id].Uniform = true;
         }
 
