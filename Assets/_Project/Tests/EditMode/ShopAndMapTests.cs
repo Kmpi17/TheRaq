@@ -138,6 +138,19 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void RouteGoesTheShortWayAlongStreetsInEitherDirection()
+        {
+            // 0 —10— 1 —10— 2, y un atajo aparente 0 —30— 2; el 3 está suelto. Los tramos se dan en un solo sentido.
+            var edges = new[] { new RouteMath.Edge(0, 1, 10f), new RouteMath.Edge(1, 2, 10f), new RouteMath.Edge(2, 0, 30f) };
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, RouteMath.ShortestPath(4, edges, 0, 2), "por el camino corto");
+            CollectionAssert.AreEqual(new[] { 2, 1, 0 }, RouteMath.ShortestPath(4, edges, 2, 0), "al revés también");
+            CollectionAssert.AreEqual(new[] { 1 }, RouteMath.ShortestPath(4, edges, 1, 1), "ya estás");
+            Assert.IsNull(RouteMath.ShortestPath(4, edges, 0, 3), "sin camino, sin ruta");
+            Assert.IsTrue(RouteMath.SkipFirst(new Vector2(6f, 0f), Vector2.zero, new Vector2(10f, 0f)), "ya vas hacia el segundo cruce: no se vuelve");
+            Assert.IsFalse(RouteMath.SkipFirst(new Vector2(-3f, 0f), Vector2.zero, new Vector2(10f, 0f)), "antes del primero: se pasa por él");
+        }
+
+        [Test]
         public void MapDarkensAtNight()
         {
             Assert.AreEqual(Color.white, MapMath.DaylightTint(1f), "de día, tal cual");

@@ -136,6 +136,13 @@ namespace GTAChiraq.Tests
             minimap.SetFullMap(true);
             yield return null;
             yield return Screen("mapa_grande");
+            // 7. Con la marca del jugador lejos: la ruta por las calles hasta ella.
+            minimap.ClickWaypoint(new Vector3(150f, 0f, 60f));
+            minimap.UpdateRoute();
+            log.AppendLine($"ruta: {(minimap.Route == null ? "ninguna" : minimap.Route.Count + " nodos")}");
+            yield return null;
+            yield return Screen("mapa_grande_ruta");
+            minimap.ClickWaypoint(new Vector3(150f, 0f, 60f));
             minimap.SetFullMap(false);
 
             File.WriteAllText(Path.Combine(outDir, "registro.txt"), log.ToString());

@@ -23,7 +23,7 @@ Petición del usuario (2026-12-16): «que se vea mejor y no sea una captura ceni
 
 ## Limitaciones
 
-- Sin ruta marcada (GPS). Desde el 2026-12-17 el jugador pone **su marca** con clic derecho en el mapa grande (sin arrastrar: arrastrar mueve el mapa); otro clic encima la quita (`MapMath.ToggleWaypoint`, `Minimap.Waypoint`, icono `MapIcon.Waypoint` con la distancia). Solo sale en el mapa (no hay radar).
+- **Ruta (GPS)**: con la marca puesta, el mapa dibuja la ruta más corta por las calles del tráfico (`TrafficNetwork`, sus tramos con curvas incluidas; `RouteMath.ShortestPath`, Dijkstra en los dos sentidos) desde el nodo más cercano al jugador hasta el más cercano a la marca, y la distancia que sale es la de la ruta. La autopista hundida solo cuenta si el jugador está abajo. Solo en el mapa grande: no hay flechas en pantalla. Desde el 2026-12-17 el jugador pone **su marca** con clic derecho en el mapa grande (sin arrastrar: arrastrar mueve el mapa); otro clic encima la quita (`MapMath.ToggleWaypoint`, `Minimap.Waypoint`, icono `MapIcon.Waypoint` con la distancia). Solo sale en el mapa (no hay radar).
 - A 6× se nota el píxel de la foto (4 px por metro).
 - Los NPC no salen en el mapa (solo la policía).
 - ~~El mapa no se oscurece de noche.~~ Desde el 2026-12-17 se tiñe con la luz del día (`MapMath.DaylightTint`: de noche, azul oscuro).

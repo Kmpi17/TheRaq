@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -74,6 +75,7 @@ namespace GTAChiraq
             {
                 Navigate(kb);
                 if (lastView.width > 0f) PlaceWaypoint(Mouse.current);
+                UpdateRoute();
             }
         }
 
@@ -141,6 +143,115 @@ namespace GTAChiraq
 
         /// <summary>Clic derecho en ese punto del mundo: pone la marca o, encima de la que hay, la quita.</summary>
         public void ClickWaypoint(Vector3 world) => Waypoint = MapMath.ToggleWaypoint(Waypoint, new Vector2(world.x, world.z));
+
+        TrafficNetwork streets;
+        RouteMath.Edge[] streetEdges;
+        List<int> route;
+        int routeStart = -1, routeGoal = -1;
+        float routeMeters;
+
+        /// <summary>Los nodos de calle de la ruta hasta la marca (por la red del tráfico), o null.</summary>
+        public IReadOnlyList<int> Route => route;
+
+        /// <summary>
+        /// Recalcula la ruta hasta la marca si ha cambiado el nodo de calle más cercano al jugador o a la marca. Los nodos
+        /// de la autopista hundida (por debajo de <see cref="SunkenRoadY"/>) solo cuentan si el jugador está abajo.
+        /// </summary>
+        public void UpdateRoute()
+        {
+            if (Waypoint is not { } mark) { route = null; routeStart = routeGoal = -1; return; }
+            if (!streets) streets = FindFirstObjectByType<TrafficNetwork>();
+            if (!streets || streets.NodeCount == 0) return;
+            if (streetEdges == null)
+            {
+                var lanes = streets.Lanes;
+                streetEdges = new RouteMath.Edge[lanes.Count];
+                for (int i = 0; i < lanes.Count; i++) streetEdges[i] = new RouteMath.Edge(lanes[i].Data.From, lanes[i].Data.To, lanes[i].Length);
+            }
+            var me = transform.position;
+            bool below = me.y < SunkenRoadY;
+            int start = NearestNode(new Vector2(me.x, me.z), below), goal = NearestNode(mark, false);
+            if (start == routeStart && goal == routeGoal) return;
+            routeStart = start;
+            routeGoal = goal;
+            route = RouteMath.ShortestPath(streets.NodeCount, streetEdges, start, goal);
+            // Si ya vas hacia el segundo cruce, no se vuelve atrás hasta el primero.
+            if (route is { Count: >= 2 } && RouteMath.SkipFirst(XZ(me), XZ(streets.Node(route[0])), XZ(streets.Node(route[1])))) route.RemoveAt(0);
+            routeMeters = 0f;
+            if (route != null)
+                for (int i = 1; i < route.Count; i++) routeMeters += Vector3.Distance(streets.Node(route[i - 1]), streets.Node(route[i]));
+        }
+
+        const float SunkenRoadY = -3f;
+
+        static Vector2 XZ(Vector3 v) => new(v.x, v.z);
+
+        /// <summary>Metros hasta la marca: por la ruta (con el trozo hasta el primer cruce y del último a la marca) o, sin ruta, en línea recta.</summary>
+        float RouteMetersTo(Vector2 mark)
+        {
+            var me = XZ(transform.position);
+            if (route == null || route.Count == 0 || !streets) return Vector2.Distance(me, mark);
+            return routeMeters + Vector2.Distance(me, XZ(streets.Node(route[0]))) + Vector2.Distance(XZ(streets.Node(route[^1])), mark);
+        }
+
+        int NearestNode(Vector2 xz, bool allowSunken)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < streets.NodeCount; i++)
+            {
+                var n = streets.Node(i);
+                if (!allowSunken && n.y < SunkenRoadY) continue;
+                float d = (new Vector2(n.x, n.z) - xz).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>La ruta en el mapa: del jugador al primer nodo, por los tramos de calle (con sus curvas) y del último a la marca.</summary>
+        void DrawRoute(System.Func<Vector3, Vector2> place, Vector2 mark, float width)
+        {
+            if (route == null || !streets) return;
+            var color = MapBlip.Style(MapIcon.Waypoint).color;
+            var last = place(transform.position);
+            for (int i = 0; i < route.Count; i++)
+            {
+                if (i > 0)
+                {
+                    int lane = streets.LinkBetween(route[i - 1], route[i]);
+                    bool reversed = lane < 0;
+                    if (reversed) lane = streets.LinkBetween(route[i], route[i - 1]);
+                    if (lane >= 0)
+                    {
+                        var pts = streets.Lanes[lane].Points;
+                        for (int k = 0; k < pts.Length; k++)
+                        {
+                            var p = place(pts[reversed ? pts.Length - 1 - k : k]);
+                            Segment(last, p, width, color);
+                            last = p;
+                        }
+                    }
+                }
+                var node = place(streets.Node(route[i]));
+                Segment(last, node, width, color);
+                last = node;
+            }
+            Segment(last, place(new Vector3(mark.x, 0f, mark.y)), width, color);
+        }
+
+        static void Segment(Vector2 a, Vector2 b, float width, Color color)
+        {
+            var d = b - a;
+            float length = d.magnitude;
+            if (length < 0.5f) return;
+            var matrix = GUI.matrix;
+            var old = GUI.color;
+            GUI.color = color;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            GUI.DrawTexture(new Rect(a.x, a.y - width / 2f, length + width / 2f, width), Texture2D.whiteTexture);
+            GUI.matrix = matrix;
+            GUI.color = old;
+        }
 
         Vector2 rightPressAt;
         float rightDragged;
@@ -277,6 +388,8 @@ namespace GTAChiraq
             Vector2 Place(Vector3 w) => MapMath.ToScreen(frame.ToUv(w), area);
             float metersToPx = area.width / frame.Size.x;
 
+            // La ruta va debajo de los nombres de calle y de los iconos.
+            if (Waypoint is { } routeMark) DrawRoute(Place, routeMark, Mathf.Clamp(3f * zoom, 3f, 6f));
             DrawStreetNames(Place, metersToPx, view.size);
 
             // Nombres de los territorios: uno por grupo, en su trozo más grande.
@@ -330,7 +443,7 @@ namespace GTAChiraq
             {
                 var p = Place(new Vector3(mark.x, 0f, mark.y));
                 Icon(p, MapIcon.Waypoint, iconSize + 4f);
-                float meters = Vector2.Distance(mark, new Vector2(transform.position.x, transform.position.z));
+                float meters = RouteMetersTo(mark);
                 Label(new Rect(p.x - 60f, p.y + iconSize / 2f + 4f, 120f, 16f), $"{meters:0} m", 11, Color.white, new Color(0f, 0f, 0f, 0.6f));
             }
             var me = Place(transform.position);
