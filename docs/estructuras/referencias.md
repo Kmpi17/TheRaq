@@ -30,3 +30,5 @@ Las imágenes están en `img/estructures/`. `gang.png` sigue en `img/`.
 |---|---|
 | Foto de stock «carretera Chicago» (dreamstime, 2026-12-01) | Autopista de Chicago a cielo abierto con **talud de césped** a un lado, árboles grandes en la ladera y farolas de brazo arriba: el talud verde de S KINCAID EXPWY. |
 | Noticia del Chicago Skyway (europapress, 2026-12-01; no se pudo abrir) | La idea de una autopista de peaje **elevada sobre pilares** que pasa por encima de todo: el viaducto HARBOR SKYWAY (nombre inventado). |
+
+Búsquedas de vivienda de ladrillo de Chicago (2026-12-17, para el complejo residencial ficticio): ver [docs/pipeline/referencias.md](../pipeline/referencias.md).

@@ -11,6 +11,7 @@ Este archivo es solo el **índice**. El contenido está separado por tema en [`d
 | [reglas.md](docs/estructuras/reglas.md) | Reglas generales de estilo, diseño y forma de trabajar | **Siempre**, antes de tocar o hablar de cualquier estructura |
 | [mapa.md](docs/estructuras/mapa.md) | Esquema del mundo con coordenadas de cada zona (el detalle, en `mapa/mapa.png`) | Para ubicar un cambio |
 | [referencias.md](docs/estructuras/referencias.md) | Tabla de imágenes de `img/estructures/` y qué se toma de cada una | Al mirar las referencias o añadir una imagen |
+| [docs/pipeline/](docs/pipeline/README.md) | Propuesta del pipeline Blender → Unity, biblioteca de piezas y el complejo residencial ficticio | Al modelar algo en Blender o diseñar el complejo |
 | [calles.md](docs/estructuras/calles.md) | Nombres de las calles y detalle vial (semáforos, STOP, pasos de cebra, cables, alcantarillado) | Al crear o cambiar una calle, y al diseñar una zona nueva |
 | [catalogo.md](docs/estructuras/catalogo.md) | Catálogo de estructuras con medidas | Al crear o cambiar un tipo de edificio o prop |
 | [peticiones.md](docs/estructuras/peticiones.md) | Registro con fecha de lo pedido sobre el mundo (índice; los archivos por fechas en `peticiones/`) | Al anotar una petición nueva; para no repetir errores |
