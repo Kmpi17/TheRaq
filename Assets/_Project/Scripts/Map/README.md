@@ -11,7 +11,13 @@
 
 Colores de los territorios: `FactionCatalog.MapColor` (el de la ropa de cada grupo; el bloque del jugador en azul claro). Las zonas en disputa salen a rayas rojas. La capa de territorios se hace en el momento (un píxel cada 4 m) desde `FactionCatalog.TerritoryAt`.
 
-## De dónde sale la foto
+## Mapa dibujado (2026-12-17)
+
+Petición del usuario (2026-12-16): «que se vea mejor y no sea una captura cenital sin más». Ya no es una foto: el generador pinta cada objeto con el **color plano de su capa** y le pone sombras y bordes según su altura (`Editor/MapStyle.cs`, shader `Hidden/GTAChiraq/MapaPlano`; detalle en [`Editor/Docs/tiendas-y-mapa.md`](../../Editor/Docs/tiendas-y-mapa.md)). Colores de la interfaz «Bajo las vías»: fondo de túnel, calles gris claro, autopista más clara, aceras oscuras, parques verde apagado, agua azul, vías y patios de tren marrones, el elevado óxido y los tejados grises, más claros cuanto más altos. Sin coches, gente, farolas, rótulos ni manchas de nieve. Antes y después: `ingame/tiendas_mapa/v01_tiendas_y_mapa/` y `v02_mapa_dibujado/`.
+
+*GTAChiraq > Rehacer solo el mapa* (`RebakeMapOnly`) lo rehace sobre la escena ya generada, sin regenerar el mundo (unos 50 s en batchmode).
+
+## De dónde sale la imagen (antes, la foto)
 
 `PrototypeSceneBuilder.Minimap.cs` la hace al construir la escena (ver [`Editor/Docs/tiendas-y-mapa.md`](../../Editor/Docs/tiendas-y-mapa.md)): `Textures/Minimapa.png` (3342 × 4096 desde el 2026-12-02, unos 4 px por metro, con MSAA 8× y filtro trilineal; cubre de x −310 a 510 y de z −495 a 510). Si cambia el mundo, se rehace sola al regenerar la escena; si se amplía el mapa, hay que cambiar `MapMin` y `MapSize` en el generador.
 
@@ -20,12 +26,13 @@ Colores de los territorios: `FactionCatalog.MapColor` (el de la ropa de cada gru
 - Sin ruta marcada (GPS) ni puntos que ponga el jugador.
 - A 6× se nota el píxel de la foto (4 px por metro).
 - Los NPC no salen en el mapa (solo la policía).
-- La foto es de mediodía: de noche el mapa no se oscurece.
+- El mapa no se oscurece de noche.
+- Un material nuevo que no diga lo que es (`MapStyle.LayerFor`, por palabras del nombre) sale como suelo, o como edificio si es alto y ancho; lo que deba verse distinto necesita su palabra.
 - Sin radar, lo que está cerca (policía, objetivo) solo se ve abriendo el mapa.
 
 ## Tests
 
-EditMode `ShopAndMapTests` (marco del mapa, mapa grande sin deformar, colores de los grupos) y las capturas de `ShopMapCapturePlayTests` (ver `Scripts/Shops/README.md`).
+EditMode `MapStyleTests` (capa de cada cosa; sombra al sureste y borde de lo alto), `ShopAndMapTests` (marco del mapa, mapa grande sin deformar, colores de los grupos) y las capturas de `ShopMapCapturePlayTests` (ver `Scripts/Shops/README.md`).
 
 ## Esquinas (2026-11-29)
 

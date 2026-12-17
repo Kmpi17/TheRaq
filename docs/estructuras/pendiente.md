@@ -62,7 +62,7 @@ Una fase cada vez; al acabar, informe y **esperar el OK del usuario** antes de l
 
 ## Tráfico y lo que se mueve: lo que queda (2026-11-17)
 - ~~Robar un coche del tráfico (sacar al conductor)~~ hecho el 2026-12-16 (parado o casi; ver `Scripts/Traffic/README.md`). Faltan conductores NPC visibles (los cristales son opacos), que el conductor salga arrastrado desde el asiento y coches que se paren a dejar cruzar a los peatones en los pasos de cebra.
-- Mapa del juego (M), petición del 2026-12-16: que se vea mejor y no sea una captura cenital sin más (`Textures/Minimapa.png`). Se deja para hacerlo con una herramienta que conectará el usuario por MCP.
+- ~~Mapa del juego (M), petición del 2026-12-16: que se vea mejor y no sea una captura cenital sin más.~~ Hecho el 2026-12-17: mapa dibujado (`MapStyle`, ver `Scripts/Map/README.md`). Falta: que se oscurezca de noche y una ruta marcada (GPS).
 - Que los cruces sin semáforo se repartan el paso (ahora solo frena el que ve a otro delante) y adelantar a un coche parado.
 - Policía patrullando y coches de las facciones por su barrio (con la música alta).
 - La diagonal S HALDANE AVE en la red del tráfico; rampas de la autopista oeste para que el tráfico entre y salga (la del este ya las tiene).

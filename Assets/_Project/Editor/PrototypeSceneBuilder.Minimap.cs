@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -6,7 +7,7 @@ using UnityEngine;
 namespace GTAChiraq.Editor
 {
     /// <summary>
-    /// Minimapa: foto cenital del mundo (cámara ortográfica a mediodía, sin niebla, sin gente ni el jugador) guardada en
+    /// Mapa: vista cenital del mundo dibujada por capas (MapStyle: colores planos, sombras y bordes; sin gente, coches ni el jugador) guardada en
     /// <c>Textures/Minimapa.png</c> y el componente <see cref="Minimap"/> en el jugador, más las
     /// marcas fijas de la casa y el estudio (las tiendas las pone <see cref="ShopLife"/>). Va al final de Build(), con
     /// todo construido. Diseño en <c>Editor/Docs/minimapa.md</c>.
@@ -60,48 +61,37 @@ namespace GTAChiraq.Editor
             cam.farClipPlane = 600f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.08f, 0.09f, 0.1f);
-            cam.cullingMask = ~((1 << 2) | (1 << NpcLayer)); // sin el jugador ni la gente
+            cam.cullingMask = ~((1 << 2) | (1 << 6) | (1 << NpcLayer)); // sin el jugador, los coches ni la gente
             go.transform.SetPositionAndRotation(new Vector3(MapMin.x + MapSize.x / 2f, 400f, MapMin.y + MapSize.y / 2f), Quaternion.Euler(90f, 0f, 0f));
 
             var weather = Object.FindAnyObjectByType<WeatherSystem>();
             if (weather) weather.Preview(12f, 0f, 0f, cam);
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
-            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
             var readback = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            cam.targetTexture = target;
+            var heightRead = new Texture2D(width, height, TextureFormat.RFloat, false);
+            var flat = new FlatMapMaterials();
             try
             {
-                cam.Render(); // el primer fotograma tras abrir la escena sale quemado
-                cam.Render();
-                RenderTexture.active = target;
-                readback.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-                readback.Apply();
+                // 1) Colores planos por capa (con antialiasing). 2) Altura de cada píxel (sin él: no se mezclan alturas).
+                flat.Apply();
+                RenderInto(cam, readback, RenderTextureFormat.ARGB32, 8, new Color(0.1f, 0.12f, 0.12f));
+                flat.SetHeightMode();
+                RenderInto(cam, heightRead, RenderTextureFormat.RFloat, 1, new Color(-20f, 0f, 0f));
             }
             finally
             {
+                flat.Restore();
                 RenderSettings.fog = fog;
-                RenderTexture.active = null;
-                cam.targetTexture = null;
-                Object.DestroyImmediate(target);
                 Object.DestroyImmediate(go);
             }
 
-            // Estilo de mapa: algo menos de color y más contraste, para que los iconos y los territorios se lean encima.
             var px = readback.GetPixels32();
-            for (int i = 0; i < px.Length; i++)
-            {
-                Color c = px[i];
-                float g = c.grayscale;
-                c = Color.Lerp(new Color(g, g, g), c, 0.7f);
-                c.r = Mathf.Clamp01((c.r - 0.5f) * 1.15f + 0.47f);
-                c.g = Mathf.Clamp01((c.g - 0.5f) * 1.15f + 0.47f);
-                c.b = Mathf.Clamp01((c.b - 0.5f) * 1.15f + 0.49f);
-                c.a = 1f;
-                px[i] = c;
-            }
+            var heights = heightRead.GetRawTextureData<float>().ToArray();
+            MapStyle.Shade(px, heights, width, height, MapSize.y / height);
             readback.SetPixels32(px);
             readback.Apply();
+            Object.DestroyImmediate(heightRead);
             string full = Path.Combine(Path.GetDirectoryName(Application.dataPath), MapTexturePath);
             Directory.CreateDirectory(Path.GetDirectoryName(full));
             File.WriteAllBytes(full, readback.EncodeToPNG());
@@ -120,6 +110,88 @@ namespace GTAChiraq.Editor
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(MapTexturePath);
+        }
+        static void RenderInto(Camera cam, Texture2D into, RenderTextureFormat format, int msaa, Color clear)
+        {
+            var target = new RenderTexture(into.width, into.height, 24, format) { antiAliasing = msaa };
+            cam.backgroundColor = clear;
+            cam.targetTexture = target;
+            try
+            {
+                cam.Render(); // el primer fotograma tras abrir la escena sale quemado
+                cam.Render();
+                RenderTexture.active = target;
+                into.ReadPixels(new Rect(0, 0, into.width, into.height), 0, 0);
+                into.Apply();
+            }
+            finally
+            {
+                RenderTexture.active = null;
+                cam.targetTexture = null;
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        /// <summary>
+        /// Cambia, mientras se hace el mapa, el material de todo lo que se ve por el color plano de su capa
+        /// (<see cref="MapStyle.LayerFor"/>) y apaga lo que no sale; <see cref="Restore"/> lo deja todo como estaba.
+        /// </summary>
+        sealed class FlatMapMaterials
+        {
+            readonly List<(Renderer renderer, Material[] materials, bool enabled)> saved = new();
+            readonly Dictionary<MapLayer, Material> byLayer = new();
+
+            public void Apply()
+            {
+                var shader = Shader.Find("Hidden/GTAChiraq/MapaPlano");
+                foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    saved.Add((r, r.sharedMaterials, r.enabled));
+                    var layer = r is MeshRenderer ? MapStyle.LayerFor(r.sharedMaterials.Select(m => m ? m.name : "").ToArray(), r.bounds.size) : MapLayer.Hidden;
+                    if (layer == MapLayer.Hidden)
+                    {
+                        r.enabled = false;
+                        continue;
+                    }
+                    if (!byLayer.TryGetValue(layer, out var mat))
+                    {
+                        mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                        mat.SetColor("_Color", MapStyle.ColorOf(layer));
+                        byLayer[layer] = mat;
+                    }
+                    r.sharedMaterials = Enumerable.Repeat(mat, r.sharedMaterials.Length).ToArray();
+                }
+            }
+
+            public void SetHeightMode()
+            {
+                foreach (var m in byLayer.Values) m.SetFloat("_Mode", 1f);
+            }
+
+            public void Restore()
+            {
+                foreach (var (renderer, materials, enabled) in saved)
+                {
+                    if (!renderer) continue;
+                    renderer.sharedMaterials = materials;
+                    renderer.enabled = enabled;
+                }
+                foreach (var m in byLayer.Values) Object.DestroyImmediate(m);
+                saved.Clear();
+                byLayer.Clear();
+            }
+        }
+
+        /// <summary>Rehace solo el mapa sobre la escena ya generada (para probar su estilo sin regenerar el mundo).</summary>
+        [MenuItem("GTAChiraq/Rehacer solo el mapa")]
+        public static void RebakeMapOnly()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(ScenePath);
+            var texture = BakeMapTexture();
+            var minimap = Object.FindAnyObjectByType<Minimap>();
+            if (minimap) minimap.Configure(texture, MapMin, MapSize);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            Debug.Log("[GTAChiraq] Mapa rehecho en " + MapTexturePath);
         }
     }
 }
