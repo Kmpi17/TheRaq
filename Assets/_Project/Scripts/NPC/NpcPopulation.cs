@@ -442,6 +442,7 @@ namespace GTAChiraq
                 var ids = role == NpcRole.Police ? FactionCatalog.PoliceOutfit(policeTactical, rng)
                     : role == NpcRole.Civilian && day && FactionCatalog.IsIndustrial(position) && rng.NextDouble() < 0.7
                     ? FactionCatalog.WorkerOutfit(rng)
+                    : raider && role == NpcRole.Gang ? FactionCatalog.RaiderOutfit(faction, rng)
                     : FactionCatalog.RandomOutfit(role == NpcRole.Gang ? faction : Faction.None, rng);
                 outfit.Wear(ids, 0.7f + (float)rng.NextDouble() * 0.75f, rng.Next(1, int.MaxValue)); // peinado y cara al azar
             }

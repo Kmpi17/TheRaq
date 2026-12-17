@@ -477,6 +477,252 @@ def tex_metal(name, base, links=True):
         shade -= 0.25 * (((v * 60) % 1.0) < 0.2)
     return to_image(name, paint(base, shade))
 
+# ---------------------------------------------------------------- piezas de calidad (catálogo del 2026-12-16)
+# docs/npcs/catalogo_ropa.md: cada prenda es otra malla u otra construcción pintada, con los colores de verdad en la
+# textura (no se tiñen: no están en CLOTH_BASE). Todo inventado: sin marcas, logotipos ni números reales.
+def stamp_rect(mask_u, mask_v, cu, cv, hu, hv):
+    return (np.minimum(abs(mask_u - cu), 1 - abs(mask_u - cu)) < hu) & (abs(mask_v - cv) < hv)
+
+def tex_leather_jacket(name):
+    """Chaqueta de cuero marrón de los 2010: cuero con arrugas y brillo gastado, cremallera dorada delante, costuras
+    de panel y parches bordados inventados (escudo, estrella, círculo con letra, número genérico) en pecho y espalda."""
+    u, v = grid()
+    base = np.array((0.30, 0.18, 0.11))
+    shade = shade_base(0.03, 32, 0.06)
+    crease = np.sin(u * 2 * np.pi * 7 + 2.5 * np.sin(v * 9)) * np.sin(v * 2 * np.pi * 5 + u * 4)
+    shade += 0.10 * np.clip(crease, 0, 1) ** 3 - 0.06 * np.clip(-crease, 0, 1) ** 2      # arrugas: cresta clara, surco
+    shade += 0.12 * gauss(u, v, 0.40, 0.70, 0.08, 0.20) + 0.12 * gauss(u, v, 0.60, 0.70, 0.08, 0.20)   # brillo del pecho
+    shade -= 0.12 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))           # costados
+    seam = (np.abs(np.abs(u - 0.5) - 0.11) < 0.003) | (np.abs(v - 0.62) < 0.003) * (np.abs(u - 0.5) > 0.2)
+    shade -= 0.22 * seam
+    rgb = paint(base, shade)
+    zip_ = np.abs(u - 0.5) < 0.006
+    rgb[zip_] = np.array((0.78, 0.62, 0.28)) * (0.8 + 0.3 * ((v[zip_] * 90) % 1.0 > 0.5))[..., None]
+    rib = v < 0.07                                                   # cintura de punto negro
+    rgb[rib] = (np.array((0.07, 0.07, 0.08)) * (0.8 + 0.25 * np.sin(u[rib] * 2 * np.pi * 70))[..., None])
+    # parches: (centro u, centro v, medio ancho, medio alto, color, forma)
+    patches = [(0.40, 0.80, 0.045, 0.060, (0.62, 0.10, 0.10), "shield"), (0.61, 0.82, 0.040, 0.040, (0.85, 0.78, 0.55), "star"),
+               (0.37, 0.45, 0.050, 0.050, (0.12, 0.20, 0.42), "circle"), (0.0, 0.68, 0.11, 0.10, (0.85, 0.80, 0.68), "back")]
+    for cu, cv, hu, hv, col, shape in patches:
+        du = np.minimum(abs(u - cu), 1 - abs(u - cu)) / hu
+        dv = (v - cv) / hv
+        if shape == "shield":
+            m = (np.abs(du) < 1) & (dv < 1) & (dv > -1 + np.abs(du) ** 2 * 0.0) & (dv > np.abs(du) * 1.6 - 1.6)
+        elif shape == "star":
+            a = np.arctan2(dv, du); r = np.hypot(du, dv)
+            m = r < 0.55 + 0.45 * np.cos(5 * a) ** 2
+        elif shape == "circle":
+            m = np.hypot(du, dv) < 1
+        else:
+            m = (np.hypot(du, dv * 1.2) < 1)
+        edge = m & ~(np.hypot(du, dv) < 0.82) if shape != "star" else m & (np.hypot(du, dv) > 0.75)
+        rgb[m] = np.array(col) * (0.92 + 0.08 * np.sin(u[m] * 2 * np.pi * 120))[..., None]   # bordado
+        rgb[edge] = np.array((0.88, 0.80, 0.45))                                          # ribete
+        if shape in ("circle", "back"):                                                   # letra inventada (una «K» de bloque)
+            k = m & (((np.abs(du + 0.25) < 0.12) & (np.abs(dv) < 0.55)) | ((np.abs(np.abs(dv) - (du + 0.1) * 1.1) < 0.12) & (du > -0.15) & (du < 0.45)))
+            rgb[k] = np.array((0.92, 0.88, 0.78))
+    return to_image(name, rgb)
+
+def tex_rib(name, color):
+    u, v = grid()
+    shade = shade_base(0.02, 16, 0.02) + 0.12 * np.sin(u * 2 * np.pi * 50)
+    return to_image(name, paint(color, shade))
+
+def smooth_field(cycles):
+    """Ruido suave y sin costura (pasa-bajos de ruido blanco con la FFT): unas «cycles» manchas por lado. Media 0, desviación 1."""
+    f = np.fft.fft2(RNG.normal(0.0, 1.0, (TEX, TEX)))
+    k = np.fft.fftfreq(TEX) * TEX
+    kk = np.hypot(*np.meshgrid(k, k))
+    out = np.real(np.fft.ifft2(f * np.exp(-(kk / cycles) ** 2)))
+    return (out - out.mean()) / (out.std() or 1.0)
+
+def tex_camo(name):
+    """Cargo de camuflaje boscoso: manchas de cuatro colores con borde irregular, sarga, costuras laterales, bolsillos de
+    fuelle con solapa en el muslo y desgaste en rodilla y bajo."""
+    u, v = grid()
+    cols = [np.array(c) for c in ((0.46, 0.43, 0.30), (0.27, 0.33, 0.19), (0.42, 0.30, 0.18), (0.12, 0.12, 0.10))]
+    rgb = np.broadcast_to(cols[0], (TEX, TEX, 3)).copy()
+    for i, col in enumerate(cols[1:]):
+        field = smooth_field(9) + 0.35 * smooth_field(22)          # manchas redondeadas con el borde roto
+        rgb[field > 0.45 + 0.15 * i] = col
+    shade = 1.0 + 0.03 * np.sin((u * 120 + v * 120) * np.pi) + noise(0.02)
+    shade -= 0.18 * (np.abs(((u * 2) % 1.0) - 0.75) < 0.006)                         # costura de fuera
+    for cu in (0.25, 0.75):                                                           # bolsillos de fuelle
+        pocket = stamp_rect(u, v, cu, 0.60, 0.07, 0.10)
+        shade -= 0.10 * pocket
+        shade -= 0.25 * (stamp_rect(u, v, cu, 0.70, 0.075, 0.004) | (pocket & ~stamp_rect(u, v, cu, 0.60, 0.064, 0.092)))
+        shade -= 0.12 * stamp_rect(u, v, cu, 0.69, 0.075, 0.018)                       # solapa
+    shade += 0.10 * gauss(u, v, 0.5, 0.42, 0.10, 0.05) + 0.10 * gauss(u, v, 0.0, 0.42, 0.10, 0.05)   # rodilla gastada
+    shade -= 0.12 * np.clip(0.06 - v, 0, 1) / 0.06
+    return to_image(name, rgb * shade[..., None])
+
+def tex_balaclava(name):
+    """Pasamontañas negro de punto: canalé fino, bolitas del lavado y el borde de los ojos remallado."""
+    u, v = grid()
+    shade = shade_base(0.03, 16, 0.04) + 0.07 * np.sin(u * 2 * np.pi * 80) + 0.05 * (noise(1.0) > 2.2)
+    shade -= 0.25 * (np.abs(v - 0.50) < 0.012) * (np.abs(u - 0.5) < 0.14)
+    return to_image(name, paint((0.075, 0.075, 0.085), shade))
+
+def tex_graphic_tee(name):
+    """Camiseta negra con estampado frontal grande inventado, de serigrafía desvaída: un círculo con el perfil de unos
+    bloques y las vías del tren, dos barras de letras y el borde cuarteado (no se lee ninguna palabra real)."""
+    u, v = grid()
+    base = np.array((0.075, 0.075, 0.08))
+    shade = 1.0 + noise(0.02) + blur_noise(8, 0.04)
+    shade -= 0.12 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))
+    rgb = paint(base, shade)
+    du, dv = (u - 0.5) / 0.09, (v - 0.70) / 0.13
+    ring = np.hypot(du, dv)
+    crack = (blur_noise(32, 1.0) + 0.5 * noise(1.0)) > -0.35                     # tinta cuarteada
+    skyline = (dv < -0.1 + 0.35 * (np.floor((du + 1) * 4) % 3 == 0) + 0.2 * (np.floor((du + 1) * 6) % 2)) & (dv > -0.55)
+    tracks = (np.abs(dv + 0.62) < 0.05) | ((np.abs(dv + 0.62) < 0.12) & (np.abs(((du * 6) % 1.0) - 0.5) < 0.08))
+    ink = ((np.abs(ring - 0.92) < 0.07) | ((ring < 0.85) & (skyline | tracks))) & crack
+    bars = ((np.abs(v - 0.50) < 0.022) & (np.abs(u - 0.5) < 0.11) & ((((u - 0.39) / 0.022) % 1.0) < 0.78)) | \
+           ((np.abs(v - 0.455) < 0.012) & (np.abs(u - 0.5) < 0.07) & ((((u - 0.43) / 0.014) % 1.0) < 0.7))
+    rgb[ink | (bars & crack)] = np.array((0.80, 0.76, 0.66)) * (0.85 + 0.15 * blur_noise(16, 1.0))[ink | (bars & crack)][..., None]
+    return to_image(name, rgb)
+
+def tex_polo_emblem(name):
+    """Polo blanco roto de piqué con un emblema bordado grande inventado en el pecho izquierdo (escudo con una corona de
+    tres puntas y dos franjas), tapeta de dos botones y pliegues del faldón: el aire «preppy» de 2012-2013."""
+    u, v = grid()
+    base = np.array((0.90, 0.89, 0.85))
+    shade = shade_base(0.015, 16, 0.03) + 0.03 * ((np.sin(u * 2 * np.pi * 110) * np.sin(v * 2 * np.pi * 110)) > 0.4)
+    shade -= 0.08 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))
+    shade -= 0.14 * (np.abs(np.abs(u - 0.5) - 0.014) < 0.002) * (v > 0.84)              # tapeta
+    shade -= 0.35 * (np.abs(u - 0.5) < 0.005) * ((np.abs(v - 0.88) < 0.008) | (np.abs(v - 0.93) < 0.008))
+    rgb = paint(base, shade)
+    du, dv = (u - 0.565) / 0.045, (v - 0.80) / 0.060                                    # pecho izquierdo
+    shield = (np.abs(du) < 1) & (dv < 1) & (dv > np.abs(du) * 1.5 - 1.5)
+    crown = (dv > 0.15) & (dv < 0.62) & (np.abs(du) < 0.62) & ((np.abs(np.abs(du) - 0.45) < 0.13) | (np.abs(du) < 0.12) | (dv < 0.32))
+    bands = (np.abs(dv + 0.25) < 0.10) | (np.abs(dv + 0.55) < 0.08)
+    navy, red, gold = np.array((0.10, 0.14, 0.30)), np.array((0.62, 0.10, 0.12)), np.array((0.82, 0.68, 0.32))
+    stitch = (0.9 + 0.1 * np.sin(u * 2 * np.pi * 160 + v * 40))[..., None]
+    rgb[shield] = (navy * stitch)[shield]
+    rgb[shield & bands] = (red * stitch)[shield & bands]
+    rgb[shield & crown] = (gold * stitch)[shield & crown]
+    edge = shield & ~((np.abs(du) < 0.86) & (dv < 0.88) & (dv > np.abs(du) * 1.5 - 1.32))
+    rgb[edge] = gold
+    return to_image(name, rgb)
+
+def tex_windbreaker(name):
+    """Cortavientos de nailon de los 2010: bloques negro y blanco con una franja gris, nailon con brillo a vetas y
+    arrugas finas, media cremallera con tirador y cordón en el bajo."""
+    u, v = grid()
+    blocks = np.where(v > 0.62, 0, np.where(v > 0.52, 1, 2))
+    cols = np.array([(0.90, 0.90, 0.88), (0.45, 0.46, 0.48), (0.07, 0.07, 0.08)])
+    rgb = cols[blocks]
+    shade = 1.0 + noise(0.015) + 0.10 * np.sin(u * 2 * np.pi * 4 + v * 7) ** 8          # vetas de brillo
+    crinkle = np.sin(u * 2 * np.pi * 23 + 4 * np.sin(v * 31)) * np.sin(v * 2 * np.pi * 17 + u * 9)
+    shade += 0.06 * np.clip(crinkle, 0, 1) ** 3 - 0.05 * np.clip(-crinkle, 0, 1) ** 2
+    shade -= 0.10 * (gauss(u, v, 0.25, 0.5, 0.06, 0.7) + gauss(u, v, 0.75, 0.5, 0.06, 0.7))
+    shade -= 0.30 * ((np.abs(v - 0.62) < 0.004) | (np.abs(v - 0.52) < 0.004))            # costuras de los bloques
+    rgb = rgb * shade[..., None]
+    zipper = (np.abs(u - 0.5) < 0.005) & (v > 0.72)
+    rgb[zipper] = np.array((0.15, 0.15, 0.16))
+    rgb[(np.abs(u - 0.5) < 0.012) & (np.abs(v - 0.73) < 0.012)] = np.array((0.75, 0.75, 0.76))   # tirador
+    rgb[v < 0.04] *= 0.6                                                                    # bajo con cordón
+    return to_image(name, rgb)
+
+def tex_ripped_skinny(name):
+    """Pitillo gris lavado con rotos de 2014: hilos blancos cruzados en rodilla y muslo, agujeros que dejan ver la
+    rodilla oscura, desgaste claro alrededor y el bajo amontonado."""
+    u, v = grid()
+    base = np.array((0.48, 0.49, 0.52))
+    shade = 1.0 + blur_noise(32, 0.05) + noise(0.04) + 0.03 * np.sin(u * TEX * np.pi * 0.5 + v * 40)
+    shade += 0.20 * gauss(u, v, 0.5, 0.66, 0.10, 0.14) + 0.18 * gauss(u, v, 0.5, 0.45, 0.08, 0.06)
+    seam = np.minimum(abs(u - 0.25), abs(u - 0.75))
+    shade -= 0.22 * (seam < 0.006)
+    shade -= 0.12 * np.clip(0.03 - v, 0, 1) / 0.03
+    rgb = paint(base, shade)
+    for cu, cv, hu, hv in ((0.50, 0.455, 0.050, 0.030), (0.47, 0.66, 0.035, 0.018), (0.54, 0.72, 0.025, 0.012)):
+        rip = (np.abs(u - cu) < hu) & (np.abs(v - cv) < hv)
+        threads = rip & (np.sin((v - cv) * 2 * np.pi * 55 + 0.6 * np.sin(u * 90)) > 0.15)
+        rgb[rip] = np.array((0.16, 0.11, 0.08))                                              # la rodilla por el roto
+        rgb[threads] = np.array((0.88, 0.87, 0.84))                                          # hilos blancos
+        fray = (np.abs(u - cu) < hu * 1.35) & (np.abs(v - cv) < hv * 1.5) & ~rip
+        rgb[fray] = rgb[fray] * 1.25
+    return to_image(name, np.clip(rgb, 0, 1))
+
+def build_raised_hood(name):
+    """Capucha puesta: holgada sobre la cabeza (3 cm, más en la coronilla y detrás), con la abertura de la cara recortada
+    de la barbilla a la frente y el borde cayendo sobre el cuello y los hombros por detrás."""
+    zs = [1.470, 1.520, 1.578, 1.610, 1.650, 1.690, 1.728, 1.760, 1.790, 1.810, HEAD_Z[-1] - 0.002]
+    ths = front_angles(28, 1.1)
+    rows = []
+    for z in zs:
+        row = []
+        for th in ths[:-1]:
+            zz = max(z, HEAD_Z[0])
+            x, y, _ = head_point(zz, th)
+            r = math.hypot(x, y) or 1e-4
+            c = math.cos(th)
+            off = 0.030 + 0.014 * max(-c, 0) + 0.010 * clamp01((z - 1.70) / 0.10)
+            if z < HEAD_Z[0]:                                 # cuello: la tela cae ancha hasta los hombros (como la bajada)
+                rx, ry, cy = {1.470: (0.150, 0.128, 0.032), 1.520: (0.118, 0.110, 0.030)}[z]
+                row.append((rx * math.sin(th), cy - ry * c, z))
+            else:
+                k = (r + off) / r
+                yy = y * k + 0.012 * max(-c, 0)
+                if c < 0:                                     # por detrás no se mete bajo la nuca: tapa el cuello
+                    yy = max(yy, 0.115 * -c)
+                row.append((x * k, yy, z + (0.010 if z == zs[-1] else 0.0)))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [(z - zs[0]) / (zs[-1] - zs[0]) for z in zs]
+    top = rows[-1]
+    hood = surface(name, rows, us, vs, cap_end=(0.0, sum(p[1] for p in top) / len(top) + 0.01, max(p[2] for p in top) + 0.006))
+    bm = bmesh.new(); bm.from_mesh(hood.data)
+    face = [f for f in bm.faces if 1.578 < f.calc_center_median().z < 1.760 and f.calc_center_median().y < -0.03
+            and abs(f.calc_center_median().x) < 0.080]
+    bmesh.ops.delete(bm, geom=face, context='FACES')
+    bm.to_mesh(hood.data); bm.free()
+    return hood
+
+def build_balaclava(mat):
+    """Pasamontañas de solo ojos: casquete de punto a 7 mm de la cabeza (sigue nariz y barbilla), cuello hasta la
+    clavícula y la abertura de los ojos recortada en la malla, para que se vean los ojos de verdad."""
+    # Filas apretadas en la nariz y los labios (si no, la nariz asoma entre dos filas) y bulto en las orejas.
+    zs = [1.578, 1.597, 1.618, 1.636, 1.650, 1.664, 1.678, 1.690, 1.728, 1.753, 1.780, 1.800, HEAD_Z[-1] - 0.004]
+    ths = front_angles(32, 1.3)
+    rows = []
+    for z in zs:
+        row = []
+        for th in ths[:-1]:
+            x, y, _ = head_point(z, th)
+            r = math.hypot(x, y) or 1e-4
+            ear = 0.024 * g1(z, 1.698, 0.030) * g1(abs(th), 1.66, 0.40)
+            k = (r + 0.008 + ear) / r
+            row.append((x * k, y * k, z + (0.006 if z == zs[-1] else 0.0)))
+        rows.append(row)
+    us = [(th + math.pi) / (2 * math.pi) for th in ths]
+    vs = [0.15 + 0.85 * (z - zs[0]) / (zs[-1] - zs[0]) for z in zs]
+    top = rows[-1]
+    shell = surface("Pasamontanas", rows, us, vs, cap_end=(0.0, sum(p[1] for p in top) / len(top), max(p[2] for p in top) + 0.003))
+    bm = bmesh.new(); bm.from_mesh(shell.data)
+    eyes = [f for f in bm.faces if 1.690 < f.calc_center_median().z < 1.728 and f.calc_center_median().y < -0.04
+            and abs(f.calc_center_median().x) < 0.066]
+    bmesh.ops.delete(bm, geom=eyes, context='FACES')
+    bm.to_mesh(shell.data); bm.free()
+    neck = ring_band("Pasamontanas_Cuello", [(1.440, 0.008, 0.098, 0.094), (1.485, 0.008, 0.086, 0.082),
+                                              (1.530, 0.008, 0.080, 0.077), (1.586, 0.004, 0.078, 0.092)], cols=24)
+    give(shell, mat); give(neck, mat)
+    return [shell, neck]
+
+def make_balaclava(arm, mat):
+    """El casquete sigue al cráneo; el cuello pasa a la columna del cuello y, abajo, al pecho (como un cuello vuelto)."""
+    ob = make_head_item(arm, "Ropa_Balaclava", build_balaclava(mat))
+    blend_weights(ob, lambda co: {"Cuello": 0.6 * clamp01((1.585 - co.z) / 0.06), "Pecho": 0.8 * clamp01((1.49 - co.z) / 0.04)})
+    return ob
+
+def copy_object(src_name, new_name, mat):
+    src = bpy.data.objects[src_name]
+    ob = src.copy(); ob.data = src.data.copy(); ob.name = new_name; ob.data.name = new_name
+    for c in src.users_collection:
+        c.objects.link(ob)
+    give(ob, mat)
+    return ob
+
 # ---------------------------------------------------------------- todo el vestuario
 # Color con el que se pinta cada tejido (exportar_unity.py lo divide para dejarlo en gris y el juego lo tiñe).
 CLOTH_BASE = {
@@ -593,6 +839,55 @@ def build_wardrobe(arm, pants_proxy, mats):
     skin(pendant, arm, ["Pecho"], top=1)
     out += [chain, pendant]
 
+    # Piezas de calidad del catálogo nuevo (docs/npcs/catalogo_ropa.md, 2026-12-17). Colores en la textura.
+    m["Cuero"] = material("Ropa_ChaquetaCuero", tex_leather_jacket("Tex_ChaquetaCuero"))
+    m["PuntoNegro"] = material("Ropa_PuntoNegro", tex_rib("Tex_PuntoNegro", (0.07, 0.07, 0.08)))
+    m["Camuflaje"] = material("Ropa_Camuflaje", tex_camo("Tex_Camuflaje"))
+    m["Pasamontanas"] = material("Ropa_Pasamontanas", tex_balaclava("Tex_Pasamontanas"))
+    m["Estampada"] = material("Ropa_Estampada", tex_graphic_tee("Tex_Estampada"))
+    # Chaqueta de cuero: corta (a la cadera), recta y algo rígida, cintura y puños de punto, cuello de punto negro.
+    out += make_top(arm, pants_proxy, "Ropa_LeatherJacket", m["Cuero"],
+                    {"hem": 0.80, "grow": 0.020, "band": 0.035, "folds": (0.002, 0.014), "seed": 31, "sleeve_grow": 0.010,
+                     "sleeve_folds": (0.003, 0.022)},
+                    sleeves="long",
+                    extra=[ring_band("Ropa_LeatherJacket_Cuello", [(1.462, 0.004, 0.112, 0.104), (1.505, 0.004, 0.098, 0.092),
+                                                                   (1.535, 0.006, 0.090, 0.086), (1.530, 0.006, 0.084, 0.080)])])
+    give(bpy.data.objects["Ropa_LeatherJacket_Cuello"], m["PuntoNegro"])
+    # Cargo de camuflaje: recto y holgado, bolsillos de fuelle que abultan en el muslo, algo amontonado.
+    out.append(make_pants(arm, "Ropa_CamoCargo", m["Camuflaje"], pants_table(0.106, 0.106, 0.118),
+                          {"stack": 0.022, "fb": 0.040, "pocket": 0.16, "seed": 24}))
+    # Pasamontañas (incursiones y atracos).
+    out.append(make_balaclava(arm, m["Pasamontanas"]))
+    # Camiseta estampada: la XL de inicio con el estampado (misma malla, otra construcción pintada).
+    m["NegroLiso"] = material("Ropa_NegroLiso", tex_flat("Tex_NegroLiso", (0.075, 0.075, 0.08), 0.02))
+    out += [copy_object("Ropa_Tee", "Ropa_TeeGraphic", m["Estampada"]),
+            copy_object("Ropa_Tee_Mangas", "Ropa_TeeGraphic_Mangas", m["NegroLiso"])]   # el estampado, solo delante
+
+    # Segunda tanda (2026-12-17): polo con emblema, cortavientos de nailon y pitillo con rodillas rotas.
+    m["PoloEmblema"] = material("Ropa_PoloEmblema", tex_polo_emblem("Tex_PoloEmblema"))
+    m["Cortavientos"] = material("Ropa_Cortavientos", tex_windbreaker("Tex_Cortavientos"))
+    m["PitilloRoto"] = material("Ropa_PitilloRoto", tex_ripped_skinny("Tex_PitilloRoto"))
+    m["BlancoPique"] = material("Ropa_BlancoPique", tex_flat("Tex_BlancoPique", (0.90, 0.89, 0.85), 0.015))
+    out += [copy_object("Ropa_Polo", "Ropa_PoloEmblem", m["PoloEmblema"]),
+            copy_object("Ropa_Polo_Mangas", "Ropa_PoloEmblem_Mangas", m["BlancoPique"]),
+            copy_object("Ropa_Polo_Cuello", "Ropa_PoloEmblem_Cuello", m["BlancoPique"])]
+    # Cortavientos: holgado y fino (caída de nailon), bajo con cordón, manga larga, cuello alto de cremallera.
+    out += make_top(arm, pants_proxy, "Ropa_Windbreaker", m["Cortavientos"],
+                    {"hem": 0.74, "grow": 0.016, "band": 0.02, "folds": (0.007, 0.050), "seed": 33, "sleeve_grow": 0.008,
+                     "sleeve_folds": (0.006, 0.050)},
+                    sleeves="long",
+                    extra=[ring_band("Ropa_Windbreaker_Cuello", [(1.462, 0.004, 0.106, 0.098), (1.510, 0.004, 0.094, 0.088),
+                                                                 (1.545, 0.006, 0.088, 0.084), (1.540, 0.006, 0.082, 0.078)])])
+    out.append(copy_object("Ropa_SkinnyJeans", "Ropa_SkinnyRipped", m["PitilloRoto"]))
+    # Sudadera con la capucha puesta (de noche, con nieve): el cuerpo de la sudadera y la capucha sobre la cabeza.
+    hood_up = make_top(arm, pants_proxy, "Ropa_HoodieUp", m["Sudadera"],
+                       {"hem": 0.72, "grow": 0.010, "band": 0.05, "folds": (0.006, 0.040), "seed": 4, "sleeve_grow": 0.006},
+                       sleeves="long")
+    raised = build_raised_hood("Ropa_HoodieUp_Capucha")
+    give(raised, m["Sudadera"])
+    skin(raised, arm, ["Craneo"], top=1)
+    blend_weights(raised, lambda co: {"Cuello": 0.5 * clamp01((1.60 - co.z) / 0.05), "Pecho": 0.9 * clamp01((1.53 - co.z) / 0.05)})
+    out += hood_up + [raised]
     for o in out:
         o.hide_set(True); o.hide_render = True
     return out

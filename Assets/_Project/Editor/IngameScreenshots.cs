@@ -176,7 +176,44 @@ namespace GTAChiraq.Editor
             ("7_nieve_noche", 23f, 0f, 1f),
         };
 
-        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Append("armas").Distinct();
+        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Append("armas").Append("ropa").Distinct();
+
+        // "ropa" (2026-12-17): el jugador en su sitio de las capturas de "personaje", vestido con cada conjunto, de frente,
+        // de tres cuartos y de espaldas. Para ver las prendas del catálogo nuevo (docs/npcs/catalogo_ropa.md).
+        static readonly (string name, string[] ids)[] OutfitLooks =
+        {
+            ("01_cuero_y_camuflaje", new[] { "chaqueta_cuero", "cargo_camuflaje", "botas_trigo" }),
+            ("02_estampada", new[] { "camiseta_estampada", "pitillo_negro", "altas_blancas" }),
+            ("03_pasamontanas", new[] { "pasamontanas", "sudadera_negra", "cargo_camuflaje", "botas_trigo" }),
+            ("04_polo_y_rotos", new[] { "polo_emblema", "pitillo_roto", "altas_rojas", "cadena_oro" }),
+            ("05_cortavientos", new[] { "cortavientos", "pitillo_roto", "zapatillas_blancas" }),
+            ("06_capucha_puesta", new[] { "sudadera_capucha_negra", "chandal_negro", "botas_trigo" }),
+            ("07_inicio", null),
+        };
+        static readonly Vector3 OutfitPlayer = new(-10f, 1.1f, -71.5f);
+
+        static IEnumerable<(string name, Vector3 from, Vector3 to)> OutfitViews()
+        {
+            var angles = new[] { ("1_frente", 0f), ("2_tres_cuartos", 40f), ("3_espalda", 180f) };
+            foreach (var (look, _) in OutfitLooks)
+                foreach (var (tag, yaw) in angles)
+                {
+                    var dir = Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0.45f, 2.3f);
+                    yield return ($"{look}_{tag}", OutfitPlayer + dir, OutfitPlayer + new Vector3(0f, 0.05f, 0f));
+                }
+        }
+
+        /// <summary>Viste al jugador con el conjunto de la vista (null: el de inicio). Solo para el elemento "ropa".</summary>
+        static void DressFor(string element, string view)
+        {
+            if (element != "ropa") return;
+            var outfit = Object.FindObjectsByType<PlayerOutfit>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .FirstOrDefault(o => !o.GetComponent<NpcBrain>());
+            if (!outfit) return;
+            var ids = OutfitLooks.First(l => view.StartsWith(l.name)).ids;
+            if (ids == null) outfit.PreviewInEditor();
+            else outfit.Wear(ids);
+        }
 
         // Escaparate de armas (elemento "armas", 2026-12-06): copias del objeto Pistola del jugador con piezas y acabados
         // (WeaponLook), lejos del mapa, a 4 aumentos y vistas de lado. Solo en memoria: la escena no se guarda.
@@ -246,6 +283,11 @@ namespace GTAChiraq.Editor
             if (element == "armas")
             {
                 foreach (var v in ShowroomViews()) yield return v;
+                yield break;
+            }
+            if (element == "ropa")
+            {
+                foreach (var v in OutfitViews()) yield return v;
                 yield break;
             }
             if (element != "trap")
@@ -360,6 +402,7 @@ namespace GTAChiraq.Editor
                     foreach (var (name, from, to) in ViewsFor(element).ToList())
                     foreach (var (suffix, hour, rain, snow) in states)
                     {
+                        DressFor(element, name);
                         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from, Vector3.up));
                         if (weather) weather.Preview(name.EndsWith("_noche") ? 23f : hour, rain, snow, camera); // una vista "…_noche" sale de noche
                         camera.Render();

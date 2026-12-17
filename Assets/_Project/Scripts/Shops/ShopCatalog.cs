@@ -119,7 +119,7 @@ namespace GTAChiraq
                 ClothingStyle.Cap or ClothingStyle.Beanie or ClothingStyle.Durag => 18,
                 ClothingStyle.BucketHat => 22,
                 ClothingStyle.Sweatpants => 25,
-                ClothingStyle.Hoodie => 40,
+                ClothingStyle.Hoodie or ClothingStyle.HoodieUp => 40,
                 ClothingStyle.Polo or ClothingStyle.Shirt => 35,
                 ClothingStyle.Jeans or ClothingStyle.Khakis => 45,
                 ClothingStyle.Sneakers => 70,
@@ -133,6 +133,13 @@ namespace GTAChiraq
                 ClothingStyle.Sunglasses => 25,
                 ClothingStyle.Chain => 180,
                 ClothingStyle.ChainPendant => 260,
+                ClothingStyle.LeatherJacket => 220,
+                ClothingStyle.CamoCargo => 60,
+                ClothingStyle.Balaclava => 20,
+                ClothingStyle.TeeGraphic => 30,
+                ClothingStyle.PoloEmblem => 65,
+                ClothingStyle.Windbreaker => 70,
+                ClothingStyle.SkinnyRipped => 60,
                 _ => 30,
             };
             // Las cadenas de oro y las gafas doradas, más caras que las de plata o las negras.

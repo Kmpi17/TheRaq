@@ -157,7 +157,7 @@ namespace GTAChiraq
             // Cabeza: gorra, gorro de lana, gorro de pescador o pañuelo; o nada (se ve el pelo rapado).
             var headStyle = head?.Style;
             Show("Gorra", headStyle == ClothingStyle.Cap);
-            Show("Gorro", headStyle == ClothingStyle.Beanie);
+            Show("Gorro", headStyle is ClothingStyle.Beanie or ClothingStyle.Balaclava);
             Show("Pescador", headStyle == ClothingStyle.BucketHat);
             Show("Panuelo", headStyle == ClothingStyle.Durag);
             if (head != null)
@@ -165,7 +165,7 @@ namespace GTAChiraq
                 string piece = head.Style switch
                 {
                     ClothingStyle.Cap => "Gorra",
-                    ClothingStyle.Beanie => "Gorro",
+                    ClothingStyle.Beanie or ClothingStyle.Balaclava => "Gorro",
                     ClothingStyle.BucketHat => "Pescador",
                     _ => "Panuelo",
                 };
@@ -187,18 +187,18 @@ namespace GTAChiraq
                 var tex = TextureOf(torso);
                 var style = torso.Style;
                 bool vest = style == ClothingStyle.Vest;
-                bool shortSleeve = style is ClothingStyle.Tee or ClothingStyle.Polo or ClothingStyle.Vest;
-                bool longTee = style is ClothingStyle.Tee or ClothingStyle.Vest;
+                bool shortSleeve = style is ClothingStyle.Tee or ClothingStyle.Polo or ClothingStyle.Vest or ClothingStyle.TeeGraphic or ClothingStyle.PoloEmblem;
+                bool longTee = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.TeeGraphic;
                 // Lo que se ve del cuerpo: la camiseta de debajo en el chaleco.
                 var bodyColor = vest ? UnderTee : torso.Color;
                 var bodyTex = vest ? TextureOf(ClothingCatalog.Get("camiseta_blanca")) : tex;
 
-                Show("Capucha", style == ClothingStyle.Hoodie);
-                Show("Cordones", style == ClothingStyle.Hoodie);
+                Show("Capucha", style is ClothingStyle.Hoodie or ClothingStyle.HoodieUp);
+                Show("Cordones", style is ClothingStyle.Hoodie or ClothingStyle.HoodieUp);
                 Show("CuelloAlto", style == ClothingStyle.Puffer);
                 Show("Faldon", longTee);
                 Show("CuelloCamiseta", longTee);
-                Show("CuelloCamisa", style is ClothingStyle.Polo or ClothingStyle.Shirt);
+                Show("CuelloCamisa", style is ClothingStyle.Polo or ClothingStyle.Shirt or ClothingStyle.PoloEmblem);
                 Show("Botonera", style == ClothingStyle.Shirt);
                 Show("Chaleco", vest);
                 Show("AberturaChaleco", vest);
@@ -234,7 +234,7 @@ namespace GTAChiraq
                 float loose = legs.Style switch
                 {
                     ClothingStyle.Jeans => 1.14f,
-                    ClothingStyle.Khakis => 1.12f,
+                    ClothingStyle.Khakis or ClothingStyle.CamoCargo => 1.12f,
                     ClothingStyle.Sweatpants => 1.12f,
                     _ => 1f,
                 };
@@ -248,7 +248,7 @@ namespace GTAChiraq
                     }
                     Widen("Bajo" + s, legs.Style == ClothingStyle.Sweatpants ? 0.85f : 1f);
                     Paint("Bajo" + s, legs.Color, tex);
-                    Show("BolsilloCargo" + s, legs.Style == ClothingStyle.Khakis);
+                    Show("BolsilloCargo" + s, legs.Style is ClothingStyle.Khakis or ClothingStyle.CamoCargo);
                     Paint("BolsilloCargo" + s, legs.Color, tex);
                 }
             }

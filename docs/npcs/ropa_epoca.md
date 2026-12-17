@@ -36,7 +36,7 @@ Las bandas llevan las prendas nuevas en sus colores (granate, verde, negro…; `
 
 **Pendiente:**
 - fundas de oro en los dientes;
-- chaqueta de cuero, camisa de cuadros atada a la cintura y camuflaje;
+- ~~chaqueta de cuero~~ y ~~camuflaje~~ (hechos el 2026-12-17, [catalogo_ropa.md](catalogo_ropa.md)); camisa de cuadros atada a la cintura;
 - vaqueros lavados al ácido;
 - raya lateral en el pelo.
 

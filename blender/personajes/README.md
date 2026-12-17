@@ -98,6 +98,13 @@ Los ejecuta `personaje_base.py` en sus globales (usan sus funciones). Ropa de la
 - `Tex_Cara` es la del jugador y `Tex_Cara1..3` son las demás, con barba, bigote y cejas distintas.
 - Todas llevan el cráneo rapado pintado, así que valen con cualquier peinado.
 
+## Piezas de calidad (2026-12-17)
+Primera tanda del [catálogo nuevo](../../docs/npcs/catalogo_ropa.md), al final de `build_wardrobe`: `Ropa_LeatherJacket` (+ `_Mangas`, `_Cuello` de punto), `Ropa_CamoCargo`, `Ropa_Balaclava` y `Ropa_TeeGraphic` (+ `_Mangas`, copia de la XL con `copy_object`); segunda tanda: `Ropa_PoloEmblem` (copia del polo), `Ropa_Windbreaker` (+ `_Mangas`, `_Cuello`) y `Ropa_SkinnyRipped` (copia del pitillo); `Ropa_HoodieUp` (+ `_Mangas`, `_Capucha`: `build_raised_hood`, holgada, la cara recortada y por detrás tapando la nuca). Sus texturas (`tex_leather_jacket`, `tex_camo`, `tex_balaclava`, `tex_graphic_tee`, `tex_rib`) llevan los colores de verdad y **no se tiñen** (no están en `CLOTH_BASE`).
+- `smooth_field(ciclos)`: ruido suave y sin costura (pasa-bajos con la FFT), para manchas redondeadas (camuflaje). `blur_noise` da cuadros.
+- **Pasamontañas:** casquete propio (no `head_shell`) con filas apretadas en nariz y labios (con filas sueltas la nariz asomaba entre dos) y bulto en las orejas; la abertura de los ojos se quita de la malla (caras entre z 1,690 y 1,728 delante). El cuello va a medias con `Cuello` y `Pecho`.
+- **Regla:** una prenda que tape la cara sigue el relieve de `head_point` con filas a la altura de la nariz y los labios, y las orejas, que salen de la cabeza, necesitan su bulto.
+- Renders en `capturas/v06_piezas_de_calidad/` (de frente, tres cuartos, espalda, brazos abiertos y agachado).
+
 ## Al juego: `exportar_unity.py`
 Sin FBX: con la escena construida en Blender, `exec(open(r"E:/gtachiraq/blender/personajes/exportar_unity.py", encoding="utf-8").read())` escribe `Assets/_Project/Models/PersonajeBase/personaje_base.json` (cada malla con vértices y normales ya en ejes de Unity —`(x, y, z) → (−x, z, −y)`, triángulos al revés—, UV, una submalla por material y hasta 4 pesos por vértice) y las texturas `Tex_*.png`; las de ropa que se tiñen salen divididas por su color base (en gris), para que el juego les ponga el color de la prenda.
 
@@ -112,7 +119,7 @@ El exportador también escribe:
 - Cada pernera sigue solo a su pierna (`side`). Con los brazos muy abiertos hacia los lados, la manga se separa un poco de la camiseta (no sale en las animaciones de ahora).
 - Las trenzas no tienen física: siguen a la cabeza y, lo que cuelga, a medias a la columna.
 - La cara pintada es algo más oscura que el cuello en el juego, y la cabeza y las trenzas se podrían aligerar si hace falta (~3.100 triángulos entre las dos).
-- Falta de la época: fundas de oro, chaqueta de cuero, camisa de cuadros a la cintura, camuflaje, lavado al ácido y raya en el pelo.
+- Falta de la época: fundas de oro, camisa de cuadros a la cintura, lavado al ácido y raya en el pelo.
 - La camiseta de baloncesto y el chaleco no llevan la sisa recortada, porque recortar caras dejaba escalones. Tapan el arranque de la manga de la camiseta de debajo.
 - Los twists son un casquete con textura (sin mechones en la malla).
 

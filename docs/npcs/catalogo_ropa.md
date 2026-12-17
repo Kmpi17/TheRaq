@@ -4,6 +4,21 @@ Petición del usuario (2026-12-16): «céntrate en el Chicago de los 2010 y medi
 
 «Idéntico» se entiende como **fiel a la época**: cortes, prendas, cómo se llevaban y cómo caen. No como copia de una persona. Las reglas del proyecto siguen igual: nada de marcas, logotipos, números ni el aspecto de raperos o personas reales (`CLAUDE.md`).
 
+## Hecho (2026-12-17)
+Primera tanda, en `blender/personajes/vestuario.py` (bloque «piezas de calidad») y `Clothing.cs`. Colores en la textura, sin tinte:
+- **Chaqueta de cuero con parches** (`chaqueta_cuero`, estilo `LeatherJacket`): corta a la cadera, recta, cuero marrón con arrugas y brillo gastado en el pecho, cremallera dorada, cintura, puños y cuello de punto negro, parches bordados inventados (escudo, estrella, círculo con una «K» de bloque y un óvalo grande a la espalda).
+- **Pantalón cargo de camuflaje** (`cargo_camuflaje`, `CamoCargo`): recto y holgado, camuflaje boscoso de manchas redondeadas (ruido suave sin costura), bolsillos de fuelle con solapa que abultan en el muslo, rodilla gastada.
+- **Pasamontañas** (`pasamontanas`, `Balaclava`): punto negro, sigue nariz, barbilla y orejas, cuello hasta la clavícula y la abertura de los ojos recortada en la malla (se ven los ojos de la cara). Lo llevan el 60 % de los que van de incursión (`FactionCatalog.RaiderOutfit`).
+- **Camiseta negra estampada** (`camiseta_estampada`, `TeeGraphic`): la XL con un estampado frontal grande de serigrafía cuarteada (círculo con bloques y vías del tren, dos barras de «letras» que no dicen nada); mangas lisas.
+- **Segunda tanda:** polo blanco de piqué con un **emblema bordado grande inventado** (escudo azul marino con corona dorada y franjas rojas) en el pecho izquierdo (`polo_emblema`, `PoloEmblem`, malla del polo); **cortavientos de nailon** en bloques blanco, gris y negro con brillo a vetas, media cremallera con tirador y cordón en el bajo (`cortavientos`, `Windbreaker`); **pitillo gris con rodillas rotas** (hilos blancos y la rodilla a la vista, `pitillo_roto`, `SkinnyRipped`, malla del pitillo).
+- **Sudadera con la capucha puesta** (`sudadera_capucha_negra` y `_gris`, `HoodieUp`): el cuerpo de la sudadera y una capucha holgada sobre la cabeza, con la cara al aire y la tela cayendo ancha hasta los hombros; tapa todo el pelo. Se tiñe (negra y gris). La llevan Crestline.
+- Las bandas y los civiles ya las llevan (chaqueta en Crestline y civiles, estampada en Ash Block y civiles, camuflaje en todas las bandas). Precios en `ShopCatalog.ClothingPrice`.
+- Triángulos: chaqueta 2.240 (con mangas y cuello; pasa de los 1.800 por prenda, pero tapa los brazos y el conjunto sigue por debajo de 9.500), cargo 1.224, pasamontañas 924, estampada como la XL.
+- Capturas en el juego: `ingame/ropa/` (elemento `ropa` de `IngameScreenshots`: el jugador con cada conjunto, de frente, tres cuartos y espaldas). Renders de Blender en `blender/personajes/capturas/v06_piezas_de_calidad/`.
+- **Referencias visuales:** la búsqueda en Google se cortó (2026-12-17); esta tanda sale de la investigación de [ropa_epoca.md](ropa_epoca.md). Si el usuario trae fotos, se ajustan.
+
+**Siguiente tanda** (por prioridad): bota trigo sin atar con la lengüeta fuera, gorra plana con la pegatina, chaleco táctico por fuera, camiseta «RIP» de memorial, fundas de oro. Y quitar las variantes que solo cambian de color cuando haya bastantes piezas.
+
 ## Lo que hay hoy (auditoría)
 - `Clothing.cs` tiene **unas 80 prendas sobre 22 mallas**: 9 camisetas, 9 sudaderas y 9 gorras que solo cambian de color (`Add(id, nombre, hueco, estilo, color)`), 5 plumíferos, 5 gorros de lana, 4 chalecos y 4 gafas.
 - El color se tiñe sobre una textura común, así que «sudadera granate» y «sudadera mostaza» son la misma prenda. Es justo lo que el usuario no quiere.

@@ -88,8 +88,8 @@ namespace GTAChiraq
             foreach (var def in new[] { head, torso, legs, feet, face, neck })
                 if (def != null) worn[def.Style.ToString()] = def;
             var style = torso?.Style;
-            bool longSleeves = style is ClothingStyle.Hoodie or ClothingStyle.Puffer or ClothingStyle.Shirt or ClothingStyle.Varsity;
-            bool torsoSkin = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.Jersey;
+            bool longSleeves = style is ClothingStyle.Hoodie or ClothingStyle.Puffer or ClothingStyle.Shirt or ClothingStyle.Varsity or ClothingStyle.LeatherJacket or ClothingStyle.Windbreaker or ClothingStyle.HoodieUp;
+            bool torsoSkin = style is ClothingStyle.Tee or ClothingStyle.Vest or ClothingStyle.Jersey or ClothingStyle.TeeGraphic;
             bool uniform = torso is { Uniform: true } || head is { Uniform: true };
             (Hair, Face) = looks.Look(look, uniform);
             var tone = new Color(skinTone, skinTone, skinTone);
@@ -106,7 +106,9 @@ namespace GTAChiraq
                     show = worn.TryGetValue(PieceKey(name, "Ropa_"), out def);
                 else if (name.StartsWith("Pelo_"))
                     // Lo pegado al cráneo no se ve con nada en la cabeza; lo que cae (trenzas, rastas), sí.
-                    show = PieceKey(name, "Pelo_") == Hair && !(head != null && name.EndsWith("_Cuero"));
+                    // Con la capucha puesta o el pasamontañas no se ve nada del pelo.
+                    show = PieceKey(name, "Pelo_") == Hair && !(head != null && name.EndsWith("_Cuero")) && style != ClothingStyle.HoodieUp
+                           && head is not { Style: ClothingStyle.Balaclava };
                 else
                 {
                     skinned = true;

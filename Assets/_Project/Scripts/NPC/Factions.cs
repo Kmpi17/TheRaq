@@ -139,9 +139,9 @@ namespace GTAChiraq
 
         static readonly Dictionary<Faction, string[]> accentTops = new()
         {
-            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris", "baloncesto_negra", "sudadera_blanca" },
-            [Faction.Kessler] = new[] { "sudadera_granate", "camiseta_granate", "plumifero_negro", "universitaria_granate", "baloncesto_roja" },
-            [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera", "universitaria_negra", "camiseta_negra" },
+            [Faction.AshBlock] = new[] { "sudadera_gris", "camiseta_blanca", "plumifero_negro", "sudadera_gris", "baloncesto_negra", "sudadera_blanca", "camiseta_estampada" },
+            [Faction.Kessler] = new[] { "sudadera_granate", "camiseta_granate", "plumifero_negro", "universitaria_granate", "baloncesto_roja", "polo_emblema" },
+            [Faction.Crestline] = new[] { "plumifero_negro", "chaleco_negro", "sudadera_negra", "camisa_vaquera", "universitaria_negra", "camiseta_negra", "chaqueta_cuero", "sudadera_capucha_negra" },
             [Faction.Dunmore] = new[] { "sudadera_mostaza", "camiseta_amarilla", "plumifero_beige" },
             [Faction.Larkin] = new[] { "sudadera_verde", "camiseta_verde", "plumifero_negro", "universitaria_verde" },
             [Faction.Holloway] = new[] { "sudadera_morada", "camiseta_morada", "plumifero_negro", "sudadera_morada" },
@@ -157,9 +157,9 @@ namespace GTAChiraq
             [Faction.Holloway] = new[] { "gorra_morada", "gorro_morado", "panuelo_negro", null },
             [Faction.Merrin] = new[] { "gorro_naranja", "gorra_negra", "gorra_naranja", null },
         };
-        static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros", "pitillo_negro", "pitillo_lavado", "chandal_negro" };
+        static readonly string[] gangLegs = { "vaqueros_oscuros", "vaqueros_negros", "chandal_gris", "vaqueros_claros", "pitillo_negro", "pitillo_lavado", "chandal_negro", "cargo_camuflaje", "pitillo_roto" };
         static readonly string[] gangFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "altas_negras", "altas_rojas", "botas_trigo" };
-        static readonly string[] civTops = { "plumifero_beige", "camisa_vaquera", "sudadera_azul", "plumifero_azul", "polo_rayas", "abrigo_marron", "sudadera_gris", "camiseta_blanca", "baloncesto_azul", "camiseta_roja", "chaleco_rojo" };
+        static readonly string[] civTops = { "plumifero_beige", "camisa_vaquera", "sudadera_azul", "plumifero_azul", "polo_rayas", "abrigo_marron", "sudadera_gris", "camiseta_blanca", "baloncesto_azul", "camiseta_roja", "chaleco_rojo", "camiseta_estampada", "chaqueta_cuero", "cortavientos", "polo_emblema" };
         static readonly string[] civHeads = { null, null, "gorro_gris", "pescador_beige", "gorra_negra", null, "gorra_azul", "pescador_negro" };
         static readonly string[] civLegs = { "vaqueros_oscuros", "pantalon_caqui", "chandal_gris", "vaqueros_claros", "pitillo_oscuro" };
         static readonly string[] civFeet = { "zapatillas_blancas", "zapatillas_negras", "botas_trabajo", "altas_blancas", "botas_trigo" };
@@ -185,6 +185,20 @@ namespace GTAChiraq
             ids.Add(Pick(workTops, rng));
             ids.Add(Pick(workLegs, rng));
             ids.Add("botas_trabajo");
+            return ids;
+        }
+
+        /// <summary>Parte de los que van de incursión se tapan la cara: el pasamontañas sustituye a lo que llevaran en la cabeza.</summary>
+        public const double RaiderMaskChance = 0.6;
+        public const string RaiderMask = "pasamontanas";
+
+        /// <summary>La ropa de un NPC que va de incursión: la de su grupo y, a veces (<see cref="RaiderMaskChance"/>), pasamontañas.</summary>
+        public static List<string> RaiderOutfit(Faction f, System.Random rng)
+        {
+            var ids = RandomOutfit(f, rng);
+            if (rng.NextDouble() >= RaiderMaskChance) return ids;
+            ids.RemoveAll(id => ClothingCatalog.Get(id)?.Slot == ClothingSlot.Head);
+            ids.Insert(0, RaiderMask);
             return ids;
         }
 

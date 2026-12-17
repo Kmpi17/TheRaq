@@ -17,6 +17,13 @@ namespace GTAChiraq
         // 2026-11-29 (ropa de la época, docs/npcs/ropa_epoca.md): camiseta de baloncesto sobre camiseta, chaqueta
         // universitaria, vaqueros pitillo y zapatillas altas.
         Jersey, Varsity, SkinnyJeans, HighTops,
+        // 2026-12-17 (catálogo de piezas de calidad, docs/npcs/catalogo_ropa.md): chaqueta de cuero con parches, cargo
+        // de camuflaje, pasamontañas y camiseta estampada. Los colores van en la textura (no se tiñen).
+        LeatherJacket, CamoCargo, Balaclava, TeeGraphic,
+        // Segunda tanda: polo con emblema bordado, cortavientos de nailon y pitillo con rodillas rotas.
+        PoloEmblem, Windbreaker, SkinnyRipped,
+        // Sudadera con la capucha puesta (tapa el pelo).
+        HoodieUp,
     }
 
     public sealed class ClothingDef
@@ -133,6 +140,18 @@ namespace GTAChiraq
             Add("panuelo_blanco", "Pañuelo de cabeza blanco", ClothingSlot.Head, ClothingStyle.Durag, new Color(0.88f, 0.88f, 0.86f));
             Add("gafas_rojas", "Gafas de sol rojas", ClothingSlot.Face, ClothingStyle.Sunglasses, new Color(0.6f, 0.08f, 0.1f));
             Add("colgante_plata", "Cadena de plata con colgante", ClothingSlot.Neck, ClothingStyle.ChainPendant, new Color(0.76f, 0.77f, 0.79f));
+
+            // Piezas de calidad (2026-12-17, docs/npcs/catalogo_ropa.md): una prenda distinta cada una, con su construcción
+            // pintada y los colores en la textura. El color de aquí solo vale para el cuerpo antiguo de piezas.
+            Add("chaqueta_cuero", "Chaqueta de cuero con parches", ClothingSlot.Torso, ClothingStyle.LeatherJacket, new Color(0.3f, 0.18f, 0.11f));
+            Add("camiseta_estampada", "Camiseta negra estampada", ClothingSlot.Torso, ClothingStyle.TeeGraphic, new Color(0.08f, 0.08f, 0.09f));
+            Add("cargo_camuflaje", "Pantalón cargo de camuflaje", ClothingSlot.Legs, ClothingStyle.CamoCargo, new Color(0.3f, 0.32f, 0.2f));
+            Add("pasamontanas", "Pasamontañas negro", ClothingSlot.Head, ClothingStyle.Balaclava, new Color(0.07f, 0.07f, 0.08f));
+            Add("polo_emblema", "Polo blanco con emblema bordado", ClothingSlot.Torso, ClothingStyle.PoloEmblem, new Color(0.9f, 0.89f, 0.85f));
+            Add("cortavientos", "Cortavientos negro y blanco", ClothingSlot.Torso, ClothingStyle.Windbreaker, new Color(0.5f, 0.5f, 0.5f));
+            Add("sudadera_capucha_negra", "Sudadera negra con la capucha puesta", ClothingSlot.Torso, ClothingStyle.HoodieUp, new Color(0.07f, 0.07f, 0.08f));
+            Add("sudadera_capucha_gris", "Sudadera gris con la capucha puesta", ClothingSlot.Torso, ClothingStyle.HoodieUp, new Color(0.42f, 0.43f, 0.45f));
+            Add("pitillo_roto", "Vaqueros pitillo rotos", ClothingSlot.Legs, ClothingStyle.SkinnyRipped, new Color(0.48f, 0.49f, 0.52f));
 
             // Uniformes de la policía (docs/npcs/policia.md): no salen en el armario del jugador.
             Add("gorra_policia", "Gorra de policía", ClothingSlot.Head, ClothingStyle.Cap, new Color(0.07f, 0.09f, 0.16f));

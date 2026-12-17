@@ -148,6 +148,23 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void SomeRaidersHideTheirFaceAndNobodyElseDoes()
+        {
+            var rng = new System.Random(5);
+            int masked = 0;
+            const int n = 200;
+            for (int i = 0; i < n; i++)
+            {
+                var outfit = Outfit.Of(FactionCatalog.RaiderOutfit(Faction.Kessler, rng));
+                if (outfit.Equipped(ClothingSlot.Head) == FactionCatalog.RaiderMask) masked++;
+                Assert.IsNotNull(outfit.Equipped(ClothingSlot.Torso));
+            }
+            Assert.That(masked, Is.InRange(n * 0.45, n * 0.75), "más o menos el 60 % de los que van de incursión");
+            for (int i = 0; i < n; i++)
+                CollectionAssert.DoesNotContain(FactionCatalog.RandomOutfit(Faction.Kessler, rng), FactionCatalog.RaiderMask, "fuera de una incursión, nadie");
+        }
+
+        [Test]
         public void SpotHandsOutSeparateSlots()
         {
             var go = new GameObject("Sitio");
