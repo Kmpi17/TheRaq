@@ -71,3 +71,7 @@ Mirado en Bing, sin descargar nada: mercadillos cubiertos de Illinois (varios de
 
 ## Interior del todo a un dólar (2026-12-18, #66)
 Mirado en Bing, sin descargar nada: tiendas de todo a un dólar de EE. UU. (en parte cadenas) y una foto de archivo de un bazar. Se toma: pasillos de estanterías repletas, género en ganchos, carteles colgando del techo, fluorescentes y fregonas y cubos de colores apilados. No se copian nombres, letreros ni marcas. Street View, sin mirar.
+
+## Clientes en las tiendas (2026-12-18, #72)
+
+Mirado en Bing, sin descargar nada: una pollería del Southside (clienta de pie con su bolsa, otro esperando detrás), casas de empeños (una o pocas personas ante la vitrina o la ventanilla) y comida tras cristal blindado en otras ciudades (se recoge de pie). Lo de licores y belleza salió casi todo de catálogo y parte de la comida, hecho con IA: no se usa. Street View, sin mirar.
