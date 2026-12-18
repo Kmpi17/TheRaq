@@ -32,3 +32,11 @@ Las imágenes están en `img/estructures/`. `gang.png` sigue en `img/`.
 | Noticia del Chicago Skyway (europapress, 2026-12-01; no se pudo abrir) | La idea de una autopista de peaje **elevada sobre pilares** que pasa por encima de todo: el viaducto HARBOR SKYWAY (nombre inventado). |
 
 Búsquedas de vivienda de ladrillo de Chicago (2026-12-17, para el complejo residencial ficticio): ver [docs/pipeline/referencias.md](../pipeline/referencias.md).
+
+Locales de comida (búsquedas de imágenes, 2026-12-18, para los interiores de pollo, alitas y pizza; solo ambiente, sin nombres ni letreros):
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Pollerías del Southside por dentro | Paneles de madera oscura, paredes rojas, ventana en la pared hacia la cocina, carta amarilla iluminada y pocas mesas: el pollo frito. |
+| Locales de alitas para llevar de Chicago | Carta con fotos de los platos sobre el mostrador y papeles de colores pegados por todas partes: las alitas. |
+| Pizzerías de porciones (genéricas, no de Chicago) | Cajas apiladas hasta el techo, vitrina de porciones y mostrador de madera: la pizzería. |
