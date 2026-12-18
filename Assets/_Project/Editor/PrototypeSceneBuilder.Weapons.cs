@@ -52,29 +52,7 @@ namespace GTAChiraq.Editor
         static void AddWeaponMesh(Transform gun, WeaponMeshData w, string prefix)
         {
             {
-                int count = w.vertices.Length / 3;
-                var mesh = new Mesh { name = "Arma_" + w.id };
-                var verts = new Vector3[count];
-                var norms = new Vector3[count];
-                var uvs = new Vector2[count];
-                for (int i = 0; i < count; i++)
-                {
-                    verts[i] = new Vector3(w.vertices[i * 3], w.vertices[i * 3 + 1], w.vertices[i * 3 + 2]);
-                    norms[i] = new Vector3(w.normals[i * 3], w.normals[i * 3 + 1], w.normals[i * 3 + 2]);
-                    uvs[i] = new Vector2(w.uv[i * 2], w.uv[i * 2 + 1]);
-                }
-                mesh.vertices = verts;
-                mesh.normals = norms;
-                mesh.uv = uvs;
-                mesh.subMeshCount = w.submeshStarts.Length;
-                for (int s = 0; s < w.submeshStarts.Length; s++)
-                {
-                    int start = w.submeshStarts[s];
-                    int end = s + 1 < w.submeshStarts.Length ? w.submeshStarts[s + 1] : w.triangles.Length;
-                    mesh.SetTriangles(w.triangles.Skip(start).Take(end - start).ToArray(), s);
-                }
-                mesh.RecalculateBounds();
-
+                var mesh = BlenderMesh("Arma_" + w.id, w.vertices, w.normals, w.uv, w.triangles, w.submeshStarts);
                 var go = new GameObject(prefix + w.id);
                 go.transform.SetParent(gun, false);
                 go.layer = gun.gameObject.layer;
@@ -84,6 +62,35 @@ namespace GTAChiraq.Editor
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 go.SetActive(false);
             }
+        }
+
+        /// <summary>Malla con una submalla por material a partir de las listas que escriben los exportadores de Blender.</summary>
+        static Mesh BlenderMesh(string name, float[] vertices, float[] normals, float[] uv, int[] triangles, int[] submeshStarts)
+        {
+            int count = vertices.Length / 3;
+            var mesh = new Mesh { name = name };
+            if (count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
+            var verts = new Vector3[count];
+            var norms = new Vector3[count];
+            var uvs = new Vector2[count];
+            for (int i = 0; i < count; i++)
+            {
+                verts[i] = new Vector3(vertices[i * 3], vertices[i * 3 + 1], vertices[i * 3 + 2]);
+                norms[i] = new Vector3(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+                uvs[i] = new Vector2(uv[i * 2], uv[i * 2 + 1]);
+            }
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.subMeshCount = submeshStarts.Length;
+            for (int s = 0; s < submeshStarts.Length; s++)
+            {
+                int start = submeshStarts[s];
+                int end = s + 1 < submeshStarts.Length ? submeshStarts[s + 1] : triangles.Length;
+                mesh.SetTriangles(triangles.Skip(start).Take(end - start).ToArray(), s);
+            }
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static Material WeaponMaterial(string texture)

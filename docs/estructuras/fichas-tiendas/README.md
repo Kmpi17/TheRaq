@@ -23,7 +23,7 @@ El carácter de cada tipo ya está decidido (#58 a #66); la ficha solo dice en q
 1. Edita `fichas.json` (colores, carteles, objeto, barrio, puerta) o `distribuciones.py` (muebles y puntos).
 2. Ejecuta `python docs/estructuras/fichas-tiendas/comprobar.py`. Si algo falla, lo dice y no escribe nada; si está bien, reescribe las tablas `.md` y los planos. **Las tablas no se editan a mano.**
 
-El script de Blender lee los mismos dos archivos, para que la sala y la ficha no se separen. Un local nuevo necesita su ficha.
+El script de Blender lee los mismos dos archivos, para que la sala y la ficha no se separen. Un local nuevo necesita su ficha y su fila en `ShopLocals` (`PrototypeSceneBuilder.ShopRooms.cs`), con el mismo lado de la puerta.
 
 ## Qué comprueba
 

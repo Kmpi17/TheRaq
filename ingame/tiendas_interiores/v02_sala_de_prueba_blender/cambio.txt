@@ -1,0 +1,1 @@
+Sala de prueba hecha en Blender y montada en un local (#77). Las blender_* son las mismas vistas en Blender. Solo para comprobar: en el juego no sale.

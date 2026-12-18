@@ -1,6 +1,6 @@
 # El camino Blender → Unity (propuesto)
 
-Generaliza lo que ya funciona con las armas y el personaje ([estado-actual.md](estado-actual.md)) a una **biblioteca de piezas**. Nada de esto está construido.
+Generaliza lo que ya funciona con las armas y el personaje ([estado-actual.md](estado-actual.md)) a una **biblioteca de piezas**. La biblioteca no está construida; las salas de tienda ya siguen este camino con su propio exportador (2026-12-18, #77): los pasos para hacerlo a mano están en [blender/tiendas/README.md](../../blender/tiendas/README.md).
 
 ## Los pasos
 

@@ -32,7 +32,7 @@ namespace GTAChiraq.Editor
         // Los últimos son de la zona del oeste lejano (PrototypeSceneBuilder.FarWest.cs): alitas, casa de empeños,
         // tienda de belleza, neumáticos y la tienda de la gasolinera. Los cuatro del final son del barrio norte
         // (PrototypeSceneBuilder.North.cs): todo a un dólar, móviles, pizzería y gestoría de impuestos.
-        enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax, Bar }
+        public enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax, Bar }
 
         // De oeste a este. floors: 1 o 2 plantas.
         static readonly (ShopKind kind, float x0, float x1, int floors)[] Shops =
@@ -169,13 +169,17 @@ namespace GTAChiraq.Editor
             if (!inside) Box("Frente", root, new Vector3(0f, 2.05f, -0.04f), new Vector3(w, 4.1f, 0.08f), paint, collider: false);
 
             // Puerta a un lado y escaparate en el resto. La iglesia tiene las lunas tapadas con cortinas blancas.
+            // Los que tienen interior la llevan fija, según su ficha (ShopRooms.cs); el azar se gasta igual, para no mover el resto.
             bool doorLeft = rng.Next(2) == 0;
+            var local = inside ? ShopLocalAt(kind, root.position) : null;
+            if (local != null) doorLeft = local.DoorLeft;
             float doorX = doorLeft ? -hw + 1.4f : hw - 1.4f;
             ShopInterior interior = null;
             if (inside)
             {
                 ShopShell(root, w, d, h, facade, paint, doorX);
-                interior = BuildShopInterior(root, kind, w, d, h, doorX);
+                var room = ShopRoomFor(local, kind, w, doorLeft); // la sala hecha en Blender; sin ella, el interior de cajas
+                interior = room != null ? BuildShopRoom(root, room, w, d, h, doorX) : BuildShopInterior(root, kind, w, d, h, doorX);
             }
             float winX0 = doorLeft ? doorX + 1.1f : -hw + 0.5f, winX1 = doorLeft ? hw - 0.5f : doorX - 1.1f;
             float winW = winX1 - winX0, winC = (winX0 + winX1) / 2f;

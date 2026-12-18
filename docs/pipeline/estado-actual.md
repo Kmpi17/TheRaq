@@ -10,12 +10,13 @@
 
 ## Lo que ya sale de Blender (y funciona)
 
-Dos caminos con el mismo patrón, que son la base de la propuesta:
+Tres caminos con el mismo patrón, que son la base de la propuesta:
 
 | Qué | Script | Exporta | Lo lee |
 |---|---|---|---|
 | Armas y sus piezas | `blender/armas/armas.py` | `Models/Armas/armas.json` + `Tex_Arma_*.png` | `PrototypeSceneBuilder.Weapons.cs` |
 | Personaje, ropa, pelo, manos | `blender/personajes/personaje_base.py` (+ `vestuario.py`, `peinados.py`, `manos.py`) y `exportar_unity.py` | `Models/PersonajeBase/personaje_base.json` + `Tex_*.png` | `PrototypeSceneBuilder.SkinnedBody.cs` |
+| Salas de tienda (2026-12-18; de momento, solo una de prueba) | `blender/tiendas/tiendas.py` (+ `salas.py`, `exportar.py`) | `Models/Tiendas/<id>.json` + `Tex_Tienda_*.png` | `PrototypeSceneBuilder.ShopRooms.cs` |
 
 El patrón:
 1. **Un script de Python construye la pieza entera** en Blender (nada hecho a mano que no se pueda repetir) y guarda el `.blend`.

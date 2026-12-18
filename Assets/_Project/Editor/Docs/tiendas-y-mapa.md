@@ -17,7 +17,7 @@ La barbería tiene interior pero no vende ([interiores.md](interiores.md)). La i
 
 ## Interiores (`PrototypeSceneBuilder.ShopInteriors.cs`)
 
-`Storefront` hace hueco el local si `HasInterior(kind)` (los que venden algo, los de la tabla de arriba):
+`Storefront` hace hueco el local si `HasInterior(kind)` (los que venden algo, los de la tabla de arriba). Lo de abajo es el interior de cajas; si el local tiene su sala de Blender exportada, sale esa ([salas-de-tienda.md](salas-de-tienda.md)). El lado de la puerta es fijo por local (`ShopLocals`).
 
 - **Cáscara** (`ShopShell`): los `Muros` con `ProceduralMeshes.Box(…, openBack: true)` (sin la cara de la fachada, sin collider), `MurosFrenteAlto` (la franja de ladrillo por encima de los 4.1 m del frente, con los UV que tendría la caja entera) y el `Frente` pintado en tres trozos alrededor del hueco de la puerta (1.4 × 2.45 m, `ShopDoorWidth`/`ShopDoorHeight`), con jambas y dintel. La puerta no tiene cristal: dentro va la hoja abierta (`PuertaAbierta`).
 - **Interior** (`BuildShopInterior`, objeto `Interior`): paredes de 20 cm con collider por dentro de la cáscara (la de la fachada en tres trozos), collider del tejado, suelo de baldosas en damero (`ProceduralTextures.FloorTiles`, color por tipo) a 0.17 m, techo a 3.3 m con fluorescentes emisivos y una o dos luces puntuales sin sombras (siempre encendidas: no llevan `NightLight`). **Mostrador** a lo ancho, con la cara de los clientes a 2.3 m del fondo, caja registradora, `PuestoDependiente` detrás (a 1.05 m del fondo, mirando a la tienda) y `PuntoMostrador` delante. En las de licores y comida, **mampara antibalas** (cristal `MamparaAntibalas`, `NoClimb` y `NoCover`) de la encimera al techo con ventanilla giratoria.

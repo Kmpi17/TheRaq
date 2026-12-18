@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -117,15 +118,8 @@ namespace GTAChiraq.Editor
                 _ => new Color(0.84f, 0.82f, 0.74f),
             };
             var wall = Mat($"ParedTienda_{kind}", wallColor);
-            const float t = ShopWallIn - 0.02f;
             float dl = doorX - ShopDoorWidth / 2f, dr = doorX + ShopDoorWidth / 2f;
-            Box("ParedIzq", group, new Vector3(-hw + 0.02f + t / 2f, h / 2f, d / 2f), new Vector3(t, h, d - 0.04f), wall);
-            Box("ParedDer", group, new Vector3(hw - 0.02f - t / 2f, h / 2f, d / 2f), new Vector3(t, h, d - 0.04f), wall);
-            Box("ParedFondo", group, new Vector3(0f, h / 2f, d - 0.02f - t / 2f), new Vector3(w - 0.04f, h, t), wall);
-            float fz = 0.02f + t / 2f;
-            if (dl > ix0) Box("ParedFrente", group, new Vector3((-hw + 0.02f + dl) / 2f, h / 2f, fz), new Vector3(dl - (-hw + 0.02f), h, t), wall);
-            if (dr < ix1) Box("ParedFrente", group, new Vector3((dr + hw - 0.02f) / 2f, h / 2f, fz), new Vector3(hw - 0.02f - dr, h, t), wall);
-            Box("ParedFrente", group, new Vector3(doorX, (ShopDoorHeight + h) / 2f, fz), new Vector3(ShopDoorWidth, h - ShopDoorHeight, t), wall);
+            foreach (var (name, center, size) in ShopWalls(w, d, h, doorX)) Box(name, group, center, size, wall);
             ColliderBox(group, "TejadoCollider", new Vector3(0f, h, d / 2f), new Vector3(w, 0.2f, d));
 
             var (fa, fb) = kind switch
@@ -158,10 +152,7 @@ namespace GTAChiraq.Editor
                 l.shadows = LightShadows.None;
             }
 
-            // Puerta de cristal abierta hacia dentro, pegada a la pared del frente.
-            float hinge = doorX > 0f ? dr : dl, swing = doorX > 0f ? -1f : 1f;
-            var leaf = Box("PuertaAbierta", group, new Vector3(hinge + swing * 0.04f, ShopDoorHeight / 2f, ShopWallIn + 0.55f), new Vector3(0.04f, ShopDoorHeight - 0.05f, 1.05f), darkGlass, collider: false);
-            leaf.name = "PuertaAbierta";
+            OpenShopDoor(group, doorX);
 
             // La barbería no tiene mostrador: sillones, espejo y sillas de espera (PrototypeSceneBuilder.Interiors.cs).
             if (kind == ShopKind.Barber)
@@ -340,6 +331,31 @@ namespace GTAChiraq.Editor
             var interior = root.gameObject.AddComponent<ShopInterior>();
             interior.Configure(null, new Vector3(0f, 1.6f, (iz0 + iz1) / 2f), new Vector3(iw, 3.2f, iz1 - iz0), post);
             return interior;
+        }
+
+        /// <summary>Paredes de dentro del local, con el hueco de la puerta (las de cajas y las de las salas de Blender).</summary>
+        static List<(string name, Vector3 center, Vector3 size)> ShopWalls(float w, float d, float h, float doorX)
+        {
+            const float t = ShopWallIn - 0.02f, fz = 0.02f + t / 2f;
+            float hw = w / 2f, dl = doorX - ShopDoorWidth / 2f, dr = doorX + ShopDoorWidth / 2f;
+            var walls = new List<(string, Vector3, Vector3)>
+            {
+                ("ParedIzq", new Vector3(-hw + 0.02f + t / 2f, h / 2f, d / 2f), new Vector3(t, h, d - 0.04f)),
+                ("ParedDer", new Vector3(hw - 0.02f - t / 2f, h / 2f, d / 2f), new Vector3(t, h, d - 0.04f)),
+                ("ParedFondo", new Vector3(0f, h / 2f, d - 0.02f - t / 2f), new Vector3(w - 0.04f, h, t)),
+                ("ParedFrente", new Vector3(doorX, (ShopDoorHeight + h) / 2f, fz), new Vector3(ShopDoorWidth, h - ShopDoorHeight, t)),
+            };
+            if (dl > -hw + ShopWallIn) walls.Add(("ParedFrente", new Vector3((-hw + 0.02f + dl) / 2f, h / 2f, fz), new Vector3(dl - (-hw + 0.02f), h, t)));
+            if (dr < hw - ShopWallIn) walls.Add(("ParedFrente", new Vector3((dr + hw - 0.02f) / 2f, h / 2f, fz), new Vector3(hw - 0.02f - dr, h, t)));
+            return walls;
+        }
+
+        /// <summary>Puerta de cristal abierta hacia dentro, pegada a la pared del frente.</summary>
+        static void OpenShopDoor(Transform group, float doorX)
+        {
+            float swing = doorX > 0f ? -1f : 1f, hinge = doorX - swing * ShopDoorWidth / 2f;
+            Box("PuertaAbierta", group, new Vector3(hinge + swing * 0.04f, ShopDoorHeight / 2f, ShopWallIn + 0.55f),
+                new Vector3(0.04f, ShopDoorHeight - 0.05f, 1.05f), darkGlass, collider: false);
         }
 
         // ---------- Muebles ----------

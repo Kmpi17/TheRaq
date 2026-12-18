@@ -110,7 +110,7 @@ La escena se construye desde el menú **GTAChiraq > Construir escena prototipo**
 | Calles grandes | `PrototypeSceneBuilder.cs`, `.MainRoads.cs` | Calles de 14 m en z = ±80 y x = ±110, con textura gastada, cruces con stop y paso de cebra, alcantarillas, sumideros y nieve |
 | Tráfico, tren de mercancías y ambiente | `.Traffic.cs`, `.Freight.cs`, `.Ambient.cs` | Coches que circulan por todas las calles rectas y la curva, autobús 52 con cuatro paradas, tren de mercancías con pasos a nivel que se cierran, vapor de alcantarillas y humo de chimeneas |
 | Manzana central | `.Towers.cs` | 3 torres, casas adosadas, patios y 3 aparcamientos |
-| Interiores con gente | `.ShopInteriors.cs`, `.Interiors.cs` | Tiendas con dependiente, barbería (sillones, espejo, espera), bar «LOUNGE» del oeste lejano (barra, billar, gramola) y unas pocas casas de vecinos abiertas (salón y cocina) |
+| Interiores con gente | `.ShopInteriors.cs`, `.ShopRooms.cs` (salas de Blender, `blender/tiendas/`), `.Interiors.cs` | Tiendas con dependiente, barbería (sillones, espejo, espera), bar «LOUNGE» del oeste lejano (barra, billar, gramola) y unas pocas casas de vecinos abiertas (salón y cocina) |
 | Casa del jugador | `.Apartment.cs` | Vestíbulo dentro de T2 con ascensor al piso de la planta 14 (ventanas reales a la ciudad): salón, cocina, cama, armario y caja fuerte |
 | Barrio de viviendas | `PrototypeSceneBuilder.cs`, `.StreetProps.cs`, `.Vegetation.cs` | Bloques y torres de ladrillo, cancha, plaza, parada de bus y detalle callejero |
 | Barrio de casas (este y copia oeste) | `.Houses.cs` | Casas bajas, greystones y apartamentos de 3 pisos con callejones, garajes, porches traseros y solares |

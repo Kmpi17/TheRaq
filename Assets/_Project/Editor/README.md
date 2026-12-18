@@ -39,6 +39,7 @@ Este README es el **índice**: arriba va lo general (archivos, orden de `Build()
 - `PrototypeSceneBuilder.Cars.cs`: modelos de coche (aparcados, el que se conduce y el abandonado).
 - `PrototypeSceneBuilder.Streaming.cs`: carga por zonas (lo lejano se apaga tras la niebla; va al final de `Build()`).
 - `PrototypeSceneBuilder.ShopInteriors.cs`: interiores de las tiendas que venden (cáscara con puerta de verdad, mostrador, dependiente, género); lo llama `Storefront`.
+- `PrototypeSceneBuilder.ShopRooms.cs` (2026-12-18): salas de tienda hechas en Blender (`Models/Tiendas/<id>.json`) y la tabla `ShopLocals` (ficha y lado de la puerta de cada local). Sin JSON, queda el interior de `ShopInteriors.cs`.
 - `PrototypeSceneBuilder.Minimap.cs`: foto cenital del mapa (`Textures/Minimapa.png`), marcas fijas (casa, estudio) y `Minimap` en el jugador; es el último paso de `Build()`, después de la carga por zonas.
 - `PrototypeSceneBuilder.Police.cs`: la policía (objeto `Policia` con `WantedSystem` y las dos patrullas plantilla; va después del tráfico).
 - `PrototypeSceneBuilder.StreetDetail.cs`: detalle vial de toda la ciudad (nombres de calle, semáforos, STOP, pasos de cebra, flechas, postes con cables, límites de velocidad y alcantarillado).
@@ -125,6 +126,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [carga-por-zonas.md](Docs/carga-por-zonas.md) | Carga por zonas (rendimiento): `Streaming.cs` |
 | [interiores.md](Docs/interiores.md) | Interiores con gente: barbería, bar y casas de vecinos (`Interiors.cs`) |
 | [tiendas-y-mapa.md](Docs/tiendas-y-mapa.md) | Interiores de las tiendas (`ShopInteriors.cs`), mostradores (`Npc.cs` → `ShopCounterAt`) y mapa (solo el grande, sin radar): `Minimap.cs` |
+| [salas-de-tienda.md](Docs/salas-de-tienda.md) | Salas de tienda hechas en Blender: `ShopRooms.cs` |
 | [trap-houses.md](Docs/trap-houses.md) | Trap houses, pisos trap con pasillo, perista y trasteros: `TrapHouses.cs` (reglas de la malla en interiores) |
 
 La casa del jugador (`Apartment.cs`) y el cuerpo (`Body.cs`) están descritos arriba, en la lista de archivos; el cuerpo, con más detalle, en [Scripts/Player/README](../Scripts/Player/README.md).
