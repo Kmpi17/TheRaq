@@ -68,3 +68,6 @@ Mirado en Bing, sin descargar nada: calles comerciales de Roseland y Englewood. 
 
 ## Interior de la tienda de ropa (2026-12-18, #65)
 Mirado en Bing, sin descargar nada: mercadillos cubiertos de Illinois (varios de Chicago). Se toma: ropa colgada hasta arriba, fluorescentes, maniquíes de piernas, pilas dobladas y calzado en la pared. De tiendas de zapatillas genéricas, la pared de baldas con banco. Las fotos de tiendas de ropa salieron modernas, de catálogo o hechas con IA y no se usan. Street View, sin mirar.
+
+## Interior del todo a un dólar (2026-12-18, #66)
+Mirado en Bing, sin descargar nada: tiendas de todo a un dólar de EE. UU. (en parte cadenas) y una foto de archivo de un bazar. Se toma: pasillos de estanterías repletas, género en ganchos, carteles colgando del techo, fluorescentes y fregonas y cubos de colores apilados. No se copian nombres, letreros ni marcas. Street View, sin mirar.
