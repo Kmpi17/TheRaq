@@ -26,6 +26,7 @@
 | Mueble de interior | 50–400 |
 | Prop de calle | 40–300 |
 | Edificio singular entero | hasta 3.000 |
+| Sala de tienda entera (decidido en #73; sin personas ni fachada) | hasta 15.000; 25.000 las repletas |
 
 Cantos vivos con sombreado plano y lo redondo con 8–12 lados, como las armas. LOD solo en lo que se ve de lejos (edificios), no en muebles.
 
