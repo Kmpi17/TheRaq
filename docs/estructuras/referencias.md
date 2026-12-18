@@ -55,3 +55,10 @@ Tienda de belleza (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombr
 |---|---|
 | Tiendas de belleza por dentro (varias de Chicago) | Paredes enteras de paquetes de pelo para trenzas, filas de cabezas con peluca, luz blanca, pasillos apretados y vitrinas de bisutería. |
 | Tiendas de gorras (otras ciudades) | Pared de gorras en baldas de suelo a techo: el rincón junto a la caja. |
+
+Barbería y bar (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombres, marcas ni caras):
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Bares viejos (algunos de Chicago) | Madera oscura, luz roja, tiras de luces de colores, fotos enmarcadas hasta arriba, neones y techo bajo: el bar LOUNGE. |
+| Barberías (flojas: de catálogo o de otras ciudades) | Un espejo enmarcado por puesto, fotos en la pared, botes y periódico en la repisa. Faltan buenas fotos del Southside. |
