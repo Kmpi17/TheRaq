@@ -2,7 +2,7 @@
 
 Petición del usuario (2026-12-17): Blender pasa a ser la herramienta principal para crear assets 3D y Unity sigue siendo el motor. Antes de tocar nada: **analizar, documentar y proponer**, sin rehacer el proyecto, sin modificar assets existentes, sin cambiar la dirección artística y sin generar modelos a lo loco. Y que el usuario **aprenda el flujo**, no solo delegarlo.
 
-**Estado: propuesta.** Nada de esto está construido todavía. Las decisiones difíciles de deshacer (formato de exportación, estructura de la biblioteca, dónde va el complejo) se cierran con el usuario en `/wayfinder` antes de escribir código.
+**Estado: propuesta,** salvo los interiores de tienda, ya decididos el 2026-12-18 (#69, ver [que-va-donde.md](que-va-donde.md)). Nada de esto está construido todavía. Las decisiones difíciles de deshacer (formato de exportación, estructura de la biblioteca, dónde va el complejo) se cierran con el usuario en `/wayfinder` antes de escribir código.
 
 Este archivo es el índice. Lee solo el tema que necesites:
 
@@ -15,4 +15,4 @@ Este archivo es el índice. Lee solo el tema que necesites:
 | [referencias.md](referencias.md) | Cómo se buscan y usan las referencias reales (Chrome, Google Maps) y lo encontrado | Antes de diseñar cualquier cosa |
 | [complejo-ficticio.md](complejo-ficticio.md) | Primer caso: el complejo residencial ficticio (análisis, tipos de edificio, distribución, qué va en Blender) | Al trabajar en el complejo |
 
-Relacionado: los interiores de tienda (mapa de GitHub #56) son el otro primer usuario de la biblioteca; su ticket #69 («Qué se hace en Blender y qué sigue en código en los interiores») depende de esta propuesta.
+Relacionado: los interiores de tienda (mapa de GitHub #56) son el otro primer usuario de la biblioteca; su ticket #69 («Qué se hace en Blender y qué sigue en código en los interiores») ya está decidido.

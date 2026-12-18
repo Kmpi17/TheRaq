@@ -26,3 +26,7 @@ Regla general propuesta: **Blender hace la forma; el generador decide dónde va 
 ## Caso dudoso: edificios enteros que se repiten
 
 Un bloque de viviendas que aparece 20 veces **no** se modela entero en Blender: se monta en el generador con **módulos** de Blender (tramo de fachada, esquina, portal, tejado) y la caja de ladrillo de siempre. Así cada bloque puede tener otro largo, otra altura u otro portal sin modelar variantes a mano. Ver [biblioteca-modular.md](biblioteca-modular.md).
+
+## Decidido: interiores de tienda (2026-12-18, #69)
+
+Aquí Blender hace la **sala entera** (paredes, suelo, techo y muebles), no solo las piezas: un script la monta con muebles comunes según la ficha de cada local. El generador sigue poniendo el local en su sitio, la fachada, el hueco de la puerta y todo lo que hace funcionar el juego (colliders, luces, malla de navegación, dependiente, puntos de F). Llega en **JSON**, sin FBX. Piloto: la tienda de licores de la franja de negocios. Detalle en el issue #69.
