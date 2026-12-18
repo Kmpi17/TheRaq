@@ -40,3 +40,11 @@ Locales de comida (búsquedas de imágenes, 2026-12-18, para los interiores de p
 | Pollerías del Southside por dentro | Paneles de madera oscura, paredes rojas, ventana en la pared hacia la cocina, carta amarilla iluminada y pocas mesas: el pollo frito. |
 | Locales de alitas para llevar de Chicago | Carta con fotos de los platos sobre el mostrador y papeles de colores pegados por todas partes: las alitas. |
 | Pizzerías de porciones (genéricas, no de Chicago) | Cajas apiladas hasta el techo, vitrina de porciones y mostrador de madera: la pizzería. |
+
+Casa de empeños (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombres ni letreros):
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Casas de empeños de Chicago por dentro | Vitrinas iluminadas largas en L, guitarras colgadas y estanterías hasta el techo. |
+| Tiendas de empeños viejas (otras ciudades) | Sala oscura donde solo brillan las vitrinas y un neón LOANS, teles apiladas y etiquetas de precio. |
+| Puestos blindados para casas de empeños | Ventanilla tipo banco: la idea de la jaula del dueño. |
