@@ -48,3 +48,10 @@ Casa de empeños (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombre
 | Casas de empeños de Chicago por dentro | Vitrinas iluminadas largas en L, guitarras colgadas y estanterías hasta el techo. |
 | Tiendas de empeños viejas (otras ciudades) | Sala oscura donde solo brillan las vitrinas y un neón LOANS, teles apiladas y etiquetas de precio. |
 | Puestos blindados para casas de empeños | Ventanilla tipo banco: la idea de la jaula del dueño. |
+
+Tienda de belleza (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombres, marcas ni caras):
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Tiendas de belleza por dentro (varias de Chicago) | Paredes enteras de paquetes de pelo para trenzas, filas de cabezas con peluca, luz blanca, pasillos apretados y vitrinas de bisutería. |
+| Tiendas de gorras (otras ciudades) | Pared de gorras en baldas de suelo a techo: el rincón junto a la caja. |
