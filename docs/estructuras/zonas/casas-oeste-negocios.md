@@ -18,4 +18,6 @@ Continuación del barrio de casas al otro lado de la vía. Tiene **la misma estr
 7. **Cambio de cheques y móviles** "CHECKS CASHED" (64 a 74), 2 plantas: rejas y cartel verde de "CELL PHONES".
 8. **Tienda de comida y licores** "FOOD & LIQUOR" en la esquina con la avenida (79 a 99): rejas, carteles de ofertas, arcón de hielo en la acera y letrero "GROCERY" hacia la avenida.
 
+*Decidido, sin construir (2026-12-18, #64):* la tienda de ropa **CITY FASHIONS** (x 58–74) sustituye al solar (6) y al cambio de cheques (7); entre ella y el pollo queda un pasillo de 4 m con maleza (54–58), donde pasan a parar los de Dunmore.
+
 Todos tienen letrero luminoso (se ve de noche y con niebla), cartel de neón OPEN (menos la iglesia) y, detrás, un patio de servicio con puerta de chapa, contenedor o cubo y bolsas. En la calle: farolas de sodio, papeleras, coches aparcados, nieve en el bordillo y basura.

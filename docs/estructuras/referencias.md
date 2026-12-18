@@ -62,3 +62,6 @@ Barbería y bar (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombres
 |---|---|
 | Bares viejos (algunos de Chicago) | Madera oscura, luz roja, tiras de luces de colores, fotos enmarcadas hasta arriba, neones y techo bajo: el bar LOUNGE. |
 | Barberías (flojas: de catálogo o de otras ciudades) | Un espejo enmarcado por puesto, fotos en la pared, botes y periódico en la repisa. Faltan buenas fotos del Southside. |
+
+## Fachada de la tienda de ropa (2026-12-18, #64)
+Mirado en Bing, sin descargar nada: calles comerciales de Roseland y Englewood. Se toma: ladrillo de dos plantas con cornisa, letrero ancho sobre el escaparate, lunas a pie de acera y rejas; por dentro, fluorescentes, camisetas hasta el techo y percheros apretados. No se copian nombres, letreros ni edificios reales. Street View, sin mirar.
