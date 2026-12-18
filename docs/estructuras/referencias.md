@@ -75,3 +75,18 @@ Mirado en Bing, sin descargar nada: tiendas de todo a un dólar de EE. UU. (en p
 ## Clientes en las tiendas (2026-12-18, #72)
 
 Mirado en Bing, sin descargar nada: una pollería del Southside (clienta de pie con su bolsa, otro esperando detrás), casas de empeños (una o pocas personas ante la vitrina o la ventanilla) y comida tras cristal blindado en otras ciudades (se recoge de pie). Lo de licores y belleza salió casi todo de catálogo y parte de la comida, hecho con IA: no se usa. Street View, sin mirar.
+
+## Fichas de los locales de tienda (2026-12-18, #76)
+
+Mirado en Bing, sin descargar nada, para repartir distribuciones, colores y estado entre locales del mismo tipo ([fichas](fichas-tiendas/README.md)). Fechas desconocidas; Street View, sin mirar.
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Tiendas con cristal blindado (varias ciudades de EE. UU., casi todas de instaladores) | El cristal va a veces recto de lado a lado y a veces en esquina, con mostrador en L: las dos distribuciones de licores. Mostradores de madera, de chapa y rojos. |
+| Pollerías de Chicago por dentro | Cambian mucho entre sí aun siendo del mismo negocio: panel de madera, azulejo rojo, suelo ajedrezado o gris, bancos de espera junto a la pared. |
+| Tiendas de belleza por dentro | Pelo colgado en paredes y góndolas, pelucas en la fila de arriba, caja al fondo o de lado; suelo blanco o de madera clara. |
+| Pizzerías viejas con bancos (en parte una cadena, y alguna imagen hecha con IA que no se usa) | Mesas con bancos rojos bajo la ventana o contra una pared, manteles de cuadros y media pared de madera. |
+| Casas de empeños, varias de Chicago | Vitrinas largas en fila o en L, guitarras colgadas y alfombra gastada. |
+| Todo a un dólar (en parte cadenas) y tiendas de gasolinera (modernas) | Género desbordando las baldas; mueble corrido de café y perritos contra la pared. |
+
+Alitas para llevar: casi todo salieron platos; solo valen las cartas con fotos y ofertas. Barberías: otra vez catálogo e imágenes hechas con IA, no se usan; siguen faltando buenas fotos del Southside. Los objetos únicos son decisión propia.

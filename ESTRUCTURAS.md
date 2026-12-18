@@ -14,6 +14,7 @@ Este archivo es solo el **índice**. El contenido está separado por tema en [`d
 | [docs/pipeline/](docs/pipeline/README.md) | Propuesta del pipeline Blender → Unity, biblioteca de piezas y el complejo residencial ficticio | Al modelar algo en Blender o diseñar el complejo |
 | [calles.md](docs/estructuras/calles.md) | Nombres de las calles y detalle vial (semáforos, STOP, pasos de cebra, cables, alcantarillado) | Al crear o cambiar una calle, y al diseñar una zona nueva |
 | [catalogo.md](docs/estructuras/catalogo.md) | Catálogo de estructuras con medidas | Al crear o cambiar un tipo de edificio o prop |
+| [fichas-tiendas/](docs/estructuras/fichas-tiendas/README.md) | Ficha de cada local con interior: colores, distribución con medidas, puerta, carteles, objeto único y detalle del barrio | Al hacer o cambiar el interior de una tienda |
 | [peticiones.md](docs/estructuras/peticiones.md) | Registro con fecha de lo pedido sobre el mundo (índice; los archivos por fechas en `peticiones/`) | Al anotar una petición nueva; para no repetir errores |
 | [pendiente.md](docs/estructuras/pendiente.md) | Pendiente e ideas | Al planear trabajo nuevo |
 
