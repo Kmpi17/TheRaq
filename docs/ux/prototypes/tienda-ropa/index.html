@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Boceto: pantalla de la tienda de ropa</title><style>
+@font-face{font-family:Sign;src:url(../../../../Assets/_Project/Resources/UI/Fuentes/BigShouldersStencil-Black.ttf)}@font-face{font-family:Title;src:url(../../../../Assets/_Project/Resources/UI/Fuentes/BigShouldersDisplay-Black.ttf)}
+@font-face{font-family:Btn;src:url(../../../../Assets/_Project/Resources/UI/Fuentes/BigShouldersDisplay-ExtraBold.ttf)}@font-face{font-family:Body;src:url(../../../../Assets/_Project/Resources/UI/Fuentes/BarlowCondensed-SemiBold.ttf)}@font-face{font-family:Mark;src:url(../../../../Assets/_Project/Resources/UI/Fuentes/PermanentMarker-Regular.ttf)}
+:root{--asphalt:#111416;--tunnel:#1A2022;--steel:#2B3A3A;--steel2:#435654;--snow:#E6E2D6;--ash:#9BA5A1;--sodium:#FF9A2E;--money:#7CC46B;--brick:#C63D2B}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Body;color:var(--snow)}
+#bar{height:44px;background:#000;display:flex;gap:8px;align-items:center;padding:0 14px;font:14px "Segoe UI",sans-serif;color:#bbb}
+#bar button{font:inherit;padding:4px 12px;background:#222;color:#ddd;border:1px solid #555;cursor:pointer}#bar button.on{background:#ddd;color:#111}
+#wrap{position:absolute;top:44px;left:0;right:0;bottom:0;overflow:hidden}
+#stage{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#222}
+#blur{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(26px) brightness(.6)}
+#man{position:absolute;width:1920px;height:1080px;transform-origin:0 0;transition:transform .25s;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 80%,transparent)}
+.cut{clip-path:polygon(0 0,calc(100% - var(--k,20px)) 0,100% var(--k,20px),100% 100%,var(--k,20px) 100%,0 calc(100% - var(--k,20px)))}
+button.u{border:0;cursor:pointer;color:var(--snow);background:var(--steel);font-family:Btn;font-size:26px;padding:0 18px;--k:12px;white-space:nowrap}
+button.u:hover{background:var(--steel2)}button.u.on{background:var(--sodium);color:var(--asphalt)}button.u:disabled{opacity:.45;cursor:default}
+.sign{background:var(--brick);--k:28px;padding:10px 40px}.sign b{font:72px/76px Sign;font-weight:400;display:block}.sign span{font-size:24px}
+.panel{background:rgba(26,32,34,.96);--k:24px}
+.money{font:46px Title;color:var(--money)}
+.row{display:flex;align-items:center;height:68px;margin-bottom:8px;background:rgba(43,58,58,.6);--k:14px;cursor:pointer;border-left:6px solid;padding-right:16px}
+.row:hover{background:var(--steel2)}.row.on{background:var(--sodium);color:var(--asphalt)}
+.row img{width:40px;margin:0 16px}.row.on img{filter:invert(1)}.row .n{flex:1;font-size:25px;line-height:26px}.row small{display:block;font-size:19px;opacity:.7}
+.tag{font-family:Mark;font-size:28px;background:var(--snow);color:var(--asphalt);padding:2px 16px;--k:10px}.tag.no{color:var(--brick)}
+.list{overflow-y:auto;scrollbar-color:var(--steel2) transparent;scrollbar-width:thin}
+.key{background:var(--snow);color:var(--asphalt);font:22px Btn;padding:2px 9px;margin:0 8px 0 18px}
+.hints{background:rgba(26,32,34,.95);font-size:22px;padding:10px 18px 10px 0;--k:12px;position:absolute}
+.abs{position:absolute}.nofoto{background:var(--asphalt);color:var(--ash);font-size:22px;padding:8px 18px;--k:10px}
+</style></head><body>
+<div id="bar">Prototipo de la tienda de ropa y de accesorios (elegido en el issue «Pantalla de la tienda de ropa») · Tienda: <button id="t0" onclick="T(0)">CITY FASHIONS</button><button id="t1" onclick="T(1)">BEAUTY SUPPLY</button> &nbsp; Las fotos son capturas del juego en la calle; en la tienda se verá el interior.</div>
+<div id="wrap"><div id="stage"></div></div>
+<script src="data.js"></script><script>
+const TABS=[["CAMISETAS Y POLOS","SUDADERAS","ABRIGOS","PANTALONES","CALZADO"],["GORRAS","GORROS","GAFAS","CADENAS"]];
+const NAME=["CITY FASHIONS","BEAUTY SUPPLY"],SUB=["Ropa y zapatillas","Gorras, gafas y cadenas"];
+let shop=0,tab=0,cur=null,view=1,cash=240,msg="",owned=new Set(ITEMS.filter(i=>i.own).map(i=>i.id));
+const q=new URLSearchParams(location.search);if(q.get('s'))shop=+q.get('s');if(q.get('c'))cur=q.get('c');
+function T(s){shop=s;tab=0;cur=null;msg="";view=1;R()}
+function sel(id){cur=id;msg="";R()}
+function buy(){const i=ITEMS.find(x=>x.id==cur);if(!i||owned.has(cur))return;if(cash<i.p){msg="Te faltan $"+(i.p-cash);R();return}cash-=i.p;owned.add(cur);msg="Comprada. La llevas puesta.";R()}
+function turn(d){view=(view-1+d+3)%3+1;R()}
+function R(){
+ t0.className=shop?'':'on';t1.className=shop?'on':'';
+ const L=ITEMS.filter(i=>i.s==TABS[shop][tab]),it=ITEMS.find(i=>i.id==cur);
+ const ph=(it&&it.ph)||"10_inicio",src=`${ph}_${view}.jpg`;
+ let s,x,y;if(shop){s=3.6;x=542-960*s;y=500-205*s}else{s=1.22;x=542-960*s;y=-110}
+ const sc=stage.querySelector('.list')?stage.querySelector('.list').scrollTop:0;
+ const own=it&&owned.has(cur);
+ const act=it?(own?`<button class="u cut on" disabled style="height:64px;opacity:1">LA LLEVAS PUESTA</button>`:`<button class="u cut" style="height:64px;background:${cash<it.p?'var(--brick)':'var(--snow)'};color:${cash<it.p?'var(--snow)':'var(--asphalt)'}" onclick="buy()">${cash<it.p?'TE FALTAN $'+(it.p-cash):'COMPRAR POR $'+it.p}</button>`):`<span style="font-size:24px;color:var(--ash)">Elige una prenda para probártela</span>`;
+ const tabs=TABS[shop].map((t,i)=>`<button class="u cut ${i==tab?'on':''}" style="height:48px;font-size:21px;padding:0 11px" onclick="tab=${i};cur=null;msg='';R()">${t=='CAMISETAS Y POLOS'?'CAMISETAS':t}</button>`).join("");
+ const under=i=>owned.has(i.id)?"<small>en tu armario</small>":"";
+ let h=`<div id="blur" style="background-image:url(${src})"></div><img id="man" src="${src}" style="transform:translate(${x}px,${y}px) scale(${s})">`;
+ const turnb=`<button class="u cut" style="height:56px" onclick="turn(1)">◄ Q</button><button class="u cut" style="height:56px" onclick="turn(-1)">E ►</button>`;
+ const nof=it&&!it.ph?`<span class="nofoto cut">Sin foto en el boceto: aquí se vería puesta «${it.n}»</span>`:"";
+ h+=`<div class="abs" style="left:400px;top:950px;display:flex;gap:170px">${turnb}</div><div class="abs" style="left:56px;top:40px">${nof}</div>
+ <div class="abs" style="right:56px;top:40px;width:780px"><div class="sign cut"><b>${NAME[shop]}</b><span>${SUB[shop]}</span></div>
+ <div class="panel cut" style="margin-top:16px;height:790px;padding:22px 32px"><div style="display:flex;justify-content:space-between;align-items:center;font-size:24px;color:var(--ash)">LLEVAS<span class="money">$${cash}</span></div>
+ <div style="display:flex;gap:7px;margin:10px 0 16px">${tabs}</div><div class="list" style="height:520px">${L.map(i=>`<div class="row cut ${i.id==cur?'on':''}" style="border-color:${i.c}" onclick="sel('${i.id}')"><img src="ropa.png"><div class="n">${i.n}${under(i)}</div>${owned.has(i.id)?'':`<span class="tag cut ${cash<i.p?'no':''}">$${i.p}</span>`}</div>`).join("")}</div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--sodium);font-size:24px">${msg}</span>${act}</div></div></div>
+ <div class="hints cut" style="left:56px;bottom:24px"><span class="key">Clic</span>probar<span class="key">Q</span><span class="key" style="margin-left:0">E</span>o arrastrar: girar<span class="key">Intro</span>comprar<span class="key">F</span>salir</div>`;
+ stage.innerHTML=h;man.draggable=false;man.style.cursor='grab';const l=stage.querySelector('.list');if(l)l.scrollTop=sc;fit()}
+function fit(){const w=wrap.clientWidth,h=wrap.clientHeight,k=Math.min(w/1920,h/1080);stage.style.transform=`translate(${(w-1920*k)/2}px,${(h-1080*k)/2}px) scale(${k})`}
+let dx=null;onmousedown=e=>{if(e.target.id=='man')dx=e.clientX};onmouseup=()=>dx=null;onmousemove=e=>{if(dx!==null&&Math.abs(e.clientX-dx)>70){turn(e.clientX>dx?1:-1);dx=e.clientX}};
+onresize=fit;onkeydown=e=>{const L=ITEMS.filter(i=>i.s==TABS[shop][tab]),n=L.findIndex(i=>i.id==cur);
+ if(e.key=='q')turn(1);if(e.key=='e')turn(-1);if(e.key=='Enter')buy();
+ if(['ArrowDown','ArrowRight'].includes(e.key)){sel(L[Math.min(L.length-1,n+1)].id);e.preventDefault()}if(['ArrowUp','ArrowLeft'].includes(e.key)){sel(L[Math.max(0,n-1)].id);e.preventDefault()}};
+R();</script></body></html>
