@@ -73,7 +73,7 @@ namespace GTAChiraq
 
         public static MapIcon For(ShopStock stock) => stock switch
         {
-            ShopStock.Market => MapIcon.Market,
+            ShopStock.Market or ShopStock.Dollar => MapIcon.Market,
             ShopStock.Pawn => MapIcon.Pawn,
             ShopStock.Clothes => MapIcon.Clothes,
             ShopStock.Accessories => MapIcon.Accessories,

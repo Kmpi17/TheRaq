@@ -61,6 +61,8 @@ namespace GTAChiraq
             }
             if (def.Armor > 0f) return "chaleco";
             if (def.StopsBleeding || def.TreatsWounds) return "botiquin";
+            if (def.Id == ItemCatalog.Chicken) return "pollo";
+            if (def.Id == ItemCatalog.Pizza) return "pizza";
             return def.Heal > 0f ? "comida" : "bebida";
         }
 

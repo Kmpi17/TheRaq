@@ -3,12 +3,14 @@ using UnityEngine;
 
 namespace GTAChiraq
 {
-    /// <summary>Lo que vende un local (ver <see cref="ShopCatalog"/>).</summary>
+    /// <summary>
+    /// Lo que vende un local (ver <see cref="ShopCatalog"/>). La escena guarda el número: lo nuevo va al final.
+    /// </summary>
     public enum ShopStock
     {
         None,
-        /// <summary>Pollos, alitas, pizza: comida y bebida.</summary>
-        Food,
+        /// <summary>Alitas y bebida.</summary>
+        Wings,
         /// <summary>FOOD &amp; LIQUOR (24 h) y la tienda de la gasolinera: comida, bebida y botiquín.</summary>
         Market,
         /// <summary>Casa de empeños: pistola, balas y chaleco por debajo del mostrador; además te compra lo que lleves.</summary>
@@ -17,6 +19,17 @@ namespace GTAChiraq
         Clothes,
         /// <summary>Tienda de belleza: gorras, gorros, pañuelos, gafas y cadenas.</summary>
         Accessories,
+        /// <summary>Pollo frito y bebida.</summary>
+        Chicken,
+        /// <summary>Porción de pizza y bebida.</summary>
+        Pizza,
+        /// <summary>El bar: alitas y bebida.</summary>
+        Bar,
+        /// <summary>
+        /// Bazar del todo a un dólar, más barato que los demás (<see cref="ShopCatalog.DollarShare"/>). Todavía no lo usa
+        /// ningún local: entra cuando la ropa pase a CITY FASHIONS.
+        /// </summary>
+        Dollar,
     }
 
     /// <summary>Un artículo a la venta: un objeto del inventario o una prenda.</summary>
@@ -61,6 +74,8 @@ namespace GTAChiraq
         static readonly Dictionary<string, int> itemPrices = new()
         {
             [ItemCatalog.Wings] = 8,
+            [ItemCatalog.Chicken] = 9,
+            [ItemCatalog.Pizza] = 7,
             [ItemCatalog.EnergyDrink] = 4,
             [ItemCatalog.Medkit] = 45,
             [ItemCatalog.Vest] = 220,
@@ -108,6 +123,16 @@ namespace GTAChiraq
 
         /// <summary>Precio de un objeto del inventario (0 si no se vende en ninguna tienda).</summary>
         public static int ItemPrice(string id) => id != null && itemPrices.TryGetValue(id, out var p) ? p : 0;
+
+        /// <summary>Lo que cobra el bazar respecto al precio normal.</summary>
+        public const float DollarShare = 0.75f;
+
+        /// <summary>Precio de un objeto en una tienda concreta: el normal, salvo en el bazar.</summary>
+        public static int ItemPrice(ShopStock stock, string id)
+        {
+            int price = ItemPrice(id);
+            return stock == ShopStock.Dollar && price > 0 ? Mathf.Max(1, Mathf.RoundToInt(price * DollarShare)) : price;
+        }
 
         /// <summary>Precio de una prenda según lo que es: un gorro o una camiseta, poco; un plumífero o una cadena de oro, bastante.</summary>
         public static int ClothingPrice(ClothingDef def)
@@ -160,7 +185,7 @@ namespace GTAChiraq
         public static List<ShopItem> Stock(ShopStock stock)
         {
             var list = new List<ShopItem>();
-            void Item(string id) => list.Add(new ShopItem(id, false, ItemPrice(id) * UnitsPerPurchase(id)));
+            void Item(string id) => list.Add(new ShopItem(id, false, ItemPrice(stock, id) * UnitsPerPurchase(id)));
             void Clothes(System.Func<ClothingDef, bool> pick)
             {
                 foreach (var def in ClothingCatalog.All)
@@ -168,9 +193,25 @@ namespace GTAChiraq
             }
             switch (stock)
             {
-                case ShopStock.Food:
+                case ShopStock.Wings:
+                case ShopStock.Bar:
                     Item(ItemCatalog.Wings);
                     Item(ItemCatalog.EnergyDrink);
+                    break;
+                case ShopStock.Chicken:
+                    Item(ItemCatalog.Chicken);
+                    Item(ItemCatalog.EnergyDrink);
+                    break;
+                case ShopStock.Pizza:
+                    Item(ItemCatalog.Pizza);
+                    Item(ItemCatalog.EnergyDrink);
+                    break;
+                case ShopStock.Dollar:
+                    Item(ItemCatalog.Bandage);
+                    Item(ItemCatalog.EnergyDrink);
+                    Item(ItemCatalog.Bottle);
+                    Item(ItemCatalog.Knife);
+                    Item(ItemCatalog.Bat);
                     break;
                 case ShopStock.Market:
                     Item(ItemCatalog.Wings);
@@ -220,7 +261,8 @@ namespace GTAChiraq
         /// <summary>Nombre del local en el panel y en el mapa.</summary>
         public static string Title(ShopStock stock) => stock switch
         {
-            ShopStock.Food => "Comida",
+            ShopStock.Wings or ShopStock.Chicken or ShopStock.Pizza or ShopStock.Bar => "Comida",
+            ShopStock.Dollar => "De todo, barato",
             ShopStock.Market => "Comida y licores (24 h)",
             ShopStock.Pawn => "Casa de empeños",
             ShopStock.Clothes => "Ropa",

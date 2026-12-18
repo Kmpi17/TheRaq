@@ -234,7 +234,7 @@ namespace GTAChiraq.Tests
             wanted.Clear(null);
 
             // 3. El resto de interiores.
-            foreach (var (stock, shot) in new[] { (ShopStock.Pawn, "interior_empenos"), (ShopStock.Clothes, "interior_ropa"), (ShopStock.Food, "interior_comida"), (ShopStock.Accessories, "interior_belleza") })
+            foreach (var (stock, shot) in new[] { (ShopStock.Pawn, "interior_empenos"), (ShopStock.Clothes, "interior_ropa"), (ShopStock.Wings, "interior_comida"), (ShopStock.Accessories, "interior_belleza") })
             {
                 var c = Nearest(counters, stock);
                 var r = c.transform.parent;

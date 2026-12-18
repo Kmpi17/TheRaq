@@ -65,22 +65,22 @@ namespace GTAChiraq.Editor
 
         /// <summary>
         /// Mostrador de los locales que venden algo (dentro, delante del dependiente, si tienen interior) (<see cref="ShopCounter"/>, con su marca en el mapa):
-        /// comida en el pollo frito, las alitas y la pizzería; comida, bebida y botiquín en la de licores y en la de la
+        /// pollo, alitas o pizza en cada local de comida; comida, bebida y botiquín en la de licores y en la de la
         /// gasolinera; armas en la casa de empeños; ropa en el todo a un dólar; gorras, gafas y cadenas en la de belleza.
         /// </summary>
         static void ShopCounterAt(Transform root, ShopKind kind, float doorX, float front, ShopHours hours, ShopInterior interior = null, ShopRobbery robbery = null)
         {
             var (stock, name) = kind switch
             {
-                ShopKind.Chicken => (ShopStock.Food, "Pollo frito"),
-                ShopKind.Wings => (ShopStock.Food, "Alitas"),
-                ShopKind.Pizza => (ShopStock.Food, "Pizzería"),
+                ShopKind.Chicken => (ShopStock.Chicken, "Pollo frito"),
+                ShopKind.Wings => (ShopStock.Wings, "Alitas"),
+                ShopKind.Pizza => (ShopStock.Pizza, "Pizzería"),
                 ShopKind.Market => (ShopStock.Market, "Food & Liquor"),
                 ShopKind.GasMart => (ShopStock.Market, "Tienda de la gasolinera"),
                 ShopKind.Pawn => (ShopStock.Pawn, "Casa de empeños"),
                 ShopKind.Dollar => (ShopStock.Clothes, "Todo a un dólar"),
                 ShopKind.Beauty => (ShopStock.Accessories, "Tienda de belleza"),
-                ShopKind.Bar => (ShopStock.Food, "Bar"),
+                ShopKind.Bar => (ShopStock.Bar, "Bar"),
                 _ => (ShopStock.None, null),
             };
             if (stock == ShopStock.None) return;

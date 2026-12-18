@@ -16,11 +16,17 @@ Los locales de la calle venden de verdad: se entra en la tienda y se compra en e
 
 | `ShopStock` | Locales (`ShopKind` del generador) | Artículos |
 |---|---|---|
-| `Food` | Pollo frito, Alitas, Pizzería | Alitas $8, bebida energética $4 |
+| `Chicken` | Pollo frito | Pollo frito $9, bebida energética $4 |
+| `Wings` | Alitas | Alitas $8, bebida |
+| `Pizza` | Pizzería | Porción de pizza $7, bebida |
+| `Bar` | Bar «LOUNGE» | Alitas, bebida (como siempre) |
 | `Market` | Food & Liquor (24 h), tienda de la gasolinera | Alitas, bebida, venda $6, botiquín $45 |
 | `Pawn` | Casa de empeños | Pistola $450, escopeta recortada $650, pistola automática $900, subfusil $1200, balas ×12 $12, cartuchos ×6 $12, chaleco $220; compra lo que lleves al 35 % |
 | `Clothes` | Todo a un dólar | Torso, piernas y pies: camiseta $15 … plumífero $120, zapatillas $70, botas $90 |
 | `Accessories` | Tienda de belleza | Cabeza, cara y cuello: gorra $18 … gafas $25 (doradas ×1,5), cadena $180 (oro $270), cadena con colgante $260 |
+| `Dollar` | Ninguno todavía: será el todo a un dólar cuando la ropa pase a CITY FASHIONS | Venda $4, bebida $3, botella $2, navaja $19, bate $26 |
+
+**Precio por tienda** (2026-12-19): `ItemPrice(stock, id)` es el normal (`ItemPrice(id)`) salvo en `Dollar`, que cobra el 75 % (`DollarShare`, redondeado al dólar). Nada comprado ahí se revende con ganancia, ni regateando (test). La escena guarda el número de `ShopStock`: lo nuevo va **al final** del enum, y un cambio en `ShopCounterAt` no se ve hasta regenerarla.
 
 No se venden los uniformes de la policía. Se empieza con un armario básico (`ClothingCatalog.StarterWardrobe`: 3 o 4 prendas de cabeza, torso, piernas y pies, sin gafas ni cadenas); el resto se compra. Las partidas guardadas de antes de las tiendas conservan lo que tenían (todo).
 
@@ -41,13 +47,13 @@ Horario: de 8:00 a 21:00 (`NpcMath.ShopOpensAt`, `ShopClosesAt`); la de licores,
 
 ## Tests
 
-- EditMode `ShopAndMapTests`: cada tienda vende algo con precio, los precios tienen sentido, la casa de empeños paga menos de lo que cobra, las tiendas de ropa venden solo lo suyo y sin uniformes, todo lo que no se tiene al empezar se puede comprar, `CanBuy`, horario.
+- EditMode `ShopAndMapTests`: cada tienda vende algo con precio, los precios tienen sentido, la casa de empeños paga menos de lo que cobra, las tiendas de ropa venden solo lo suyo y sin uniformes, todo lo que no se tiene al empezar se puede comprar, `CanBuy`, horario, cada local de comida vende lo suyo y el bazar es más barato sin que se pueda revender con ganancia.
 - PlayMode `ShopMapCapturePlayTests.InteriorsAndRobbery`: las 17 tiendas tienen interior, se entra **andando** por la puerta de la de licores, sale el dependiente detrás del mostrador, el atraco (manos arriba, nivel 2, dinero, después no atiende, la caja vacía no se atraca otra vez), dependiente en las otras cuatro clases de tienda y la persiana no baja con el jugador dentro. Capturas en `ingame/tiendas_interiores/`.
 - PlayMode `ShopMapCapturePlayTests.ShopsAndMap` (`[Explicit]`, en la escena real): compra en la de licores, balas y venta de una pistola en la de empeños, ropa en el todo a un dólar, cerrado de noche, no atienden con la policía detrás, y capturas del HUD. **Se lanza sin `-batchmode`** (abre una ventana de Unity con la copia y se cierra sola): en batchmode no se dibuja OnGUI ni llega `WaitForEndOfFrame`, así que no hay capturas de pantalla (el resto del test sí se comprueba). Usa ropa que no se guarda (`PlayerOutfit.Wear`): **PlayerPrefs está en el registro de Windows y lo comparte el editor del usuario**.
 
 ## Barbería y bar (2026-11-29)
 
-`ShopInterior` también lo llevan la barbería (sin `ShopCounter`: el «dependiente» es el barbero, detrás del primer sillón) y el bar «LOUNGE» (`ShopStock.Food`, abierto siempre). La gente de dentro sale de `NpcSpot` atados al horario del local (`NpcSpot.SetShop`). Cómo se generan: `Editor/Docs/interiores.md`.
+`ShopInterior` también lo llevan la barbería (sin `ShopCounter`: el «dependiente» es el barbero, detrás del primer sillón) y el bar «LOUNGE» (`ShopStock.Bar`, abierto siempre). La gente de dentro sale de `NpcSpot` atados al horario del local (`NpcSpot.SetShop`). Cómo se generan: `Editor/Docs/interiores.md`.
 
 ## Piezas de las armas (2026-12-06)
 

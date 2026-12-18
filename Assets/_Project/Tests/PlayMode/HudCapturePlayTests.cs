@@ -135,7 +135,7 @@ namespace GTAChiraq.Tests
             // 8. Una tienda de cada tipo: comprar y vender.
             var interactor = player.GetComponent<PlayerInteractor>();
             int n = 21;
-            foreach (var stock in new[] { ShopStock.Pawn, ShopStock.Food, ShopStock.Clothes })
+            foreach (var stock in new[] { ShopStock.Pawn, ShopStock.Wings, ShopStock.Clothes, ShopStock.Chicken, ShopStock.Pizza })
             {
                 ShopCounter counter = null;
                 foreach (var c in Object.FindObjectsByType<ShopCounter>(FindObjectsSortMode.None)) if (c.Stock == stock) counter = c;

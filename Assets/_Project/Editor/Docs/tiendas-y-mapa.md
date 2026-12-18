@@ -6,12 +6,14 @@
 
 | `ShopKind` | Nombre | `ShopStock` |
 |---|---|---|
-| `Chicken`, `Wings`, `Pizza` | Pollo frito, Alitas, Pizzería | `Food` |
+| `Chicken` | Pollo frito | `Chicken` |
+| `Wings` | Alitas | `Wings` |
+| `Pizza` | Pizzería | `Pizza` |
 | `Market`, `GasMart` | Food & Liquor, Tienda de la gasolinera | `Market` |
 | `Pawn` | Casa de empeños | `Pawn` |
 | `Dollar` | Todo a un dólar | `Clothes` |
 | `Beauty` | Tienda de belleza | `Accessories` |
-| `Bar` | Bar | `Food` |
+| `Bar` | Bar | `Bar` |
 
 La barbería tiene interior pero no vende ([interiores.md](interiores.md)). La iglesia, la lavandería, la de cheques, la de móviles, los neumáticos y la gestoría no venden nada. Un `ShopKind` nuevo que venda algo se añade en ese `switch`.
 

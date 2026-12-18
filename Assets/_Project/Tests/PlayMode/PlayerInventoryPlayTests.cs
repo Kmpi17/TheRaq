@@ -46,6 +46,22 @@ namespace GTAChiraq.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheNewFood_HealsWhenEaten([Values(ItemCatalog.Chicken, ItemCatalog.Pizza)] string food)
+        {
+            player = new GameObject("JugadorDePrueba");
+            var health = player.AddComponent<Health>();
+            var inv = player.AddComponent<PlayerInventory>();
+            yield return null;
+            inv.Pickup(food, 2);
+            Assert.IsFalse(inv.Use(inv.Items.FirstSlotOf(food)), "sin hacer falta no se gasta");
+            health.Pool.Damage(50f);
+            float before = health.Pool.Current;
+            Assert.IsTrue(inv.Use(inv.Items.FirstSlotOf(food)));
+            Assert.AreEqual(before + ItemCatalog.Get(food).Heal, health.Pool.Current, 1e-3f);
+            Assert.AreEqual(1, inv.Items.Count(food));
+        }
+
+        [UnityTest]
         public IEnumerator Restore_GivesEachWeaponItsData_AndReadsOldSaves()
         {
             var inv = MakeInventory();

@@ -15,6 +15,8 @@
   | `venda` | Venda | 6 | Corta el sangrado |
   | `botiquin` | Botiquín | 3 | +50 de vida, corta el sangrado y deja la cojera y el brazo herido a la mitad |
   | `alitas` | Alitas fritas | 5 | +15 de vida, +40 de energía |
+  | `pollo_frito` | Pollo frito | 5 | +18 de vida, +35 de energía |
+  | `porcion_pizza` | Porción de pizza | 5 | +12 de vida, +45 de energía |
   | `bebida_energetica` | Bebida energética | 5 | Energía llena y recuperación ×2.5 durante 20 s |
   | `chaleco` | Chaleco | 2 | +50 de chaleco (solo protege el tronco) |
   | `dinero` | (no es un objeto) | — | Va a `PlayerInventory.Money` |

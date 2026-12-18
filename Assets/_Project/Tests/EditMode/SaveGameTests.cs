@@ -22,6 +22,15 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(3, back.Day);
         }
 
+        [TestCase(ItemCatalog.Chicken)]
+        [TestCase(ItemCatalog.Pizza)]
+        public void SaveData_KeepsTheNewFood(string id)
+        {
+            var d = new SaveData();
+            d.Items.Add((id, 3));
+            Assert.AreEqual((id, 3), SaveData.Deserialize(d.Serialize()).Items[0]);
+        }
+
         [Test]
         public void SaveData_IgnoresBrokenText()
         {

@@ -92,6 +92,7 @@ namespace GTAChiraq
     public static class ItemCatalog
     {
         public const string Pistol = "pistola", Ammo9mm = "municion_9mm", Medkit = "botiquin", Wings = "alitas",
+            Chicken = "pollo_frito", Pizza = "porcion_pizza",
             EnergyDrink = "bebida_energetica", Vest = "chaleco", Money = "dinero",
             AutoPistol = "pistola_auto", Smg = "subfusil", Shotgun = "escopeta", Shells = "cartuchos", Bandage = "venda",
             // Armas callejeras (2026-11-28, petición del usuario): genéricas, sin marcas.
@@ -254,6 +255,10 @@ namespace GTAChiraq
                 StopsBleeding = true, Description = "Para el sangrado. No cura." });
             Add(new ItemDef { Id = Wings, Name = "Alitas fritas", Kind = ItemKind.Consumable, MaxStack = 5, Heal = 15f, Stamina = 40f,
                 Color = new Color(0.8f, 0.45f, 0.15f), Description = "Cura 15 de vida y recupera energía." });
+            Add(new ItemDef { Id = Chicken, Name = "Pollo frito", Kind = ItemKind.Consumable, MaxStack = 5, Heal = 18f, Stamina = 35f,
+                Color = new Color(0.7f, 0.33f, 0.12f), Description = "Cura 18 de vida y recupera energía." });
+            Add(new ItemDef { Id = Pizza, Name = "Porción de pizza", Kind = ItemKind.Consumable, MaxStack = 5, Heal = 12f, Stamina = 45f,
+                Color = new Color(0.9f, 0.65f, 0.25f), Description = "Cura 12 de vida y recupera energía." });
             Add(new ItemDef { Id = EnergyDrink, Name = "Bebida energética", Kind = ItemKind.Consumable, MaxStack = 5, Stamina = 100f,
                 StaminaBoostSeconds = 20f, Color = new Color(0.3f, 0.85f, 0.3f), Description = "Llena la energía y la recupera más rápido durante 20 s." });
             Add(new ItemDef { Id = Vest, Name = "Chaleco", Kind = ItemKind.Consumable, MaxStack = 2, Armor = 50f, Color = new Color(0.2f, 0.3f, 0.55f),

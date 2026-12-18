@@ -39,6 +39,37 @@ namespace GTAChiraq.Tests
             Assert.AreEqual(0, ShopCatalog.SellPrice("no_existe"));
         }
 
+        [TestCase(ShopStock.Chicken, ItemCatalog.Chicken, 9)]
+        [TestCase(ShopStock.Wings, ItemCatalog.Wings, 8)]
+        [TestCase(ShopStock.Pizza, ItemCatalog.Pizza, 7)]
+        [TestCase(ShopStock.Bar, ItemCatalog.Wings, 8)]
+        public void EachFoodShopSellsItsOwnFoodAndADrink(ShopStock shop, string food, int price)
+        {
+            var stock = ShopCatalog.Stock(shop);
+            CollectionAssert.AreEqual(new[] { food, ItemCatalog.EnergyDrink }, stock.Select(i => i.Id));
+            Assert.AreEqual(price, stock[0].Price);
+            Assert.Greater(ItemCatalog.Get(food).Heal, 0f, "la comida cura algo");
+        }
+
+        [Test]
+        public void DollarStoreIsCheaperButNothingResellsAtAProfit()
+        {
+            var stock = ShopCatalog.Stock(ShopStock.Dollar);
+            CollectionAssert.AreEquivalent(
+                new[] { ItemCatalog.Bandage, ItemCatalog.EnergyDrink, ItemCatalog.Bottle, ItemCatalog.Knife, ItemCatalog.Bat }, stock.Select(i => i.Id));
+            foreach (var item in stock)
+            {
+                Assert.Less(item.Price, ShopCatalog.ItemPrice(item.Id), $"{item.Id}: más barato que en las demás");
+                foreach (BuyerKind buyer in System.Enum.GetValues(typeof(BuyerKind)))
+                {
+                    // Lo más que se le saca: se pide más mientras quede alguna posibilidad de que acepte, con todo el respeto.
+                    float ask = 1f;
+                    while (MarketMath.AcceptChance(ask + 0.01f, 0, 1f) > 0f) ask += 0.01f;
+                    Assert.LessOrEqual(MarketMath.Offer(buyer, item.Stack) * ask, item.Price, $"{item.Id} a {buyer}");
+                }
+            }
+        }
+
         [Test]
         public void ClothesShopsSellOnlyTheirPartsAndNoUniforms()
         {
