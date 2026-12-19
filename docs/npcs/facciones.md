@@ -10,7 +10,7 @@ Todo es inventado: los nombres de los grupos y de los complejos no corresponden 
 
 | Facción | Barrio (coordenadas) | Carácter | Relación con el jugador |
 |---|---|---|---|
-| **Ash Block** (complejo "Ashgrove Homes") | Manzana central: torres T1–T3, adosadas, aparcamientos (x −100…100, z −70…70) | El bloque del jugador. Jóvenes y ruidosos, con la música como salida (estudio del sótano de T1) | Propia |
+| **Ash Block** (complejo "Ashgrove Homes") | Manzana central: torres T1–T3, adosadas, aparcamientos (x −100…100, z −70…70) | El bloque del jugador. Jóvenes y ruidosos, con la música como salida (estudio del sótano de T1). La torre T2 la lleva **Avon**, el mayor (#70, sin construir) | Propia |
 | **Kessler Courts** | Barrio de viviendas este (x 120–250, z −88…88): bloques bajos, 4 torres, cancha y plaza | Set aliado al otro lado de la vía. La avenida y la estación son paso seguro entre los dos bloques | **Aliado** |
 | **Crestline** | Oeste lejano (x −300…−120, z 90–298): gasolinera, empeños, descampado, cancha | Los mayores, organizados y discretos; les importa el negocio. Dan trabajos y respaldo | **Aliado** |
 | **Dunmore** | Barrio de casas oeste y ampliaciones oeste y norte (x −103…100, z 102–298): calles A', B', C', D, E y F | Vecinos del norte, pegados a la manzana central por la calle norte y la franja de negocios. Queda entre Ash Block y Crestline | **Enemigo** (el rival más cercano) |
