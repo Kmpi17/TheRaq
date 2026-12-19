@@ -96,3 +96,6 @@ Mirado en Bing, sin descargar nada: vivienda pública de Chicago por dentro. Se 
 
 ## Piso del jugador en T2 (2026-12-19, #52)
 Mirado en Bing, sin descargar nada. Casi todo salió de catálogo o de pisos de alquiler modernos, que no se usan. Solo sirvió una foto documental de una cocina de vivienda pública de Chicago. Se toma: cocina pequeña con muebles de madera, radiador bajo la ventana, cortinas y cocina de gas. Faltan buenas referencias de salón, dormitorio y baño. Street View, sin mirar.
+
+## Torre T2: escalera y azotea (2026-12-19, #51)
+Mirado en Bing, sin descargar nada. Se toma: escalera de hormigón con barandilla metálica y grafitis, y azotea de gravilla con caseta de escalera y depósito de agua. De puertas traseras solo salieron vallas para contenedores, que no sirven. Street View, sin mirar.
