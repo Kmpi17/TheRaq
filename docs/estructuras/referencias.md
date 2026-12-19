@@ -66,6 +66,8 @@ Barbería y bar (búsquedas de imágenes, 2026-12-18; solo ambiente, sin nombres
 ## Fachada de la tienda de ropa (2026-12-18, #64)
 Mirado en Bing, sin descargar nada: calles comerciales de Roseland y Englewood. Se toma: ladrillo de dos plantas con cornisa, letrero ancho sobre el escaparate, lunas a pie de acera y rejas; por dentro, fluorescentes, camisetas hasta el techo y percheros apretados. No se copian nombres, letreros ni edificios reales. Street View, sin mirar.
 
+**2026-12-19 (#80), en Bing, sin descargar nada:** persianas metálicas pintadas de lado a lado con firmas de varias manos y colores; escaparates con maniquíes sin cabeza en fila, giros distintos y carteles de SALE rojos colgados del cristal. Muchos resultados eran ilustraciones o parecían hechos con IA: no se han usado. Street View, sin mirar.
+
 ## Interior de la tienda de ropa (2026-12-18, #65)
 Mirado en Bing, sin descargar nada: mercadillos cubiertos de Illinois (varios de Chicago). Se toma: ropa colgada hasta arriba, fluorescentes, maniquíes de piernas, pilas dobladas y calzado en la pared. De tiendas de zapatillas genéricas, la pared de baldas con banco. Las fotos de tiendas de ropa salieron modernas, de catálogo o hechas con IA y no se usan. Street View, sin mirar.
 

@@ -46,6 +46,14 @@ namespace GTAChiraq.Editor
             ("negocios", "01_calle_norte", new Vector3(-28f, 2.2f, 78f), new Vector3(40f, 3f, 95f)),
             ("negocios", "02_barberia", new Vector3(22f, 1.9f, 84f), new Vector3(36f, 3f, 93f)),
             ("negocios", "03_licores_esquina", new Vector3(108f, 2.2f, 80f), new Vector3(86f, 3f, 95f)),
+            // CITY FASHIONS (ClothingStore.cs): solo sale si la escena se construye con -cityfashions.
+            ("city_fashions", "01_fachada", new Vector3(66f, 2.2f, 77f), new Vector3(66f, 3.4f, 93f)),
+            ("city_fashions", "02_fachada_abierta_anochecer", new Vector3(66f, 2.2f, 77f), new Vector3(66f, 3.4f, 93f)),
+            ("city_fashions", "03_fachada_cerrada_noche", new Vector3(66f, 2.2f, 77f), new Vector3(66f, 3.4f, 93f)),
+            ("city_fashions", "04_escaparate", new Vector3(59f, 1.7f, 88.6f), new Vector3(64f, 1.6f, 92.5f)),
+            ("city_fashions", "05_zapatillas_y_puerta", new Vector3(71.5f, 1.7f, 88.6f), new Vector3(70.8f, 1.6f, 92.5f)),
+            ("city_fashions", "06_pasillo", new Vector3(55.6f, 1.8f, 88f), new Vector3(56f, 1.2f, 97f)),
+            ("city_fashions", "07_calle", new Vector3(44f, 2f, 84f), new Vector3(70f, 3.2f, 94f)),
             ("barrio_casas_oeste", "01_calle_a", new Vector3(98f, 2f, 194f), new Vector3(20f, 4f, 192f)),
             ("barrio_casas_oeste_ampliacion", "01_calle_d_solar_esquina", new Vector3(-101.8f, 2f, 130f), new Vector3(-60f, 4f, 145f)),
             ("barrio_casas_oeste_ampliacion", "02_solar_calle_e", new Vector3(-72f, 2f, 187f), new Vector3(-62f, 3f, 168f)),
@@ -407,7 +415,10 @@ namespace GTAChiraq.Editor
                     {
                         DressFor(element, name);
                         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from, Vector3.up));
-                        if (weather) weather.Preview(name.EndsWith("_noche") ? 23f : hour, rain, snow, camera); // una vista "…_noche" sale de noche
+                        // Una vista "…_noche" sale de noche, con las tiendas cerradas; "…_anochecer", ya oscuro y aún abiertas.
+                        float at = name.EndsWith("_noche") ? 23f : name.EndsWith("_anochecer") ? 20.7f : hour;
+                        if (weather) weather.Preview(at, rain, snow, camera);
+                        foreach (var shop in Object.FindObjectsByType<ShopHours>(FindObjectsSortMode.None)) shop.Show(shop.IsOpenAt(at));
                         camera.Render();
                         RenderTexture.active = target;
                         readback.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);

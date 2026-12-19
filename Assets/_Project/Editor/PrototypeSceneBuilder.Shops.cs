@@ -32,10 +32,23 @@ namespace GTAChiraq.Editor
         // Los últimos son de la zona del oeste lejano (PrototypeSceneBuilder.FarWest.cs): alitas, casa de empeños,
         // tienda de belleza, neumáticos y la tienda de la gasolinera. Los cuatro del final son del barrio norte
         // (PrototypeSceneBuilder.North.cs): todo a un dólar, móviles, pizzería y gestoría de impuestos.
-        public enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax, Bar }
+        public enum ShopKind { Church, Laundry, Barber, Chicken, Checks, Market, Wings, Pawn, Beauty, Tires, GasMart, Dollar, Phones, Pizza, Tax, Bar, Clothes }
 
-        // De oeste a este. floors: 1 o 2 plantas.
-        static readonly (ShopKind kind, float x0, float x1, int floors)[] Shops =
+        // De oeste a este. floors: 1 o 2 plantas. Con CITY FASHIONS (PrototypeSceneBuilder.ClothingStore.cs), su local en vez
+        // del solar y del cambio de cheques.
+        static (ShopKind kind, float x0, float x1, int floors)[] Shops => ClothingStoreBuilt ? ShopsWithClothes : ShopsToday;
+
+        static readonly (ShopKind kind, float x0, float x1, int floors)[] ShopsWithClothes =
+        {
+            (ShopKind.Church, -18f, -6f, 1),
+            (ShopKind.Laundry, -2f, 8f, 1),
+            (ShopKind.Barber, 28f, 37f, 2),
+            (ShopKind.Chicken, 42f, 54f, 1),
+            (ShopKind.Clothes, 58f, 74f, 2),
+            (ShopKind.Market, 79f, 99f, 1),
+        };
+
+        static readonly (ShopKind kind, float x0, float x1, int floors)[] ShopsToday =
         {
             (ShopKind.Church, -18f, -6f, 1),
             (ShopKind.Laundry, -2f, 8f, 1),
@@ -65,11 +78,15 @@ namespace GTAChiraq.Editor
             foreach (var (kind, x0, x1, floors) in Shops) Storefront(group, kind, x0, x1, floors, rng);
             BuildShopsLot(group, rng);
 
-            // Solar entre locales: el mismo de las filas de casas, en un marco con la parcela al norte.
-            var vacant = new GameObject("Solar").transform;
-            vacant.SetParent(group, false);
-            vacant.localPosition = new Vector3(0f, 0f, ShopsVacant.yMin);
-            VacantLot(vacant, rng, ShopsVacant.xMin, ShopsVacant.xMax, ShopsVacant.height);
+            if (ClothingStoreBuilt) BuildClothingStorePassage(group, rng);
+            else
+            {
+                // Solar entre locales: el mismo de las filas de casas, en un marco con la parcela al norte.
+                var vacant = new GameObject("Solar").transform;
+                vacant.SetParent(group, false);
+                vacant.localPosition = new Vector3(0f, 0f, ShopsVacant.yMin);
+                VacantLot(vacant, rng, ShopsVacant.xMin, ShopsVacant.xMax, ShopsVacant.height);
+            }
 
             BuildShopsStreetLife(group, rng);
         }
@@ -135,6 +152,7 @@ namespace GTAChiraq.Editor
                 ShopKind.Checks => aptFacadeB,
                 ShopKind.Market => houseFacades[2],
                 ShopKind.Pawn => greystone,
+                ShopKind.Clothes => houseFacades[0],
                 ShopKind.Tires or ShopKind.GasMart => aptFacadeB,
                 _ => houseFacades[rng.Next(2)],
             };
@@ -163,6 +181,7 @@ namespace GTAChiraq.Editor
                 ShopKind.Phones => (Mat("FrenteMoviles", new Color(0.1f, 0.12f, 0.2f)), "CELL PHONES", new Color(0.05f, 0.2f, 0.55f), new Color(0.95f, 0.95f, 0.95f)),
                 ShopKind.Pizza => (Mat("FrentePizza", new Color(0.5f, 0.1f, 0.07f)), "PIZZA", new Color(0.95f, 0.92f, 0.82f), new Color(0.15f, 0.45f, 0.15f)),
                 ShopKind.Bar => (Mat("FrenteBar", new Color(0.22f, 0.1f, 0.08f)), "LOUNGE", new Color(0.06f, 0.04f, 0.05f), new Color(1f, 0.35f, 0.6f)),
+                ShopKind.Clothes => (Mat("FrenteRopa", new Color(0.1f, 0.14f, 0.3f)), "CITY FASHIONS", Color.black, Color.white), // su letrero, en ClothingFront
                 ShopKind.Tax => (Mat("FrenteImpuestos", new Color(0.55f, 0.55f, 0.52f)), "TAX SERVICE", new Color(0.95f, 0.95f, 0.92f), new Color(0.1f, 0.25f, 0.6f)),
                 _ => (Mat("FrenteTienda", new Color(0.15f, 0.3f, 0.18f)), "FOOD & LIQUOR", new Color(0.95f, 0.93f, 0.85f), new Color(0.72f, 0.08f, 0.06f)),
             };
@@ -183,9 +202,11 @@ namespace GTAChiraq.Editor
             }
             float winX0 = doorLeft ? doorX + 1.1f : -hw + 0.5f, winX1 = doorLeft ? hw - 0.5f : doorX - 1.1f;
             float winW = winX1 - winX0, winC = (winX0 + winX1) / 2f;
+            bool ownFront = kind == ShopKind.Clothes; // escaparate y letrero propios
+            if (ownFront) ClothingFront(root, w, h);
             var glass = kind == ShopKind.Church ? Mat("CortinaBlanca", new Color(0.86f, 0.85f, 0.8f)) : shopLitGlass;
-            Box("Escaparate", root, new Vector3(winC, 1.75f, f - 0.02f), new Vector3(winW, 2.3f, 0.04f), glass, collider: false);
-            Box("Zocalo", root, new Vector3(winC, 0.3f, f - 0.05f), new Vector3(winW + 0.2f, 0.6f, 0.1f), stoneTrim, collider: false);
+            if (!ownFront) Box("Escaparate", root, new Vector3(winC, 1.75f, f - 0.02f), new Vector3(winW, 2.3f, 0.04f), glass, collider: false);
+            if (!ownFront) Box("Zocalo", root, new Vector3(winC, 0.3f, f - 0.05f), new Vector3(winW + 0.2f, 0.6f, 0.1f), stoneTrim, collider: false);
             if (!inside) Box("Puerta", root, new Vector3(doorX, 1.2f, f - 0.02f), new Vector3(1.1f, 2.4f, 0.04f), kind == ShopKind.Church ? doorMat : darkGlass, collider: false);
             Box("MarcoPuerta", root, new Vector3(doorX, 2.45f, f - 0.05f), new Vector3(inside ? ShopDoorWidth + 0.2f : 1.3f, 0.1f, 0.1f), ironMat, collider: false);
 
@@ -198,7 +219,7 @@ namespace GTAChiraq.Editor
                     Box("RejaTravesano", root, new Vector3(winC, y, f - 0.12f), new Vector3(winW, 0.05f, 0.04f), ironMat, collider: false);
             }
             // Caja de la persiana encima del escaparate.
-            Box("CajaPersiana", root, new Vector3(winC, 3.05f, f - 0.12f), new Vector3(winW + 0.3f, 0.32f, 0.26f), shopShutter, collider: false);
+            if (!ownFront) Box("CajaPersiana", root, new Vector3(winC, 3.05f, f - 0.12f), new Vector3(winW + 0.3f, 0.32f, 0.26f), shopShutter, collider: false);
             if ((kind is ShopKind.Barber or ShopKind.Laundry or ShopKind.Tires) && rng.NextDouble() < 0.7)
             {
                 float down = Range(rng, 0.3f, 0.7f);
@@ -207,12 +228,15 @@ namespace GTAChiraq.Editor
             }
 
             // Letrero luminoso encima de la puerta y el escaparate.
-            var sign = SignMat($"Letrero_{kind}", signText, signBg, signInk, 70 + (int)kind, 0.9f);
-            float aspect = (float)sign.mainTexture.width / sign.mainTexture.height;
-            float signH = Mathf.Min(0.95f, (w - 1f) / aspect), signW = signH * aspect;
-            float signY = 3.78f;
-            Box("CajaLetrero", root, new Vector3(0f, signY, f - 0.12f), new Vector3(signW + 0.2f, signH + 0.16f, 0.22f), ironMat, collider: false);
-            SignQuad(root, new Vector3(0f, signY, f - 0.235f), Vector3.back, signW, signH, sign);
+            if (!ownFront)
+            {
+                var sign = SignMat($"Letrero_{kind}", signText, signBg, signInk, 70 + (int)kind, 0.9f);
+                float aspect = (float)sign.mainTexture.width / sign.mainTexture.height;
+                float signH = Mathf.Min(0.95f, (w - 1f) / aspect), signW = signH * aspect;
+                float signY = 3.78f;
+                Box("CajaLetrero", root, new Vector3(0f, signY, f - 0.12f), new Vector3(signW + 0.2f, signH + 0.16f, 0.22f), ironMat, collider: false);
+                SignQuad(root, new Vector3(0f, signY, f - 0.235f), Vector3.back, signW, signH, sign);
+            }
 
             // Cartel de OPEN de neón en el escaparate (no en la iglesia).
             GameObject openSign = null;
@@ -220,7 +244,7 @@ namespace GTAChiraq.Editor
             {
                 var open = SignMat("Neon_Open", "OPEN", new Color(0.05f, 0.03f, 0.04f), new Color(1f, 0.15f, 0.2f), 77, 2.2f);
                 float ox = doorLeft ? winX0 + 0.8f : winX1 - 0.8f;
-                SignQuad(root, new Vector3(ox, 2.3f, f - 0.05f), Vector3.back, 1f, 1f / ((float)open.mainTexture.width / open.mainTexture.height), open);
+                SignQuad(root, ownFront ? new Vector3(DisplayRight - 1.3f, 2.6f, -DisplayDepth + 0.04f) : new Vector3(ox, 2.3f, f - 0.05f), Vector3.back, 1f, 1f / ((float)open.mainTexture.width / open.mainTexture.height), open);
                 openSign = root.GetChild(root.childCount - 1).gameObject;
                 openSign.name = "NeonOpen";
             }
@@ -483,7 +507,7 @@ namespace GTAChiraq.Editor
                     for (int i = 0; i < 3; i++)
                     {
                         var p = new Vector3(Range(rng, prev + 0.6f, x0 - 0.6f), LawnTop, Range(rng, ShopsFront + 0.6f, ShopsMaxZ - 0.6f));
-                        if (InsideAny(new[] { ShopsLot, ShopsAlleyLink, ShopsVacant }, p)) continue;
+                        if (InsideAny(ClothingStoreBuilt ? new[] { ShopsLot, ShopsAlleyLink } : new[] { ShopsLot, ShopsAlleyLink, ShopsVacant }, p)) continue;
                         if (i == 0) SnowPatch(group, p, Range(rng, 0f, 360f), new Vector2(Range(rng, 1.2f, 2.2f), Range(rng, 1f, 2f)));
                         else Clump(group, rng, p, 0.3f, 0.9f);
                     }

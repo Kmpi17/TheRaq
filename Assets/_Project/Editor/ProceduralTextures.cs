@@ -1258,6 +1258,7 @@ namespace GTAChiraq.Editor
         // genéricas (BARBER SHOP, FOOD & LIQUOR...), nunca marcas ni nombres reales.
         static readonly System.Collections.Generic.Dictionary<char, string[]> Glyphs = new()
         {
+            ['·'] = new[] { ".....", ".....", ".##..", ".##..", ".....", ".....", "....." },
             ['.'] = new[] { ".....", ".....", ".....", ".....", ".....", ".##..", ".##.." },
             ['A'] = new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
             ['B'] = new[] { "####.", "#...#", "#...#", "####.", "#...#", "#...#", "####." },
@@ -1331,6 +1332,42 @@ namespace GTAChiraq.Editor
                 float grime = Fbm(u, v, 6, 3, seed);
                 c *= 0.82f + 0.25f * grime;
                 c *= 1f - 0.18f * Mathf.Clamp01(1f - v * 3f); // chorretón de suciedad abajo
+                c.a = 1f;
+                px[y * W + x] = c;
+            }
+            return Save(name, W, H, px, clamp: true);
+        }
+
+        /// <summary>Cartel de SALE pintado a mano con brocha roja sobre cartulina blanca (proporción 5 : 3).</summary>
+        public static Texture2D HandPaintedSale(string name, int seed)
+        {
+            const int W = 160, H = 96;
+            var rng = new System.Random(seed);
+            var ink = new bool[W * H];
+            // Trazos de cada letra en una caja de 1 × 1 (y hacia arriba).
+            var letters = new[]
+            {
+                new[] { new[] { new Vector2(0.95f, 0.85f), new Vector2(0.5f, 1f), new Vector2(0.08f, 0.8f), new Vector2(0.25f, 0.55f), new Vector2(0.8f, 0.42f), new Vector2(0.9f, 0.15f), new Vector2(0.45f, 0f), new Vector2(0f, 0.15f) } },
+                new[] { new[] { new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(1f, 0f) }, new[] { new Vector2(0.2f, 0.35f), new Vector2(0.8f, 0.38f) } },
+                new[] { new[] { new Vector2(0.1f, 1f), new Vector2(0.1f, 0f), new Vector2(0.9f, 0.04f) } },
+                new[] { new[] { new Vector2(0.95f, 1f), new Vector2(0.1f, 0.96f), new Vector2(0.1f, 0f), new Vector2(1f, 0.03f) }, new[] { new Vector2(0.1f, 0.5f), new Vector2(0.8f, 0.52f) } },
+            };
+            float Jitter() => (float)rng.NextDouble() * 4f - 2f;
+            for (int i = 0; i < letters.Length; i++)
+            {
+                var corner = new Vector2(16f + i * 34f + Jitter(), 28f + Jitter());
+                foreach (var stroke in letters[i])
+                    for (int k = 1; k < stroke.Length; k++)
+                        StampSegment(ink, W, H, corner + Vector2.Scale(stroke[k - 1], new Vector2(25f, 50f)), corner + Vector2.Scale(stroke[k], new Vector2(25f, 50f)), 3.6f);
+            }
+            StampSegment(ink, W, H, new Vector2(16f, 14f + Jitter()), new Vector2(146f, 16f + Jitter()), 2f); // subrayado
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                float grime = Fbm((float)x / W, (float)y / H, 5, 3, seed);
+                var c = ink[y * W + x] ? new Color(0.78f, 0.08f, 0.07f) : new Color(0.93f, 0.91f, 0.84f);
+                c *= 0.86f + 0.2f * grime;
                 c.a = 1f;
                 px[y * W + x] = c;
             }

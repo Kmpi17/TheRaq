@@ -71,6 +71,7 @@
 - `PoliceTests` (`PoliceMath`): nivel de cada delito (nunca baja), llegada de 20–40 s (más lenta dentro de los bloques), testigos según el barrio, zona de búsqueda, cuándo disparan, velocidad a pie, el 30 % del dinero en la cárcel, detector de disparos y que el uniforme no está en el armario.
 - `SaveGameTests`: la partida va y vuelve en texto, ignora el texto roto y dormir 8 h puede empezar un día nuevo.
 - `ShopAndMapTests`: lo que vende cada tienda y sus precios, la de empeños paga menos de lo que cobra, ropa sin uniformes, `CanBuy`, cierre de noche (salvo la de licores), atraco (paga más de noche, hay que apuntar al dependiente) y el mapa.
+- `ClothingStoreTests` (EditMode, 2026-12-19): construye solo la franja de negocios. Con CITY FASHIONS apagada la calle sigue igual; encendida, cabe, la malla de navegación pasa por el pasillo con sitio para los 4 de Dunmore, el escaparate solo enseña lo que se vende y de noche la persiana cierra la puerta.
 - `ShopRoomTests` (2026-12-18): la tabla `ShopLocals` coincide con las fichas, la sala de prueba de Blender se monta con sus colisiones, luces, puntos y caras del derecho, una sala que no encaja no vale, y toda sala exportada tiene sus puntos obligatorios y sus texturas.
 - `MissionTests`: cada misión tiene pasos, pago y sitios; los sitios ignoran la altura, los enemigos salen repartidos y las misiones hechas se guardan.
 - `StreamingTests` (`WorldStreaming`): radios según la niebla, niveles por distancia y el anillo donde aparece la gente va por delante del coche.

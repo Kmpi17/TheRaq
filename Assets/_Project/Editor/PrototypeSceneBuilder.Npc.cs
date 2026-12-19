@@ -28,8 +28,10 @@ namespace GTAChiraq.Editor
             if (kind != ShopKind.Church)
             {
                 // Con interior, la persiana cerrada tapa también la puerta de verdad: lleva collider.
-                var shutter = TexturedBox("PersianaCerrada", root, new Vector3(0f, 1.55f, front - 0.17f), new Vector3(width - 0.2f, 3.1f, 0.03f),
-                    shopShutter, new Vector2(width, 3f), collider: interior);
+                var shutter = kind == ShopKind.Clothes
+                    ? ClothingShutters(root, width, doorX)
+                    : TexturedBox("PersianaCerrada", root, new Vector3(0f, 1.55f, front - 0.17f), new Vector3(width - 0.2f, 3.1f, 0.03f),
+                        shopShutter, new Vector2(width, 3f), collider: interior);
                 shutter.SetActive(false);
                 hours = root.gameObject.AddComponent<ShopHours>();
                 hours.Configure(kind is ShopKind.Market or ShopKind.Bar, openSign, shutter); // el bar, como la de licores, no cierra
@@ -79,6 +81,7 @@ namespace GTAChiraq.Editor
                 ShopKind.GasMart => (ShopStock.Market, "Tienda de la gasolinera"),
                 ShopKind.Pawn => (ShopStock.Pawn, "Casa de empeños"),
                 ShopKind.Dollar => (ShopStock.Clothes, "Todo a un dólar"),
+                ShopKind.Clothes => (ShopStock.Clothes, "City Fashions"),
                 ShopKind.Beauty => (ShopStock.Accessories, "Tienda de belleza"),
                 ShopKind.Bar => (ShopStock.Bar, "Bar"),
                 _ => (ShopStock.None, null),
@@ -188,8 +191,8 @@ namespace GTAChiraq.Editor
         {
             var spots = new GameObject("SitiosNPC").transform;
             spots.SetParent(world, false);
-            foreach (var (name, pos, activity, capacity, faction, covered) in HabitualSpots)
-                Spot(spots, name, pos, 0f, activity, capacity, activity == NpcActivity.Sell ? 1.4f : 1.8f,
+            foreach (var (name, pos, activity, capacity, radius, faction, covered) in CurrentHabitualSpots())
+                Spot(spots, name, pos, 0f, activity, capacity, radius,
                     civilians: false, gang: true, habitual: true, faction: faction, covered: covered);
             for (int i = 0; i < CivilianSpots.Length; i++)
                 Spot(spots, "Paso" + i, CivilianSpots[i], i * 47f, NpcActivity.Hangout, 2, 1.1f, civilians: true, gang: false);

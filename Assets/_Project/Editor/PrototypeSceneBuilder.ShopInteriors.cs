@@ -24,7 +24,7 @@ namespace GTAChiraq.Editor
 
         static bool HasInterior(ShopKind kind) =>
             kind is ShopKind.Chicken or ShopKind.Wings or ShopKind.Pizza or ShopKind.Market or ShopKind.GasMart
-                or ShopKind.Pawn or ShopKind.Dollar or ShopKind.Beauty
+                or ShopKind.Pawn or ShopKind.Dollar or ShopKind.Beauty or ShopKind.Clothes
                 or ShopKind.Barber or ShopKind.Bar; // con gente dentro (PrototypeSceneBuilder.Interiors.cs, 2026-11-29)
 
         /// <summary>
@@ -290,6 +290,7 @@ namespace GTAChiraq.Editor
                 }
 
                 case ShopKind.Dollar:
+                case ShopKind.Clothes: // hasta que tenga su sala
                 {
                     BackShelf(group, ProceduralTextures.ShelfKind.Groceries, "Estante_Dolar", ix0, ix1, iz1, 1.1f, 3.0f);
                     // Burras de ropa colgada en la zona de clientes y estante de ropa doblada en la pared lateral.

@@ -48,7 +48,7 @@ namespace GTAChiraq.Tests
         public void LocalesDelGenerador_SonLosDeLasFichas()
         {
             string path = Path.Combine(Application.dataPath, "../docs/estructuras/fichas-tiendas/fichas.json");
-            var sheets = JsonUtility.FromJson<Sheets>(File.ReadAllText(path)).fichas.Where(f => f.tipo != "ropa"); // CITY FASHIONS, sin construir (#80)
+            var sheets = JsonUtility.FromJson<Sheets>(File.ReadAllText(path)).fichas;
             CollectionAssert.AreEquivalent(sheets.Select(f => $"{f.id} {f.puerta}"),
                 PrototypeSceneBuilder.ShopLocals.Select(l => $"{l.Id} {(l.DoorLeft ? "izq" : "der")}"));
         }

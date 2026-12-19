@@ -106,7 +106,7 @@ Menú **GTAChiraq > Construir escena prototipo**. Genera `Assets/_Project/Scenes
 | [vegetacion.md](Docs/vegetacion.md) | Vegetación de invierno: `Vegetation.cs` |
 | [nieve.md](Docs/nieve.md) | Nieve apilada (montones y cordones): `Snow.cs` |
 | [casas.md](Docs/casas.md) | Barrio de casas y sus copias y ampliaciones: `Houses.cs`, `HousesWestExt.cs`, `HousesNorth.cs` |
-| [negocios.md](Docs/negocios.md) | Franja de negocios: `Shops.cs` |
+| [negocios.md](Docs/negocios.md) | Franja de negocios: `Shops.cs`, y CITY FASHIONS: `ClothingStore.cs` |
 | [torres.md](Docs/torres.md) | Manzana central: `Towers.cs` |
 | [estudio.md](Docs/estudio.md) | Vida del bloque: `Studio.cs` |
 | [practicas.md](Docs/practicas.md) | Zona de prácticas: `Training.cs` |

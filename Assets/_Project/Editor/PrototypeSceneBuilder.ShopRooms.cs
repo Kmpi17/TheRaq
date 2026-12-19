@@ -65,6 +65,7 @@ namespace GTAChiraq.Editor
             new("barberia_norte", ShopKind.Barber, 128f, 380f, false),
             new("barberia_este", ShopKind.Barber, 388f, 207.5f, false),
             new("bar_lounge", ShopKind.Bar, -168f, 93f, true),
+            new("ropa_franja", ShopKind.Clothes, 66f, 93f, false), // solo con ClothingStoreBuilt
         };
 
         // ---------- Datos (los escribe blender/tiendas/exportar.py) ----------

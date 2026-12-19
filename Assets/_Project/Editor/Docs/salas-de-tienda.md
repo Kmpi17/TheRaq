@@ -2,7 +2,7 @@
 
 Monta dentro de un local la sala que exporta [`blender/tiendas/`](../../../../blender/tiendas/README.md) (issue #77). Blender pone la forma; el generador, el sitio, los límites y los componentes.
 
-- **Qué local es cada uno:** `ShopLocals` tiene los 28 locales con interior: id de su ficha (`docs/estructuras/fichas-tiendas/`), tipo, centro de la fachada y **lado de la puerta**, que es fijo. `Storefront` lo busca con `ShopLocalAt` por tipo y posición (a menos de 3 m). **Si mueves un local o añades uno, cambia su fila**; si no, avisa y la puerta vuelve al azar. `ShopRoomTests` comprueba que la tabla y las fichas dicen lo mismo.
+- **Qué local es cada uno:** `ShopLocals` tiene los 28 locales con interior y CITY FASHIONS, que aún no sale ([negocios.md](negocios.md)): id de su ficha (`docs/estructuras/fichas-tiendas/`), tipo, centro de la fachada y **lado de la puerta**, que es fijo. `Storefront` lo busca con `ShopLocalAt` por tipo y posición (a menos de 3 m). **Si mueves un local o añades uno, cambia su fila**; si no, avisa y la puerta vuelve al azar. `ShopRoomTests` comprueba que la tabla y las fichas dicen lo mismo.
 - **Elegir la sala** (`ShopRoomFor`): lee `Models/Tiendas/<id>.json`. Si no está, o no encaja (`ShopRoomProblem`: ancho, puerta, puntos obligatorios), avisa en la consola y sale el interior de cajas de siempre (`BuildShopInterior`). Mientras no estén hechas las salas, es normal ver 28 avisos al construir.
 - **Montarla** (`BuildShopRoom`), dentro de `Interior`:
   - Límites que no dependen del modelo: paredes (`ShopWalls`, las mismas que las del interior de cajas), suelo a 0,17 m y tejado, invisibles pero con `SolidVisual`; y la hoja de la puerta (`OpenShopDoor`).

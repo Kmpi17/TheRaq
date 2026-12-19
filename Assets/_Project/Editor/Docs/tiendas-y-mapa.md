@@ -12,6 +12,7 @@
 | `Market`, `GasMart` | Food & Liquor, Tienda de la gasolinera | `Market` |
 | `Pawn` | Casa de empeños | `Pawn` |
 | `Dollar` | Todo a un dólar | `Clothes` |
+| `Clothes` | City Fashions (tras un interruptor, [negocios.md](negocios.md)) | `Clothes` |
 | `Beauty` | Tienda de belleza | `Accessories` |
 | `Bar` | Bar | `Bar` |
 
@@ -22,6 +23,7 @@ La barbería tiene interior pero no vende ([interiores.md](interiores.md)). La i
 `Storefront` hace hueco el local si `HasInterior(kind)` (los que venden algo, los de la tabla de arriba). Lo de abajo es el interior de cajas; si el local tiene su sala de Blender exportada, sale esa ([salas-de-tienda.md](salas-de-tienda.md)). El lado de la puerta es fijo por local (`ShopLocals`).
 
 - **Cáscara** (`ShopShell`): los `Muros` con `ProceduralMeshes.Box(…, openBack: true)` (sin la cara de la fachada, sin collider), `MurosFrenteAlto` (la franja de ladrillo por encima de los 4.1 m del frente, con los UV que tendría la caja entera) y el `Frente` pintado en tres trozos alrededor del hueco de la puerta (1.4 × 2.45 m, `ShopDoorWidth`/`ShopDoorHeight`), con jambas y dintel. La puerta no tiene cristal: dentro va la hoja abierta (`PuertaAbierta`).
+- **Los NPC no pueden entrar andando en ninguna tienda** (visto en la #80, 2026-12-19): la puerta mide 1,4 m y la malla de navegación (radio del agente 0,5 m, vóxel de 0,2) se corta en el umbral, también en el pollo y la de licores. El jugador sí entra. Hay que resolverlo antes de meter clientes (#82, #87).
 - **Interior** (`BuildShopInterior`, objeto `Interior`): paredes de 20 cm con collider por dentro de la cáscara (la de la fachada en tres trozos), collider del tejado, suelo de baldosas en damero (`ProceduralTextures.FloorTiles`, color por tipo) a 0.17 m, techo a 3.3 m con fluorescentes emisivos y una o dos luces puntuales sin sombras (siempre encendidas: no llevan `NightLight`). **Mostrador** a lo ancho, con la cara de los clientes a 2.3 m del fondo, caja registradora, `PuestoDependiente` detrás (a 1.05 m del fondo, mirando a la tienda) y `PuntoMostrador` delante. En las de licores y comida, **mampara antibalas** (cristal `MamparaAntibalas`, `NoClimb` y `NoCover`) de la encimera al techo con ventanilla giratoria.
 - **Género** según el tipo, con `ProceduralTextures.ShelfStock` (botellas, comestibles, nevera, belleza) en quads (`TiledQuad`) sobre cajas de metal: licores (botellas al fondo, góndola, neveras iluminadas, carteles NO LOITERING y LOTTERY), comida (freidoras u hornos, carta iluminada con precios, calentador, repisa con taburetes), empeños (vitrina de cristal con joyas, panel de fieltro con pistolas, guitarras, teles, estantería de cachivaches), todo a un dólar (estanterías al fondo y en un lateral, dos burras de ropa) y belleza (estanterías, góndola y cabezas con peluca). La góndola va en el lado contrario a la puerta, con pasillos de ~1.9 m. Los muebles altos llevan `NoClimb`.
 - `ShopInterior` en la raíz del local (sala y puesto del dependiente); `ShopLife` le pone el horario, en la de licores añade `ShopRobbery`, y la `PersianaCerrada` lleva collider (tapa la puerta de verdad).
