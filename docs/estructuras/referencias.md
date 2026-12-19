@@ -93,3 +93,6 @@ Alitas para llevar: casi todo salieron platos; solo valen las cartas con fotos y
 
 ## Torre T2 por dentro: pasillos y casas de vecinos (2026-12-19, #50)
 Mirado en Bing, sin descargar nada: vivienda pública de Chicago por dentro. Se toma: pasillo largo con luz dura en el techo y suelo brillante, puertas oscuras con marco granate, zócalo pintado, y pisos pequeños con muebles usados, cortinas y fotos en la pared. De pisos donde se vende comida solo salieron tiendas de golosinas decoradas, que no se usan. Street View, sin mirar.
+
+## Piso del jugador en T2 (2026-12-19, #52)
+Mirado en Bing, sin descargar nada. Casi todo salió de catálogo o de pisos de alquiler modernos, que no se usan. Solo sirvió una foto documental de una cocina de vivienda pública de Chicago. Se toma: cocina pequeña con muebles de madera, radiador bajo la ventana, cortinas y cocina de gas. Faltan buenas referencias de salón, dormitorio y baño. Street View, sin mirar.

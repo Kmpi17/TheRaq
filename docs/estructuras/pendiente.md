@@ -18,7 +18,7 @@ Una fase cada vez; al acabar, informe y **esperar el OK del usuario** antes de l
 - Pasar los two-flats de los alrededores al mismo nivel de texturas y detalle que el barrio de viviendas.
 - Tejados a cuatro aguas en los bloques bajos, como en `oblock.png`.
 - Balcones de hormigón en las fachadas (`gang.png`).
-- Casa del jugador: comprar ropa en tiendas para el armario, reaparecer en casa al morir, más muebles que se usen (tele, cama para pasar la noche) y mejorar el piso con la fama.
+- Casa del jugador: comprar ropa en tiendas para el armario, reaparecer en casa al morir, más muebles que se usen (tele, cama para pasar la noche). El piso ampliado y sus mejoras por cuartos ya están decididos (#52, en el mapa #47).
 - Llevar la vegetación de invierno (árboles variados, nieve y maleza) a los two-flats.
 - Traseras de los bloques del barrio de viviendas con porches de madera como los del barrio de casas (`apartaments.jfif`).
 - Torre con la esquina en chaflán (`projects.png`).
