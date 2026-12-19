@@ -107,6 +107,34 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void DeLejos_SeApaganDetalleYLuces_YNuncaLosColliders()
+        {
+            var data = TestRoom();
+            shop = new GameObject("Local");
+            var interior = PrototypeSceneBuilder.BuildShopRoom(shop.transform, data, TestWidth, TestDepth, TestHeight, TestDoorX);
+            var lights = shop.GetComponentsInChildren<Light>();
+            var ceiling = lights.Single(l => l.shadows != LightShadows.None);
+            var colliders = shop.GetComponentsInChildren<Collider>();
+            bool Drawn(string name) => shop.GetComponentsInChildren<Renderer>().Single(r => r.name == name).enabled;
+            void Check(float z, bool near, bool shadow, string where)
+            {
+                interior.ShowFor(new Vector3(TestDoorX, 0f, z));
+                Assert.IsTrue(Drawn("Fijo"), $"{where}: paredes, suelo y mostrador siempre");
+                Assert.AreEqual(near, Drawn("Detalle"), $"{where}: detalle");
+                Assert.IsTrue(lights.All(l => l.enabled == near), $"{where}: luces");
+                Assert.AreEqual(shadow, ceiling.shadows != LightShadows.None, $"{where}: sombra");
+                Assert.IsTrue(colliders.All(c => c.enabled), $"{where}: colliders");
+            }
+
+            Check(-80f, near: false, shadow: false, "lejos");
+            Check(-20f, near: true, shadow: false, "acera de enfrente");
+            Check(-1f, near: true, shadow: true, "en la puerta");
+            Check(3f, near: true, shadow: true, "dentro");
+            Check(-20f, near: true, shadow: false, "al salir");
+            Check(-80f, near: false, shadow: false, "otra vez lejos");
+        }
+
+        [Test]
         public void UnaSalaQueNoEncaja_NoVale()
         {
             Assert.IsNull(Problem(TestRoom()));

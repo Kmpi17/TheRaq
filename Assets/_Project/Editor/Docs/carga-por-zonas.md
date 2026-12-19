@@ -10,7 +10,8 @@ Petición del usuario (2026-11-21): «cargar más o menos la parte del mapa en l
   - más allá, **nada**, ni las luces.
   - La cámara dibuja hasta el final de la niebla más 30 m (`StreamingMath.FarClip`; antes, 400 m fijos).
   - Los cambios se reparten a 4000 renderers por fotograma.
-- **Reglas para lo nuevo:** todo lo que se pone en `Mundo` entra solo en la carga. Si un sistema apaga un renderer a propósito en juego (la valla rota), tiene que llamar a `WorldStreaming.Forget(renderer)`; si no, la carga lo vuelve a encender. Las farolas con `NightLight` se apagan con `SetInRange`, que se combina con el día y la noche. Lo que se mueve sigue fuera de `Mundo` y no entra.
+- **No entran** el detalle ni las luces de las tiendas (`ShopInterior.Detail` y `Lamps`): los apaga la propia tienda a más de 44 m.
+- **Reglas para lo nuevo:** todo lo demás que se pone en `Mundo` entra solo en la carga. Si un sistema apaga un renderer a propósito en juego (la valla rota), tiene que llamar a `WorldStreaming.Forget(renderer)`; si no, la carga lo vuelve a encender. Las farolas con `NightLight` se apagan con `SetInRange`, que se combina con el día y la noche. Lo que se mueve sigue fuera de `Mundo` y no entra.
 - Medición: `PerformancePlayTests` (PlayMode, `[Explicit]`) recorre el mapa a pie y en coche de día y de noche y escribe `ingame/rendimiento/<GTACHIRAQ_CAPTURA>/informe.txt`.
 
 ## Medición (2026-11-21) y estado

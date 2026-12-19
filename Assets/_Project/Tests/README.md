@@ -156,3 +156,9 @@ Luego se traen a `ingame/` las capturas que valgan. Después de tocar código, b
 - `UiKitTests` (EditMode): cada objeto tiene icono y cada letra horneada lleva los signos del español. `UiPlayTests` (PlayMode): la pausa para el tiempo en todas las páginas y lo devuelve; el menú principal no sale en los tests.
 - `TrapFlatPeoplePlayTests.HatchCustomers…`: los clientes de la ventanilla hacen cola, compran y se van; con un tiro huyen o se agachan y no llega nadie; con el piso saqueado, tampoco.
 - `TrapFlatCapturePlayTests` (**explícito**): cada ocupante de los pisos en su puesto y la cola de la ventanilla → `ingame/trap_gente/<GTACHIRAQ_CAPTURA>/` (PPM). `PerformancePlayTests.MeasureTrapFlats` (**explícito**): los cuatro pisos de noche con su gente contra la calle → `informe_pisos.txt`.
+
+## Salas de tienda de lejos (2026-12-19)
+
+- EditMode `ShopRoomTests.DeLejos_…`: al alejarse se apagan detalle y luces y al acercarse vuelven, la sombra solo dentro o en la puerta, y los colliders siempre encendidos.
+- PlayMode `ShopInteriorPlayTests` (escena real, vale en batchmode): `WorldStreaming` no enciende ni apaga lo de las tiendas. `CaptureFromAcrossTheStreet` (**explícito**): la puerta de la de licores desde la acera de enfrente, encendida y como de lejos → `ingame/tiendas_lejos/` (PPM).
+- PlayMode `PerformancePlayTests.MeasureShop` (**explícito**): tiempo de GPU dentro de la tienda de licores, vacía, llena y sin la calle → `informe_tiendas.txt`. Se lanza **sin** `-batchmode` y con `enableFrameTimingStats: 1` en el `ProjectSettings.asset` **de la copia**; sin eso, la GPU sale 0 y el test falla.

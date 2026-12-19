@@ -1,0 +1,123 @@
+Tienda de licores de la franja a 1920 × 1080, sin VSync; NVIDIA GeForce RTX 5060 Ti
+  luces 2 (0 con sombra), piezas de detalle 29
+
+## tienda_dia_acera_enfrente (243 fotogramas)
+  fotograma: media 33,0 ms (30 fps), p95 38,5 ms, máx 61,6 ms, tirones > 50 ms: 1
+  CPU hilo principal 30,8 ms, CPU hilo de render 25,1 ms, GPU 19,4 ms
+  batches 9245, setpass 139, triángulos 1119 k, GC 141,3 KB/fotograma
+  NPC a < 60 m: media 7,0, mínimo 2; NPC activos: media 13,7; coches: 21
+  renderers encendidos al final del tramo: 144496; cámara a 290 m
+  CullScriptable: 3,86 ms
+  BehaviourUpdate: 1,68 ms
+  FixedBehaviourUpdate: 0,55 ms
+  LateBehaviourUpdate: 0,52 ms
+  Physics.Simulate: 0,48 ms
+  NavMeshManager: 0,17 ms
+  Shadows.Draw: 0,17 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_dia_vacia (270 fotogramas)
+  fotograma: media 29,7 ms (34 fps), p95 34,7 ms, máx 56,0 ms, tirones > 50 ms: 1
+  CPU hilo principal 27,4 ms, CPU hilo de render 21,5 ms, GPU 16,8 ms
+  batches 7698, setpass 164, triángulos 1002 k, GC 134,2 KB/fotograma
+  NPC a < 60 m: media 7,1, mínimo 3; NPC activos: media 26,9; coches: 21
+  renderers encendidos al final del tramo: 144757; cámara a 290 m
+  CullScriptable: 3,42 ms
+  BehaviourUpdate: 1,73 ms
+  LateBehaviourUpdate: 0,77 ms
+  FixedBehaviourUpdate: 0,47 ms
+  Physics.Simulate: 0,41 ms
+  NavMeshManager: 0,22 ms
+  Shadows.Draw: 0,22 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_dia_llena (388 fotogramas)
+  fotograma: media 31,0 ms (32 fps), p95 34,2 ms, máx 61,3 ms, tirones > 50 ms: 1
+  CPU hilo principal 28,7 ms, CPU hilo de render 22,4 ms, GPU 17,4 ms
+  batches 7768, setpass 257, triángulos 1060 k, GC 84,8 KB/fotograma
+  NPC a < 60 m: media 17,1, mínimo 16; NPC activos: media 43,9; coches: 21
+  renderers encendidos al final del tramo: 144920; cámara a 290 m
+  CullScriptable: 3,45 ms
+  BehaviourUpdate: 1,49 ms
+  LateBehaviourUpdate: 1,22 ms
+  FixedBehaviourUpdate: 0,50 ms
+  Physics.Simulate: 0,42 ms
+  Shadows.Draw: 0,38 ms
+  NavMeshManager: 0,25 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_dia_llena_sin_calle (810 fotogramas)
+  fotograma: media 14,8 ms (67 fps), p95 18,1 ms, máx 27,9 ms, tirones > 50 ms: 0
+  CPU hilo principal 12,7 ms, CPU hilo de render 7,6 ms, GPU 6,2 ms
+  batches 253, setpass 126, triángulos 92 k, GC 72,0 KB/fotograma
+  NPC a < 60 m: media 15,0, mínimo 14; NPC activos: media 44,0; coches: 21
+  renderers encendidos al final del tramo: 144920; cámara a 12 m
+  LateBehaviourUpdate: 1,21 ms
+  BehaviourUpdate: 1,13 ms
+  CullScriptable: 1,05 ms
+  FixedBehaviourUpdate: 0,26 ms
+  NavMeshManager: 0,24 ms
+  Physics.Simulate: 0,22 ms
+  Shadows.Draw: 0,16 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_noche_acera_enfrente (278 fotogramas)
+  fotograma: media 28,8 ms (35 fps), p95 32,9 ms, máx 55,0 ms, tirones > 50 ms: 1
+  CPU hilo principal 26,5 ms, CPU hilo de render 20,3 ms, GPU 14,9 ms
+  batches 6284, setpass 156, triángulos 764 k, GC 79,2 KB/fotograma
+  NPC a < 60 m: media 20,3, mínimo 20; NPC activos: media 45,3; coches: 20
+  renderers encendidos al final del tramo: 144815; cámara a 220 m
+  CullScriptable: 3,03 ms
+  BehaviourUpdate: 1,75 ms
+  LateBehaviourUpdate: 1,17 ms
+  FixedBehaviourUpdate: 0,47 ms
+  Physics.Simulate: 0,37 ms
+  NavMeshManager: 0,29 ms
+  Shadows.Draw: 0,12 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_noche_vacia (312 fotogramas)
+  fotograma: media 25,7 ms (39 fps), p95 29,4 ms, máx 49,2 ms, tirones > 50 ms: 0
+  CPU hilo principal 23,4 ms, CPU hilo de render 16,9 ms, GPU 12,7 ms
+  batches 4305, setpass 164, triángulos 646 k, GC 84,3 KB/fotograma
+  NPC a < 60 m: media 9,0, mínimo 9; NPC activos: media 36,1; coches: 18
+  renderers encendidos al final del tramo: 144606; cámara a 220 m
+  CullScriptable: 2,46 ms
+  BehaviourUpdate: 1,50 ms
+  LateBehaviourUpdate: 0,96 ms
+  FixedBehaviourUpdate: 0,49 ms
+  Physics.Simulate: 0,43 ms
+  NavMeshManager: 0,24 ms
+  Shadows.Draw: 0,13 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_noche_llena (475 fotogramas)
+  fotograma: media 25,3 ms (40 fps), p95 29,3 ms, máx 61,0 ms, tirones > 50 ms: 1
+  CPU hilo principal 23,1 ms, CPU hilo de render 17,4 ms, GPU 13,2 ms
+  batches 4691, setpass 214, triángulos 701 k, GC 78,8 KB/fotograma
+  NPC a < 60 m: media 12,0, mínimo 12; NPC activos: media 41,0; coches: 18
+  renderers encendidos al final del tramo: 144659; cámara a 220 m
+  CullScriptable: 2,49 ms
+  BehaviourUpdate: 1,35 ms
+  LateBehaviourUpdate: 1,13 ms
+  FixedBehaviourUpdate: 0,39 ms
+  Physics.Simulate: 0,32 ms
+  NavMeshManager: 0,23 ms
+  Shadows.Draw: 0,21 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+
+## tienda_noche_llena_sin_calle (824 fotogramas)
+  fotograma: media 14,6 ms (69 fps), p95 18,2 ms, máx 30,1 ms, tirones > 50 ms: 0
+  CPU hilo principal 12,5 ms, CPU hilo de render 7,7 ms, GPU 6,3 ms
+  batches 239, setpass 122, triángulos 90 k, GC 70,8 KB/fotograma
+  NPC a < 60 m: media 12,7, mínimo 12; NPC activos: media 39,3; coches: 16
+  renderers encendidos al final del tramo: 144307; cámara a 12 m
+  BehaviourUpdate: 1,13 ms
+  LateBehaviourUpdate: 1,11 ms
+  CullScriptable: 1,04 ms
+  NavMeshManager: 0,23 ms
+  FixedBehaviourUpdate: 0,23 ms
+  Physics.Simulate: 0,20 ms
+  Shadows.Draw: 0,16 ms
+  PreLateUpdate.DirectorUpdateAnimationBegin: 0,00 ms
+

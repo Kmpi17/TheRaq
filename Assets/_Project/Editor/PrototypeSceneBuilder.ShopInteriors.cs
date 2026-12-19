@@ -160,6 +160,7 @@ namespace GTAChiraq.Editor
                 var barber = BarberRoom(group, rng, ix0, ix1, iz0, iz1, doorX);
                 var room = root.gameObject.AddComponent<ShopInterior>();
                 room.Configure(null, new Vector3(0f, 1.6f, (iz0 + iz1) / 2f), new Vector3(iw, 3.2f, iz1 - iz0), barber);
+                ShopFarSwitch(room, group, doorX);
                 return room;
             }
 
@@ -330,6 +331,7 @@ namespace GTAChiraq.Editor
 
             var interior = root.gameObject.AddComponent<ShopInterior>();
             interior.Configure(null, new Vector3(0f, 1.6f, (iz0 + iz1) / 2f), new Vector3(iw, 3.2f, iz1 - iz0), post);
+            ShopFarSwitch(interior, group, doorX);
             return interior;
         }
 

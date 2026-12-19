@@ -27,6 +27,8 @@ namespace GTAChiraq.Tests
         WeatherSystem weather;
         NpcPopulation population;
         readonly StringBuilder report = new();
+        double lastGpuMs;
+        readonly FrameTiming[] timing = new FrameTiming[1];
 
         static readonly string[] Markers =
         {
@@ -150,6 +152,86 @@ namespace GTAChiraq.Tests
         }
 
         /// <summary>
+        /// La tienda de licores de la franja (#79): desde la acera de enfrente, vacía, llena (tres clientes puestos a mano,
+        /// el máximo de ese tipo) y llena sin dibujar la calle, de día y de noche. La cámara va fija en la puerta mirando al mostrador y dibuja a
+        /// 1920 × 1080 sin VSync. Se lanza <b>sin</b> <c>-batchmode</c>: con él, el tiempo de GPU sale 0. Objetivo: 8 ms.
+        /// </summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator MeasureShop()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            string outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "rendimiento", folder);
+            Directory.CreateDirectory(outDir);
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            player = GameObject.FindWithTag("Player");
+            weather = Object.FindAnyObjectByType<WeatherSystem>();
+            population = Object.FindAnyObjectByType<NpcPopulation>();
+            weather.ForceWeather(Weather.Nublado, 0f, instant: true);
+            player.GetComponent<PlayerMovement>().enabled = false;
+            Object.FindAnyObjectByType<ThirdPersonCamera>().enabled = false;
+            var cc = player.GetComponent<CharacterController>();
+            var shop = Object.FindObjectsByType<ShopRobbery>(FindObjectsSortMode.None)
+                .OrderBy(r => Vector3.Distance(r.transform.position, new Vector3(89f, 0f, 93f))).First().GetComponent<ShopInterior>();
+            var root = shop.transform;
+            float doorX = root.Find("Dintel").localPosition.x;
+            var service = root.Find("Interior/PuntoMostrador").position;
+
+            var streaming = WorldStreaming.Instance;
+            int vSync = QualitySettings.vSyncCount, frameRate = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var cam = Camera.main;
+            var screen = new RenderTexture(1920, 1080, 24, RenderTextureFormat.DefaultHDR);
+            cam.targetTexture = screen;
+            report.AppendLine($"Tienda de licores de la franja a {screen.width} × {screen.height}, sin VSync; {SystemInfo.graphicsDeviceName}");
+            report.AppendLine($"  luces {shop.Lamps.Count} ({shop.Lamps.Count(l => l.shadows != LightShadows.None)} con sombra), piezas de detalle {shop.Detail.Count}");
+            report.AppendLine();
+
+            var customers = new List<NpcBrain>();
+            try
+            {
+                foreach (var (label, hour) in new[] { ("dia", 13f), ("noche", 21f) })
+                {
+                    weather.SetHour(hour);
+                    LookFrom(cam, root.TransformPoint(new Vector3(doorX, 1.7f, -14f)), root.TransformPoint(new Vector3(doorX, 1.4f, 0f)));
+                    yield return Segment($"tienda_{label}_acera_enfrente", 8f, cc, t => root.TransformPoint(new Vector3(doorX, 0.2f, -14f)));
+                    LookFrom(cam, root.TransformPoint(new Vector3(doorX, 1.9f, 0.5f)), service + Vector3.up * 1.1f);
+                    yield return Segment($"tienda_{label}_vacia", 8f, cc, t => service);
+                    var away = (root.TransformPoint(new Vector3(doorX, 0f, 1f)) - service) / 4f;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var c = population.Spawn(Faction.None, NpcRole.Civilian, false, service + away * (i + 1) + root.right * (i % 2 == 0 ? 0.7f : -0.7f), false, default, root.eulerAngles.y);
+                        c.enabled = false; // quietos donde se les pone
+                        if (c.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent)) agent.enabled = false;
+                        customers.Add(c);
+                    }
+                    yield return Segment($"tienda_{label}_llena", 12f, cc, t => service);
+                    // Lo mismo sin dibujar la calle de detrás: la diferencia es lo que cuesta el mundo y no la sala.
+                    streaming.enabled = false;
+                    cam.farClipPlane = 12f;
+                    yield return Segment($"tienda_{label}_llena_sin_calle", 12f, cc, t => service);
+                    streaming.enabled = true;
+                    foreach (var c in customers) Object.Destroy(c.gameObject);
+                    customers.Clear();
+                }
+            }
+            finally
+            {
+                if (cam) cam.targetTexture = null;
+                screen.Release();
+                QualitySettings.vSyncCount = vSync;
+                Application.targetFrameRate = frameRate;
+            }
+            File.WriteAllText(Path.Combine(outDir, "informe_tiendas.txt"), report.ToString());
+            Assert.Greater(lastGpuMs, 0.0, "sin tiempo de GPU: lánzalo sin -batchmode y con Frame Timing Stats activado en la copia");
+        }
+
+        static void LookFrom(Camera cam, Vector3 from, Vector3 at) => cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+
+        /// <summary>
         /// Graba con el Profiler unos segundos en sitios típicos (a pie con gente, en coche, de noche) y guarda los
         /// .raw en ingame/rendimiento/&lt;GTACHIRAQ_CAPTURA&gt;/perfil_*.raw. Luego <c>GTAChiraq.Editor.ProfileDump.Dump</c>
         /// los vuelca a texto: qué se lleva el tiempo y qué genera basura, función a función.
@@ -219,8 +301,8 @@ namespace GTAChiraq.Tests
             }
             var cpuMain = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
             var cpuRender = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time");
-            var gpu = ProfilerRecorder.StartNew(ProfilerCategory.Render, "GPU Frame Time");
             double mainSum = 0, renderSum = 0, gpuSum = 0;
+            int gpuFrames = 0;
             var batches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
             var setPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
             var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
@@ -244,7 +326,12 @@ namespace GTAChiraq.Tests
                     if (recorders[m].Valid) sums[m] += recorders[m].LastValue / 1e6;
                 mainSum += cpuMain.LastValue / 1e6;
                 renderSum += cpuRender.LastValue / 1e6;
-                gpuSum += gpu.LastValue / 1e6;
+                FrameTimingManager.CaptureFrameTimings();
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0.0)
+                {
+                    gpuSum += timing[0].gpuFrameTime;
+                    gpuFrames++;
+                }
                 batchSum += batches.LastValue;
                 setPassSum += setPass.LastValue;
                 triSum += tris.LastValue;
@@ -258,13 +345,14 @@ namespace GTAChiraq.Tests
                 activeSum += population ? population.Active.Count : 0;
             }
             int n = Mathf.Max(1, frames.Count);
+            lastGpuMs = gpuSum / Mathf.Max(1, gpuFrames);
             var sorted = frames.OrderBy(f => f).ToList();
             float avg = frames.Count > 0 ? frames.Average() : 0f;
             float p95 = sorted.Count > 0 ? sorted[Mathf.Min(sorted.Count - 1, (int)(sorted.Count * 0.95f))] : 0f;
             float max = sorted.Count > 0 ? sorted[^1] : 0f;
             report.AppendLine($"## {name} ({frames.Count} fotogramas)");
             report.AppendLine($"  fotograma: media {avg:F1} ms ({1000f / Mathf.Max(0.01f, avg):F0} fps), p95 {p95:F1} ms, máx {max:F1} ms, tirones > 50 ms: {frames.Count(f => f > 50f)}");
-            report.AppendLine($"  CPU hilo principal {mainSum / n:F1} ms{(cpuMain.Valid ? "" : " (no disponible)")}, CPU hilo de render {renderSum / n:F1} ms{(cpuRender.Valid ? "" : " (no disponible)")}, GPU {gpuSum / n:F1} ms{(gpu.Valid ? "" : " (no disponible)")}");
+            report.AppendLine($"  CPU hilo principal {mainSum / n:F1} ms{(cpuMain.Valid ? "" : " (no disponible)")}, CPU hilo de render {renderSum / n:F1} ms{(cpuRender.Valid ? "" : " (no disponible)")}, GPU {lastGpuMs:F1} ms{(gpuFrames > 0 ? "" : " (no disponible)")}");
             report.AppendLine($"  batches {batchSum / n:F0}, setpass {setPassSum / n:F0}, triángulos {triSum / n / 1000:F0} k, GC {gcSum / n / 1024:F1} KB/fotograma");
             report.AppendLine($"  NPC a < 60 m: media {(float)nearSum / n:F1}, mínimo {nearMin}; NPC activos: media {(float)activeSum / n:F1}; coches: {(Object.FindAnyObjectByType<TrafficPopulation>() is { } tp ? tp.ActiveCount : 0)}");
             int on = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Count(r => r.enabled);
@@ -275,7 +363,6 @@ namespace GTAChiraq.Tests
             foreach (var r in recorders.Values) r.Dispose();
             cpuMain.Dispose();
             cpuRender.Dispose();
-            gpu.Dispose();
             batches.Dispose();
             setPass.Dispose();
             tris.Dispose();

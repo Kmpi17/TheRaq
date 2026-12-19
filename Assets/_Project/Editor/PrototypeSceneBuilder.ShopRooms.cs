@@ -244,8 +244,22 @@ namespace GTAChiraq.Editor
             group.gameObject.AddComponent<IndoorVolume>().Configure(roomCenter, roomSize);
             var interior = root.gameObject.AddComponent<ShopInterior>();
             interior.Configure(null, roomCenter, roomSize, post);
+            ShopFarSwitch(interior, group, doorX);
             return interior;
         }
+
+        /// <summary>Lo que se ve de una sala desde lejos, por la puerta; el resto de «Interior» es detalle y se apaga.</summary>
+        static readonly HashSet<string> ShopSeenFromAfar = new()
+        {
+            "Fijo", "PuertaAbierta",                                                              // salas de Blender
+            "ParedIzq", "ParedDer", "ParedFondo", "ParedFrente", "SueloTienda", "Techo", "Fluorescente", // interior de cajas
+            "Mostrador", "Encimera",
+        };
+
+        /// <summary>Le da a la tienda lo que tiene que apagar de lejos: el detalle y las luces.</summary>
+        static void ShopFarSwitch(ShopInterior interior, Transform group, float doorX) =>
+            interior.ConfigureFar(group.GetComponentsInChildren<Renderer>(true).Where(r => !ShopSeenFromAfar.Contains(r.name)).ToArray(),
+                group.GetComponentsInChildren<Light>(true), new Vector3(doorX, 1f, 0f));
 
         static Transform ShopPoint(Transform parent, string name, Vector3 position, float yaw)
         {

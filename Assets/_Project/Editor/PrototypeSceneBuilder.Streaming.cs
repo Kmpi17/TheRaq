@@ -9,7 +9,7 @@ namespace GTAChiraq.Editor
     /// <see cref="StreamingCell"/> m según el centro de su caja, separando lo pequeño (props, menos de
     /// <see cref="StreamingMath.SmallSize"/> m) de lo grande, y las luces (no las direccionales). Lo que es más grande
     /// que una celda y media (suelo, calzadas largas, el terraplén) no entra: siempre se dibuja. Tampoco lo que ya está
-    /// apagado en la escena. Va al final de <c>Build()</c>, cuando ya está todo.
+    /// apagado en la escena, ni el detalle y las luces de las tiendas, que los apaga <see cref="ShopInterior"/>. Va al final de <c>Build()</c>, cuando ya está todo.
     /// </summary>
     public static partial class PrototypeSceneBuilder
     {
@@ -27,10 +27,17 @@ namespace GTAChiraq.Editor
                 return l;
             }
 
+            var shopOwned = new HashSet<Component>();
+            foreach (var shop in world.GetComponentsInChildren<ShopInterior>(true))
+            {
+                shopOwned.UnionWith(shop.Detail);
+                shopOwned.UnionWith(shop.Lamps);
+            }
+
             int always = 0;
             foreach (var r in world.GetComponentsInChildren<Renderer>(true))
             {
-                if (!r.enabled) continue;
+                if (!r.enabled || shopOwned.Contains(r)) continue;
                 var b = r.bounds;
                 float size = Mathf.Max(b.size.x, b.size.z);
                 if (size > StreamingCell * 1.5f)
@@ -42,7 +49,7 @@ namespace GTAChiraq.Editor
                 Bucket(Mathf.Max(size, b.size.y) < StreamingMath.SmallSize ? small : big, k).Add(r);
             }
             foreach (var l in world.GetComponentsInChildren<Light>(true))
-                if (l.type != LightType.Directional) Bucket(lamps, Key(l.transform.position)).Add(l);
+                if (l.type != LightType.Directional && !shopOwned.Contains(l)) Bucket(lamps, Key(l.transform.position)).Add(l);
 
             var keys = new HashSet<Vector2Int>(small.Keys);
             keys.UnionWith(big.Keys);
