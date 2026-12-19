@@ -90,3 +90,6 @@ Mirado en Bing, sin descargar nada, para repartir distribuciones, colores y esta
 | Todo a un dólar (en parte cadenas) y tiendas de gasolinera (modernas) | Género desbordando las baldas; mueble corrido de café y perritos contra la pared. |
 
 Alitas para llevar: casi todo salieron platos; solo valen las cartas con fotos y ofertas. Barberías: otra vez catálogo e imágenes hechas con IA, no se usan; siguen faltando buenas fotos del Southside. Los objetos únicos son decisión propia.
+
+## Torre T2 por dentro: pasillos y casas de vecinos (2026-12-19, #50)
+Mirado en Bing, sin descargar nada: vivienda pública de Chicago por dentro. Se toma: pasillo largo con luz dura en el techo y suelo brillante, puertas oscuras con marco granate, zócalo pintado, y pisos pequeños con muebles usados, cortinas y fotos en la pared. De pisos donde se vende comida solo salieron tiendas de golosinas decoradas, que no se usan. Street View, sin mirar.
