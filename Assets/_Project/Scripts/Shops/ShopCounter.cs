@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace GTAChiraq
@@ -8,7 +9,8 @@ namespace GTAChiraq
     /// el generador, <c>PrototypeSceneBuilder.Npc</c>): con F abre la lista
     /// de lo que vende (<see cref="ShopCatalog.Stock"/>) y se compra con clic. Respeta el horario del local
     /// (<see cref="ShopHours"/>): cerrado, no atiende. Con la policía buscándote tampoco. En la casa de empeños hay además
-    /// una pestaña para vender lo que llevas. La ropa comprada va al armario y se pone al momento.
+    /// una pestaña para vender lo que llevas. La ropa y los accesorios se venden probándoselos
+    /// (<see cref="ClothesView"/>): lo comprado va al armario y se queda puesto; lo demás se quita al cerrar.
     /// </summary>
     public sealed class ShopCounter : MenuInteractable
     {
@@ -18,8 +20,13 @@ namespace GTAChiraq
         [SerializeField] ShopInterior interior; // null: se compra desde la puerta
         [SerializeField] ShopRobbery robbery;   // solo la tienda de licores
 
+        [Tooltip("Pestaña en la que se abre el panel de la ropa (None: la primera).")]
+        [SerializeField] ClothingSection startSection;
+
         List<ShopItem> items;
         ShopView view;
+        ClothesView clothes;
+        Health health;
         string feedback;
         float feedbackUntil;
         PlayerInventory inventory;
@@ -30,6 +37,14 @@ namespace GTAChiraq
         public bool IsOpenNow => !hours || hours.IsOpen;
         public ShopInterior Interior => interior;
         public ShopRobbery Robbery => robbery;
+        /// <summary>Pestaña en la que se abre el panel de la ropa (<see cref="ClothingSection.None"/>: la primera).</summary>
+        public ClothingSection StartSection
+        {
+            get => startSection;
+            set => startSection = value;
+        }
+        /// <summary>El panel de la ropa, si está abierto.</summary>
+        public ClothesView Clothes => clothes;
         /// <summary>Con interior, hace falta el dependiente vivo detrás del mostrador.</summary>
         bool Attended => !interior || interior.HasClerk;
 
@@ -71,7 +86,25 @@ namespace GTAChiraq
             inventory = User.GetComponent<PlayerInventory>();
             outfit = User.GetComponent<PlayerOutfit>();
             feedback = null;
-            if (inventory) view = new ShopView(this);
+            if (!inventory) return;
+            if (!outfit || !items.All(i => i.Clothing))
+            {
+                view = new ShopView(this);
+                return;
+            }
+            clothes = ClothesView.Open(this, User.transform, startSection);
+            health = User.GetComponent<Health>();
+            if (!health) return;
+            health.Damaged += OnHurt;
+            health.Died += Close;
+        }
+
+        void OnHurt(DamageInfo hit) => Close();
+
+        protected override void Update()
+        {
+            base.Update();
+            if (clothes && Wanted) Close(); // con la policía detrás no se está para probarse ropa
         }
 
         /// <summary>Compra un artículo. Devuelve null si ha ido bien o el motivo si no (también para los tests).</summary>
@@ -123,14 +156,18 @@ namespace GTAChiraq
         public IReadOnlyList<ShopItem> Goods => items;
         public string Feedback => Time.unscaledTime < feedbackUntil ? feedback : null;
         public bool Owns(ShopItem item) => item.Clothing && outfit && outfit.Outfit.Owns(item.Id);
-        public bool Wears(ShopItem item) => Owns(item) && outfit.Outfit.Equipped(ClothingCatalog.Get(item.Id).Slot) == item.Id;
 
-        public void Wear(ShopItem item)
+        /// <summary>Se la pone: la suya, para quedársela; la de la tienda, solo para verse.</summary>
+        public void TryOn(ShopItem item)
         {
             if (Owns(item)) outfit.Outfit.Equip(item.Id);
+            else outfit.Outfit.TryOn(item.Id);
         }
 
-        public void Purchase(ShopItem item) => Say(Buy(item, inventory, outfit) ?? $"Comprado: {item.Name}");
+        public void StopTrying() => outfit.Outfit.StopTrying();
+
+        public void Purchase(ShopItem item) =>
+            Say(Buy(item, inventory, outfit) ?? (item.Clothing ? "Comprada. La llevas puesta." : $"Comprado: {item.Name}"));
 
         public void Sell(int slot)
         {
@@ -142,6 +179,16 @@ namespace GTAChiraq
         {
             view?.Destroy();
             view = null;
+            if (health)
+            {
+                health.Damaged -= OnHurt;
+                health.Died -= Close;
+            }
+            health = null;
+            if (!clothes) return;
+            if (outfit) outfit.Outfit.StopTrying();
+            clothes.Close();
+            clothes = null;
         }
 
         protected override void DrawPanel() => view?.Refresh(); // el panel es uGUI

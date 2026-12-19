@@ -17,6 +17,8 @@ Dos técnicas conviven:
 | `PauseMenu.Pages.cs` | Cómo se ve: Resumen, Propiedades, Gráficos, Sonido, Control, Interfaz (`PausePage`, `Show`). |
 | `InventoryView.cs` | «Lo que llevas»: rejilla y ficha de lo elegido. La lógica está en `Inventory/PlayerInventory.cs`. |
 | `ShopView.cs` | El panel de las tiendas: rótulo del local, género, comprar y vender. La lógica, en `Shops/ShopCounter.cs`. |
+| `ClothesView.cs` | El panel de la ropa y los accesorios (2026-12-19, #81), según `docs/ux/prototypes/tienda-ropa/`: el personaje a la izquierda con la prenda puesta; a la derecha, pestañas (`ClothingSections`, en `Player/`), lista y botón de compra. Lo abre `ShopCounter` cuando todo lo que vende es ropa. Lleva él las flechas e Intro (apaga `sendNavigationEvents` mientras está abierto). `DragTurn`: girar arrastrando. |
+| `FittingCamera.cs` | La cámara y la luz de ese panel: delante del jugador, por el lado con más sitio libre, de cuerpo entero o cerca de la cara (`Near`). Apaga `ThirdPersonCamera` y lo devuelve todo al apagarse. |
 | `UiTheme.cs` | Estilo de lo OnGUI. `Use()` es la primera línea de todo `OnGUI`: pone la piel y la escala. `Fit(alto)` encoge un panel que no cabe. |
 | `GameSettings.cs` | Las opciones, solo datos. PlayerPrefs `opciones`; con `Off` (tests) no se lee ni se escribe. |
 
@@ -26,6 +28,7 @@ Dos técnicas conviven:
 - Un menú que tapa la pantalla pone `GameUi.Covered` (esconde el HUD y los carteles). Con un `MenuInteractable` abierto el HUD también se esconde.
 - En OnGUI se coloca con `UiTheme.ScreenW`/`ScreenH`, nunca con `Screen.width`/`height`: va escalado.
 - Un objeto nuevo necesita icono (`UiKit.IconFor`; lo comprueba `UiKitTests`). Los iconos se generan con `ui/iconos/generar_iconos.py`.
+- Probarse ropa va con `Outfit.TryOn`, nunca con `Equip`: lo probado se pinta pero no se guarda.
 - Pasar el ratón por encima resalta; elegir es con clic, con las flechas o con el mando.
 
 ## Letras e iconos
@@ -34,6 +37,7 @@ Dos técnicas conviven:
 
 ## Limitaciones
 
+- En el panel de la ropa, con el teclado se cambia de prenda pero no de pestaña (con el mando, LB y RB). Todas las prendas llevan el mismo icono.
 - Propiedades enseña lo que existe (piso, caja, almacén, esquinas, trap houses descubiertas). El juego no tiene compra de propiedades.
 - *Partida nueva* aparta la anterior con el prefijo `anterior.` en PlayerPrefs (una sola copia); no hay botón para recuperarla.
 

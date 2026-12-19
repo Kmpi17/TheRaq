@@ -76,9 +76,9 @@ namespace GTAChiraq
         {
             this.look = look;
             persist = false;
-            if (Outfit != null) Outfit.Changed -= OnChanged;
+            Listen(false);
             Outfit = Outfit.Of(ids);
-            Outfit.Changed += OnChanged;
+            Listen(true);
             this.skinTone = skinTone;
             skin = new Color(Skin.r * skinTone, Skin.g * skinTone, Skin.b * skinTone);
             Init();
@@ -97,7 +97,7 @@ namespace GTAChiraq
                 PlayerPrefs.SetInt(StarterV2Key, 1);
                 PlayerPrefs.Save();
             }
-            Outfit.Changed += OnChanged;
+            Listen(true);
             Init();
             Apply();
         }
@@ -121,9 +121,16 @@ namespace GTAChiraq
                         baseScale[t] = restScales[i];
         }
 
-        void OnDestroy()
+        void OnDestroy() => Listen(false);
+
+        void Listen(bool on)
         {
-            if (Outfit != null) Outfit.Changed -= OnChanged;
+            if (Outfit == null) return;
+            Outfit.Changed -= OnChanged;
+            Outfit.TryingChanged -= Apply; // probarse algo se pinta, pero no se guarda
+            if (!on) return;
+            Outfit.Changed += OnChanged;
+            Outfit.TryingChanged += Apply;
         }
 
         void OnChanged()
@@ -142,15 +149,15 @@ namespace GTAChiraq
             return styleTextures != null && i < styleTextures.Length ? styleTextures[i] : null;
         }
 
-        /// <summary>Pinta la ropa puesta en el modelo.</summary>
+        /// <summary>Pinta en el modelo la ropa puesta, o la que se prueba (<see cref="Outfit.Shown"/>).</summary>
         public void Apply()
         {
-            var head = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Head));
-            var torso = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Torso));
-            var legs = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Legs));
-            var feet = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Feet));
-            var face = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Face));
-            var neck = ClothingCatalog.Get(Outfit.Equipped(ClothingSlot.Neck));
+            var head = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Head));
+            var torso = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Torso));
+            var legs = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Legs));
+            var feet = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Feet));
+            var face = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Face));
+            var neck = ClothingCatalog.Get(Outfit.Shown(ClothingSlot.Neck));
             string[] sides = { "Izq", "Der" };
             BeginSkinned(head, torso, legs, feet, face, neck);
 

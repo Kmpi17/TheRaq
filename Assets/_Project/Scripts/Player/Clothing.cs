@@ -219,11 +219,37 @@ namespace GTAChiraq
     {
         readonly HashSet<string> owned = new();
         readonly Dictionary<ClothingSlot, string> equipped = new();
+        string trying;
         public event Action Changed;
+        /// <summary>Ha cambiado lo que se prueba, no lo que lleva: hay que pintarlo, no guardarlo.</summary>
+        public event Action TryingChanged;
 
         public IEnumerable<string> Owned => owned;
         public bool Owns(string id) => owned.Contains(id);
         public string Equipped(ClothingSlot slot) => equipped.TryGetValue(slot, out var id) ? id : null;
+
+        /// <summary>La prenda que se está probando en una tienda sin haberla comprado (null: ninguna). Nunca se guarda.</summary>
+        public string Trying => trying;
+
+        /// <summary>Lo que se ve en esa parte: lo que se prueba o, si no, lo que lleva.</summary>
+        public string Shown(ClothingSlot slot) => ClothingCatalog.Get(trying)?.Slot == slot ? trying : Equipped(slot);
+
+        /// <summary>Se prueba una prenda sin tenerla: una cada vez. Ponerse o quitarse algo de verdad acaba la prueba.</summary>
+        public bool TryOn(string id)
+        {
+            if (ClothingCatalog.Get(id) == null) return false;
+            trying = id;
+            TryingChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>Se quita lo que se prueba y vuelve a lo que llevaba.</summary>
+        public void StopTrying()
+        {
+            if (trying == null) return;
+            trying = null;
+            TryingChanged?.Invoke();
+        }
 
         public static Outfit Starter()
         {
@@ -252,6 +278,7 @@ namespace GTAChiraq
         {
             foreach (var id in ClothingCatalog.StarterWardrobe) owned.Add(id);
             equipped.Clear();
+            trying = null;
             foreach (var id in ClothingCatalog.StarterOutfit)
             {
                 owned.Add(id);
@@ -273,6 +300,7 @@ namespace GTAChiraq
             var def = ClothingCatalog.Get(id);
             if (def == null || !owned.Contains(id)) return false;
             equipped[def.Slot] = id;
+            trying = null;
             Changed?.Invoke();
             return true;
         }
@@ -281,6 +309,7 @@ namespace GTAChiraq
         public bool Unequip(ClothingSlot slot)
         {
             if (!ClothingCatalog.IsOptional(slot) || !equipped.Remove(slot)) return false;
+            trying = null;
             Changed?.Invoke();
             return true;
         }

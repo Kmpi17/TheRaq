@@ -163,3 +163,8 @@ Luego se traen a `ingame/` las capturas que valgan. Después de tocar código, b
 - EditMode `ShopRoomTests.DeLejos_…`: al alejarse se apagan detalle y luces y al acercarse vuelven, la sombra solo dentro o en la puerta, y los colliders siempre encendidos.
 - PlayMode `ShopInteriorPlayTests` (escena real, vale en batchmode): `WorldStreaming` no enciende ni apaga lo de las tiendas. `CaptureFromAcrossTheStreet` (**explícito**): la puerta de la de licores desde la acera de enfrente, encendida y como de lejos → `ingame/tiendas_lejos/` (PPM).
 - PlayMode `PerformancePlayTests.MeasureShop` (**explícito**): tiempo de GPU dentro de la tienda de licores, vacía, llena y sin la calle → `informe_tiendas.txt`. Se lanza **sin** `-batchmode` y con `enableFrameTimingStats: 1` en el `ProjectSettings.asset` **de la copia**; sin eso, la GPU sale 0 y el test falla.
+
+## Panel de la ropa (2026-12-19)
+
+- EditMode `ClothingSectionTests` y PlayMode `ClothesViewPlayTests` (escena vacía, vale en batchmode): ver `Scripts/Shops/README.md`.
+- PlayMode `HudCapturePlayTests.CaptureClothesPanel` (**explícito**, **sin** `-batchmode`): el panel en las tiendas de ropa y de belleza → `ingame/hud/`.

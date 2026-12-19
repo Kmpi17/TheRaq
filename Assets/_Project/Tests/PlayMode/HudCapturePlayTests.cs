@@ -171,6 +171,65 @@ namespace GTAChiraq.Tests
             Object.Destroy(menu.gameObject);
         }
 
+        /// <summary>El panel de la ropa y el de los accesorios (<see cref="ClothesView"/>), junto al prototipo de docs/ux → ingame/hud/.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CaptureClothesPanel()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("GTACHIRAQ_CAPTURA");
+            if (string.IsNullOrEmpty(folder)) folder = "ultima";
+            outDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "ingame", "hud", folder);
+            Directory.CreateDirectory(outDir);
+            SceneManager.LoadScene("Prototype");
+            yield return null;
+            yield return null;
+            player = GameObject.FindWithTag("Player");
+            if (NpcPopulation.Instance) NpcPopulation.Instance.AutoSpawn = false;
+            WeatherSystem.Instance.ForceWeather(Weather.Nublado, 0f, instant: true);
+            WeatherSystem.Instance.SetHour(13f);
+            var wearer = player.GetComponent<PlayerOutfit>();
+            wearer.Wear(ClothingCatalog.StarterOutfit); // sin guardar
+            var inv = player.GetComponent<PlayerInventory>();
+            inv.AddMoney(240 - inv.Money);
+            var interactor = player.GetComponent<PlayerInteractor>();
+            int n = 1;
+            foreach (var counter in Object.FindObjectsByType<ShopCounter>(FindObjectsSortMode.None))
+            {
+                if (counter.Stock != ShopStock.Clothes && counter.Stock != ShopStock.Accessories) continue;
+                Place(counter.transform.position + Vector3.up * 0.1f);
+                player.transform.rotation = counter.transform.parent.rotation; // mirando al mostrador
+                yield return Wait(2f);
+                counter.Interact(interactor);
+                Assert.IsTrue(counter.IsOpen, counter.Prompt);
+                var view = counter.Clothes;
+                string shop = counter.Stock.ToString().ToLowerInvariant();
+                yield return Wait(1f);
+                yield return Shot($"{n++:00}_{shop}_abrir");
+                foreach (var id in new[] { "camiseta_estampada", "camiseta_blanca", "chaqueta_cuero", "cargo_camuflaje", "altas_rojas", "gorra_pegatina", "pasamontanas", "gafas_doradas", "cadena_colgante" })
+                {
+                    var section = ClothingSections.Of(ClothingCatalog.Get(id).Style);
+                    if (ClothingSections.IsAccessory(section) != (counter.Stock == ShopStock.Accessories)) continue;
+                    view.Show(section);
+                    foreach (var item in view.Shown)
+                        if (item.Id == id)
+                        {
+                            view.Choose(item);
+                            break;
+                        }
+                    yield return Wait(1f);
+                    yield return Shot($"{n++:00}_{shop}_{id}");
+                }
+                Object.FindAnyObjectByType<FittingCamera>().Turn(135f);
+                yield return Wait(1f);
+                yield return Shot($"{n++:00}_{shop}_girado");
+                view.Buy();
+                yield return Wait(0.5f);
+                yield return Shot($"{n++:00}_{shop}_comprar");
+                counter.Close();
+                yield return Wait(0.5f);
+                yield return Shot($"{n++:00}_{shop}_cerrado");
+            }
+        }
+
         IEnumerator PanelShot(MenuInteractable panel, PlayerInteractor interactor, string name)
         {
             Place(panel.transform.position + Vector3.up * 0.1f);

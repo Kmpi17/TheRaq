@@ -6,6 +6,7 @@ namespace GTAChiraq
     /// <summary>
     /// Panel de una tienda (uGUI, diseño «Bajo las vías»): el rótulo del local y, debajo, lo que vende con el precio a
     /// rotulador. Va a la derecha para que se vea el mostrador. <see cref="ShopCounter"/> compra y vende; aquí se pinta.
+    /// La ropa y los accesorios van en <see cref="ClothesView"/>.
     /// </summary>
     public sealed class ShopView
     {
@@ -25,13 +26,7 @@ namespace GTAChiraq
             var side = UiKit.Place(UiKit.Group(root, "Lado", 0f, 0f, Width, 1000f), 56f, 0f, Width, 1000f, new Vector2(1f, 0.5f));
             PanelIn.On(side, 120f);
 
-            var sign = UiKit.Plate(side, 0f, 0f, Width, 132f, 28f, UiKit.Brick);
-            sign.Shape(28f, 3f, UiKit.Snow, withRivets: true);
-            var name = UiKit.Text(sign.transform, shop.ShopName.ToUpperInvariant(), UiKit.Face.Sign, 72f, UiKit.Snow, 40f, 12f, Width - 80f, 74f);
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 36f;
-            name.fontSizeMax = 72f;
-            UiKit.Text(sign.transform, ShopCatalog.Title(shop.Stock), UiKit.Face.Body, 24f, UiKit.Snow, 42f, 88f, Width - 84f, 32f);
+            Sign(side, shop.ShopName, ShopCatalog.Title(shop.Stock), Width);
 
             var panel = UiKit.Panel(side, 0f, 148f, Width, 780f);
             bool pawn = shop.Stock == ShopStock.Pawn;
@@ -47,6 +42,18 @@ namespace GTAChiraq
             UiKit.Plate(side, 0f, 936f, 330f, 52f, 12f, UiKit.Tunnel.Alpha(0.95f));
             UiKit.Hints(side, 14f, 944f, "F", "salir", "Clic", "comprar");
             Tab(false);
+        }
+
+        /// <summary>El rótulo del local, arriba del panel (132 de alto); también el de <see cref="ClothesView"/>.</summary>
+        internal static void Sign(Transform side, string shopName, string title, float width)
+        {
+            var sign = UiKit.Plate(side, 0f, 0f, width, 132f, 28f, UiKit.Brick);
+            sign.Shape(28f, 3f, UiKit.Snow, withRivets: true);
+            var name = UiKit.Text(sign.transform, shopName.ToUpperInvariant(), UiKit.Face.Sign, 72f, UiKit.Snow, 40f, 12f, width - 80f, 74f);
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 36f;
+            name.fontSizeMax = 72f;
+            UiKit.Text(sign.transform, title, UiKit.Face.Body, 24f, UiKit.Snow, 42f, 88f, width - 84f, 32f);
         }
 
         public void Destroy()
@@ -91,14 +98,11 @@ namespace GTAChiraq
                 foreach (var entry in shop.Goods)
                 {
                     var item = entry;
-                    int units = ShopCatalog.UnitsPerPurchase(item.Id), carried = item.Clothing ? 0 : shop.Customer.Items.Count(item.Id);
-                    bool owned = shop.Owns(item), worn = shop.Wears(item);
-                    var def = item.Clothing ? null : ItemCatalog.Get(item.Id);
-                    var color = item.Clothing ? ClothingCatalog.Get(item.Id).Color : def?.Color ?? UiKit.Snow;
-                    string under = owned ? "en tu armario" : carried > 0 ? $"llevas {carried}" : null;
-                    var row = Row(ref y, item.Clothing ? "ropa" : UiKit.IconFor(def), item.Name + (units > 1 ? $" ×{units}" : ""), under, color);
-                    if (owned) UiKit.Button(row, worn ? "PUESTA" : "PONÉRSELA", Width - 270f, 10f, 170f, RowHeight - 28f, () => { shop.Wear(item); Rebuild(); }).Chosen = worn;
-                    else Tag(row, UiKit.Dollars(item.Price), shop.Customer.Money >= item.Price ? UiKit.Asphalt : UiKit.Brick, () => { shop.Purchase(item); Rebuild(); });
+                    int units = ShopCatalog.UnitsPerPurchase(item.Id), carried = shop.Customer.Items.Count(item.Id);
+                    var def = ItemCatalog.Get(item.Id);
+                    string under = carried > 0 ? $"llevas {carried}" : null;
+                    var row = Row(ref y, UiKit.IconFor(def), item.Name + (units > 1 ? $" ×{units}" : ""), under, def?.Color ?? UiKit.Snow);
+                    Tag(row, UiKit.Dollars(item.Price), shop.Customer.Money >= item.Price ? UiKit.Asphalt : UiKit.Brick, () => { shop.Purchase(item); Rebuild(); });
                 }
             UiKit.SetListHeight(list, y);
             list.anchoredPosition = new Vector2(0f, Mathf.Clamp(at, 0f, Mathf.Max(0f, y - 608f)));
@@ -108,7 +112,7 @@ namespace GTAChiraq
         Transform Row(ref float y, string icon, string name, string under, Color color)
         {
             var row = UiKit.Plate(list, 0f, y, Width - 72f, RowHeight - 8f, 14f, UiKit.Steel.Alpha(0.6f), raycast: true);
-            UiKit.Fill(row.transform, 0f, 0f, 6f, RowHeight - 22f, color); // el color de la prenda o del objeto
+            UiKit.Fill(row.transform, 0f, 0f, 6f, RowHeight - 22f, color); // el color del objeto
             UiKit.IconImage(row.transform, icon, 22f, 12f, 44f, UiKit.Snow);
             var t = UiKit.Text(row.transform, name, UiKit.Face.Body, 25f, UiKit.Snow, 84f, under != null ? 4f : 0f, Width - 370f, under != null ? 36f : RowHeight - 8f);
             t.overflowMode = TextOverflowModes.Ellipsis;
