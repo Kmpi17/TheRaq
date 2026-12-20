@@ -135,6 +135,22 @@ namespace GTAChiraq.Tests
         }
 
         [Test]
+        public void LuzQueParpadea_LlevaSuTubo()
+        {
+            var data = TestRoom();
+            var tube = data.materials.First(m => m.glow > 0f).name;
+            data.lamps.Single(l => !l.shadows).flicker = tube;
+            shop = new GameObject("Local");
+            PrototypeSceneBuilder.BuildShopRoom(shop.transform, data, TestWidth, TestDepth, TestHeight, TestDoorX);
+
+            var flicker = shop.GetComponentsInChildren<LightFlicker>().Single();
+            Assert.AreEqual(LightShadows.None, flicker.GetComponent<Light>().shadows, "la luz que se pidió");
+            var fields = new UnityEditor.SerializedObject(flicker);
+            var renderer = (Renderer)fields.FindProperty("tube").objectReferenceValue;
+            Assert.AreEqual(tube, renderer.sharedMaterials[fields.FindProperty("tubeMaterial").intValue].name);
+        }
+
+        [Test]
         public void UnaSalaQueNoEncaja_NoVale()
         {
             Assert.IsNull(Problem(TestRoom()));

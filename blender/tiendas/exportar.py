@@ -103,7 +103,7 @@ def leer(col):
                                        "climb": bool(o.get("trepar", False)), "cover": bool(o.get("cubre", True))})
         elif o.type == "LIGHT":
             datos["lamps"].append({"name": nombre, "position": sitio, "color": o.get("tinte", "#FFFFFF"), "range": r(o.get("alcance", 5)),
-                                   "intensity": r(o.get("intensidad", 1)), "shadows": bool(o.data.use_shadow)})
+                                   "intensity": r(o.get("intensidad", 1)), "shadows": bool(o.data.use_shadow), "flicker": o.get("parpadea", "")})
         elif o.type == "EMPTY" and o.name.startswith("Punto_"):
             mira = o.matrix_world.to_3x3().col[1]
             datos["points"].append({"name": nombre, "position": sitio, "yaw": r(math.degrees(math.atan2(mira.x, mira.y)), 2),
@@ -128,6 +128,8 @@ def comprobar(datos):
         fallos.append(f"pasa de luces: {len(datos['lamps'])} de {LUCES}")
     if sum(x["shadows"] for x in datos["lamps"]) > LUCES_CON_SOMBRA:
         fallos.append("solo una luz puede llevar sombra")
+    fallos += [f"la luz {x['name']} parpadea con un material que no está: {x['flicker']}" for x in datos["lamps"]
+               if x["flicker"] and x["flicker"] not in [m["name"] for m in datos["materials"]]]
     if not any(m["group"] == "fijo" for m in datos["meshes"]):
         fallos.append("no hay nada en el grupo fijo (paredes, suelo, techo)")
 

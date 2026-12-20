@@ -97,6 +97,16 @@ def pintar_suelo(a, b):
     return pintar
 
 
+def pintar_suelo_gastado(a, b):
+    """El mismo ajedrezado donde más se pisa: los dos colores se acercan al gris de la base y asoman rozaduras."""
+    def pintar(rng):
+        rgb = pintar_suelo(a, b)(rng)
+        base = np.array((0.50, 0.47, 0.41))
+        roce = np.clip(0.42 + _manchas(rng, 8, 0.5) + _grano(rng, 0.2), 0.12, 0.8)[..., None]
+        return np.clip(rgb * (1 - roce) + base * roce, 0, 1)
+    return pintar
+
+
 def pintar_liso(rng):
     """Laminado, chapa o plástico: casi blanco, con roces horizontales."""
     roces = (rng.random((TEX, 1)) - 0.5) * 0.08
@@ -149,7 +159,7 @@ def atlas(nombre, trozos):
     Una textura con varios dibujos de 128 px, para que una familia de muebles gaste un solo material.
     trozos = {"nombre del trozo": función de pintar}. Devuelve (imagen, {trozo: (u0, v0, u1, v1)}).
     """
-    lado = math.ceil(math.sqrt(len(trozos)))
+    lado = 2 ** math.ceil(math.log2(math.sqrt(len(trozos))))     # potencia de dos: con otro tamaño Unity la reescala
     nombre = "Tex_Tienda_" + nombre
     lienzo = np.zeros((lado * TEX, lado * TEX, 3))
     sitios = {}
@@ -309,13 +319,17 @@ class Taller:
         ob["trepar"], ob["cubre"] = trepar, cubre
         return ob
 
-    def lampara(self, nombre, x, y, z, tinte="#EBF5FF", alcance=8.0, intensidad=1.8, sombra=False):
-        """Luz de verdad (máximo 4 por sala, y solo la del techo con sombra). Alcance e intensidad, en números de Unity."""
+    def lampara(self, nombre, x, y, z, tinte="#EBF5FF", alcance=8.0, intensidad=1.8, sombra=False, parpadea=None):
+        """
+        Luz de verdad (máximo 4 por sala, y solo la del techo con sombra). Alcance e intensidad, en números de Unity.
+        parpadea: el material del tubo con mal contacto; ese tubo y esta luz bajan a la vez.
+        """
         luz = bpy.data.lights.new("Luz_" + nombre, "POINT")
         luz.color, luz.energy, luz.use_shadow = color(tinte), intensidad * 60, sombra
         ob = bpy.data.objects.new("Luz_" + nombre, luz)
         ob.location = (self.X(x), z, y)
         ob["tinte"], ob["alcance"], ob["intensidad"] = tinte, float(alcance), float(intensidad)
+        ob["parpadea"] = parpadea.name if parpadea else ""
         self.col.objects.link(ob)
         return ob
 
@@ -332,11 +346,46 @@ class Taller:
 
     # ---- la cáscara
 
-    def cascara(self, pared, suelo, techo):
-        """Paredes, suelo y techo con el hueco de la puerta. Sus colisiones las pone Unity, iguales en todas las salas."""
+    def suelo(self, limpio, gastado, ruta, medio=0.95):
+        """
+        Suelo en losas de medio metro: gastadas las que pillan a menos de `medio` de la ruta [(x, z), …], y alguna suelta en
+        el borde. Es una sola superficie: nada se solapa.
+        """
+        def lejos(x, z):
+            mejor = math.inf
+            for (ax, az), (bx, bz) in zip(ruta, ruta[1:]):
+                dx, dz = bx - ax, bz - az
+                k = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / ((dx * dx + dz * dz) or 1)))
+                mejor = min(mejor, math.hypot(x - ax - k * dx, z - az - k * dz))
+            return mejor
+        # Por columnas de Blender (no de la sala), para que el ajedrezado siga de una losa a otra también en espejo.
+        columnas, filas = math.ceil(self.W / 0.5), math.ceil(FONDO / 0.5)
+        for j in range(filas):
+            tipos = []
+            for i in range(columnas):
+                b = (i + 0.5) * 0.5
+                tipos.append(lejos(self.W - b if self.izq else b, (j + 0.5) * 0.5) + self.rng.uniform(-0.3, 0.3) < medio)
+            i = 0
+            while i < columnas:
+                k = i
+                while k < columnas and tipos[k] == tipos[i]:
+                    k += 1
+                b0, b1, z0, z1 = i * 0.5, min(k * 0.5, self.W), j * 0.5, min((j + 1) * 0.5, FONDO)
+                x = (self.W - b1, self.W - b0) if self.izq else (b0, b1)
+                self.plano("Suelo", x, 0, (z0, z1), "arriba", gastado if tipos[i] else limpio, "fijo", trozo=(b0 / 2, z0 / 2, b1 / 2, z1 / 2))
+                i = k
+
+    def cascara(self, pared, suelo, techo, gastado=None, ruta=None):
+        """
+        Paredes, suelo y techo con el hueco de la puerta. Sus colisiones las pone Unity, iguales en todas las salas.
+        gastado y ruta: el suelo de donde más se pisa y por dónde se pasa.
+        """
         W = self.W
         d0, d1 = W - JAMBA - PUERTA, W - JAMBA
-        self.plano("Suelo", (0, W), 0, (0, FONDO), "arriba", suelo, "fijo", 2.0)
+        if gastado:
+            self.suelo(suelo, gastado, ruta)
+        else:
+            self.plano("Suelo", (0, W), 0, (0, FONDO), "arriba", suelo, "fijo", 2.0)
         self.plano("Umbral", (d0, d1), 0, (-UMBRAL, 0), "arriba", suelo, "fijo", 2.0)
         self.plano("Techo", (0, W), ALTO, (0, FONDO), "abajo", techo, "fijo", 1.2)
         self.plano("ParedFondo", (0, W), (0, ALTO), FONDO, "calle", pared, "fijo", 2.0)
@@ -348,13 +397,16 @@ class Taller:
 
 
 def materiales_ficha(ficha):
-    """Pared, suelo, techo y mostrador con los colores de la ficha."""
+    """Pared, suelo, techo y mostrador con los colores de la ficha; y «gastado», si su suelo lo está en el paso."""
     s = ficha["suelo"]
     a, b = s[1], s[2] if len(s) > 2 else s[1]
     losas = f"Suelo_{a[1:]}_{b[1:]}"
-    return {
+    mats = {
         "pared": material("Pared", textura("Yeso", pintar_yeso), ficha["pared"][1]),
         "suelo": material(losas, textura(losas, pintar_suelo(a, b)), pulido=0.2),
         "techo": material("Techo", textura("Techo", pintar_techo)),
         "mostrador": material("Mostrador", textura("Liso", pintar_liso), ficha["mostrador"][1], pulido=0.15),
     }
+    if "gastado en el paso" in s[0]:
+        mats["gastado"] = material("SueloGastado" + losas[5:], textura("SueloGastado" + losas[5:], pintar_suelo_gastado(a, b)), pulido=0.1)
+    return mats

@@ -5,17 +5,18 @@ Monta las salas de tienda y las exporta a Unity (issue #77).
   Con Blender abierto: pestaña Scripting, abrir este archivo y Run Script (monta y exporta lo que diga SALAS).
 
 Una sala sale de su ficha (docs/estructuras/fichas-tiendas/fichas.json), de su distribución (distribuciones.py) y de los
-muebles de MUEBLES. Las salas de las tiendas llegan con sus historias (#82 en adelante); aquí solo está la de prueba.
+muebles de MUEBLES. Los de cada familia, con lo propio de sus locales, van en su archivo (licores.py).
 """
 import importlib
 import json
+import math
 import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
 
-SALAS = ["prueba"]                          # lo que se monta con Run Script
+SALAS = ["licores_franja"]                    # lo que se monta con Run Script
 
 _aqui = Path(globals().get("__file__", ""))
 if not (_aqui.is_file() and _aqui.name == "tiendas.py"):
@@ -32,7 +33,10 @@ for p in (AQUI, FICHAS):
 import distribuciones  # noqa: E402
 import salas  # noqa: E402
 import exportar  # noqa: E402
-for modulo in (distribuciones, salas, exportar):
+import letras  # noqa: E402
+import licores_dibujos  # noqa: E402
+import licores  # noqa: E402
+for modulo in (distribuciones, salas, exportar, letras, licores_dibujos, licores):
     importlib.reload(modulo)                # con Blender abierto, coge los cambios de los scripts
 from salas import ALTO, FONDO, Taller, atlas, material, materiales_ficha, pintar_caja, pintar_estante, pintar_liso, textura  # noqa: E402
 
@@ -88,8 +92,16 @@ def prueba():
 
 # ---------------------------------------------------------------- salas de las fichas
 
-MUEBLES = {}        # nombre del mueble en distribuciones.py -> función(taller, materiales, ficha, (x0, z0, x1, z1), clase)
-PROPIO = {}         # tipo -> función(taller, materiales, ficha): luces, carteles, objeto único y detalle del barrio
+# tipo -> {nombre del mueble en distribuciones.py: función(taller, materiales, ficha, (x0, z0, x1, z1), clase)}
+MUEBLES = {"licores": licores.MUEBLES}
+# tipo -> función(taller, materiales, ficha): luces, carteles, objeto único y detalle del barrio
+PROPIO = {"licores": licores.propio}
+
+
+def ante(x, z, muebles):
+    """El punto del mueble más cercano: hacia donde mira quien está parado delante."""
+    cerca = [(min(max(x, x0), x1), min(max(z, z0), z1)) for _, x0, z0, x1, z1, _ in muebles]
+    return min(cerca, key=lambda p: math.hypot(p[0] - x, p[1] - z))
 
 
 def desde_ficha(id):
@@ -99,16 +111,23 @@ def desde_ficha(id):
     if not ficha:
         raise SystemExit(f"No hay ninguna ficha «{id}» en fichas.json")
     plano = distribuciones.DISTRIBUCIONES[ficha["tipo"]][ficha["dist"]](round(ficha["ancho"] - salas.MUROS, 2))
-    faltan = sorted({m[0] for m in plano.muebles} - set(MUEBLES))
+    muebles, p = MUEBLES.get(ficha["tipo"], {}), plano.puntos
+    faltan = sorted({m[0] for m in plano.muebles} - set(muebles))
     if faltan or ficha["tipo"] not in PROPIO:
         raise SystemExit(f"{id}: falta por modelar: {', '.join(faltan) or 'lo propio del local'}")
     t, mats = Taller(id, ficha["tipo"], ficha["ancho"], ficha["puerta"]), materiales_ficha(ficha)
-    t.cascara(mats["pared"], mats["suelo"], mats["techo"])
+    # Lo más pisado: de la puerta a la caja y de ahí a lo que se mira.
+    puerta = t.W - salas.JAMBA - salas.PUERTA / 2
+    ruta = [(puerta, 0), (puerta, p["pagar"][1] - 0.6), p["pagar"], p["mirar2"], p["mirar1"]] if "gastado" in mats else None
+    t.cascara(mats["pared"], mats["suelo"], mats["techo"], mats.get("gastado"), ruta)
     for nombre, x0, z0, x1, z1, clase in plano.muebles:
-        MUEBLES[nombre](t, mats, ficha, (x0, z0, x1, z1), clase)
-    caja = plano.puntos.get("caja")
-    for nombre, (x, z) in plano.puntos.items():
-        t.punto(nombre, x, z, mira=caja if caja and nombre.startswith(("dependiente", "jugador", "pagar", "cola")) else None)
+        muebles[nombre](t, mats, ficha, (x0, z0, x1, z1), clase)
+    caja = p.get("caja")
+    for nombre, (x, z) in p.items():
+        mira = ante(x, z, plano.muebles) if nombre.startswith("mirar") else None
+        if caja and nombre.startswith(("dependiente", "jugador", "pagar", "cola")):
+            mira = caja
+        t.punto(nombre, x, z, mira=mira)
     PROPIO[ficha["tipo"]](t, mats, ficha)
 
 

@@ -1,0 +1,1 @@
+Tienda de licores de la franja hecha en Blender (#82), el piloto. En antes/, el interior de cajas. hoja_despues: las 4 vistas; la 4 es el objeto unico (el acuario).

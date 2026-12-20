@@ -81,7 +81,7 @@ namespace GTAChiraq.Tests
             }
         }
 
-        static void Save(Camera cam, string path)
+        internal static void Save(Camera cam, string path)
         {
             var screen = new RenderTexture(1280, 720, 24);
             cam.targetTexture = screen;

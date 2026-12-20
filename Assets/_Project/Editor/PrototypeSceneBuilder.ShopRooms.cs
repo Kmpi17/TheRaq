@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEngine;
 
@@ -113,10 +114,11 @@ namespace GTAChiraq.Editor
             public bool climb, cover;
         }
 
+        /// <summary><c>flicker</c>: el material del tubo con mal contacto, que parpadea con la luz; vacío, luz fija.</summary>
         [Serializable]
         public class ShopRoomLamp
         {
-            public string name, color;
+            public string name, color, flicker;
             public float[] position;
             public float range, intensity;
             public bool shadows;
@@ -191,18 +193,22 @@ namespace GTAChiraq.Editor
             ColliderBox(group, "SueloTienda", new Vector3(0f, ShopFloorTop / 2f, d / 2f), new Vector3(w - 0.04f, ShopFloorTop, d - 0.04f)).AddComponent<SolidVisual>();
             ColliderBox(group, "TejadoCollider", new Vector3(0f, h, d / 2f), new Vector3(w, 0.2f, d));
             OpenShopDoor(group, doorX);
+            ShopDoorLink(group, doorX);
 
             var room = new GameObject("Sala_" + data.id).transform;
             room.SetParent(group, false);
             room.localPosition = new Vector3(0f, ShopFloorTop, ShopWallIn);
 
             var materials = data.materials.Select(ShopRoomMat).ToArray();
+            var renderers = new List<MeshRenderer>();
             foreach (var m in data.meshes)
             {
                 var go = new GameObject(m.group == "fijo" ? "Fijo" : "Detalle");
                 go.transform.SetParent(room, false);
                 go.AddComponent<MeshFilter>().sharedMesh = BlenderMesh($"Sala_{data.id}_{m.group}", m.vertices, m.normals, m.uv, m.triangles, m.submeshStarts);
-                go.AddComponent<MeshRenderer>().sharedMaterials = m.materials.Select(i => materials[i]).ToArray();
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = m.materials.Select(i => materials[i]).ToArray();
+                renderers.Add(renderer);
             }
 
             var solids = new GameObject("Colisiones").transform;
@@ -226,6 +232,10 @@ namespace GTAChiraq.Editor
                 light.range = l.range;
                 light.intensity = l.intensity;
                 light.shadows = l.shadows ? LightShadows.Soft : LightShadows.None;
+                if (string.IsNullOrEmpty(l.flicker)) continue;
+                var tube = materials[Array.FindIndex(data.materials, m => m.name == l.flicker)];
+                var lit = renderers.First(r => r.sharedMaterials.Contains(tube));
+                light.gameObject.AddComponent<LightFlicker>().Configure(lit, Array.IndexOf(lit.sharedMaterials, tube));
             }
 
             foreach (var p in data.points)
@@ -247,6 +257,20 @@ namespace GTAChiraq.Editor
             interior.Configure(null, roomCenter, roomSize, post);
             ShopFarSwitch(interior, group, doorX);
             return interior;
+        }
+
+        /// <summary>
+        /// Paso de los NPC por la puerta: con 1,4 m de hueco, la malla de navegación (radio 0,5 m, vóxel de 0,2) se corta en
+        /// el umbral, y este enlace une la acera con la sala.
+        /// </summary>
+        static void ShopDoorLink(Transform group, float doorX)
+        {
+            var link = new GameObject("PasoPuerta").AddComponent<NavMeshLink>();
+            link.transform.SetParent(group, false);
+            link.startPoint = new Vector3(doorX, 0f, -0.9f);
+            link.endPoint = new Vector3(doorX, ShopFloorTop, ShopWallIn + 0.9f);
+            link.width = 0f;
+            link.bidirectional = true;
         }
 
         /// <summary>Lo que se ve de una sala desde lejos, por la puerta; el resto de «Interior» es detalle y se apaga.</summary>

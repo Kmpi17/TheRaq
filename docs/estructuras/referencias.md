@@ -101,3 +101,13 @@ Mirado en Bing, sin descargar nada. Casi todo salió de catálogo o de pisos de 
 
 ## Torre T2: escalera y azotea (2026-12-19, #51)
 Mirado en Bing, sin descargar nada. Se toma: escalera de hormigón con barandilla metálica y grafitis, y azotea de gravilla con caseta de escalera y depósito de agua. De puertas traseras solo salieron vallas para contenedores, que no sirven. Street View, sin mirar.
+
+## Interior de la tienda de licores (2026-12-20, #82)
+Mirado en Bing, sin descargar nada. Muchos resultados eran de catálogo, de tiendas modernas o parecían hechos con IA: no se usan. Street View, sin mirar.
+
+| Referencia | Qué se toma de ella |
+|---|---|
+| Garitas blindadas de tienda (instaladores de varias ciudades de EE. UU.) | Cristal en paños con montantes de aluminio hasta el techo, cajetín de acero en el mostrador y golosinas en el frente, a la altura de la mano. |
+| Tiendas de barrio con el tabaco tras el cristal (Detroit y otras) | Pared entera de paquetes detrás del dependiente y cartones de precio colgados del cristal. |
+| Tiendas de barrio viejas | Suelo ajedrezado verde y hueso, filas largas de tubos en el techo y góndolas repletas. |
+| Neveras de cerveza | Marcos negros, luz blanca por dentro y letrero encima. |

@@ -168,3 +168,9 @@ Luego se traen a `ingame/` las capturas que valgan. Después de tocar código, b
 
 - EditMode `ClothingSectionTests` y PlayMode `ClothesViewPlayTests` (escena vacía, vale en batchmode): ver `Scripts/Shops/README.md`.
 - PlayMode `HudCapturePlayTests.CaptureClothesPanel` (**explícito**, **sin** `-batchmode`): el panel en las tiendas de ropa y de belleza → `ingame/hud/`.
+
+## Salas de tienda de Blender (2026-12-20)
+
+- PlayMode `ShopRoomPlayTests.TodaSala_SeEntraSeLlegaYSeCompra` (escena real, vale en batchmode): en **todas** las salas de Blender que haya en la escena se entra andando, sale el dependiente, un NPC cruza la puerta y llega a donde se paga, se llega a todos los puntos de clientes por la malla y se compra. Una sala nueva entra sola.
+- `ShopRoomPlayTests.CaptureRoom` (**explícito**, vale en batchmode): las 4 capturas de un local → `ingame/tiendas_interiores/<GTACHIRAQ_CAPTURA>/` (PPM). `GTACHIRAQ_LOCAL="id x z"` elige el local, también uno que aún sea de cajas (para el «antes»).
+- **Copia del proyecto con el editor abierto:** si en la copia salen miles de `The referenced script … is missing!` y `NullReferenceException` en los `Update` del jugador, su `Library` se copió a medias: borra `Library` **de la copia** y deja que Unity la rehaga (2026-12-20).

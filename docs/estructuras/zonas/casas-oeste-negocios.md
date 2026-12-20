@@ -16,7 +16,7 @@ Continuación del barrio de casas al otro lado de la vía. Tiene **la misma estr
 5. **Pollo y pescado frito** "CHICKEN & FISH" (42 a 54): rejas, toldo rojo, extractor en el tejado, manchas de grasa y un mural en la pared que da al solar.
 6. **Solar** vallado con malla y maleza (54 a 64).
 7. **Cambio de cheques y móviles** "CHECKS CASHED" (64 a 74), 2 plantas: rejas y cartel verde de "CELL PHONES".
-8. **Tienda de comida y licores** "FOOD & LIQUOR" en la esquina con la avenida (79 a 99): rejas, carteles de ofertas, arcón de hielo en la acera y letrero "GROCERY" hacia la avenida.
+8. **Tienda de comida y licores** "FOOD & LIQUOR" en la esquina con la avenida (79 a 99): rejas, carteles de ofertas, arcón de hielo en la acera y letrero "GROCERY" hacia la avenida. **Dentro (2026-12-20, #82, piloto de las salas de Blender):** paredes crema y suelo ajedrezado verde y hueso, más gastado de la puerta a la caja; dos góndolas bajas de comida, seis neveras de cerveza en la pared del este y, de lado a lado, la jaula de cristal blindado con el dependiente, el licor y el tabaco. Detalles: máquina de lotería, cámaras con su monitor, tele, radio, el **acuario turbio con un solo pez**, un tubo que parpadea junto a la puerta y un garabato mostaza tachado de gris junto a las neveras.
 
 *Decidido (2026-12-18, #64); la fachada está hecha (#80) pero no sale hasta tener su sala:* la tienda de ropa **CITY FASHIONS** (x 58–74) sustituye al solar (6) y al cambio de cheques (7); entre ella y el pollo queda un pasillo de 4 m con maleza (54–58), donde pasan a parar los de Dunmore. Por dentro (#65): cinco secciones por prenda, con camisetas al fondo, vaqueros y zapatillas en las paredes de los lados, abrigos en el centro, caja junto a la puerta y probador.
 

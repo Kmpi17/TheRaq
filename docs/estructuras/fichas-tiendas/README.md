@@ -1,6 +1,6 @@
 # Fichas de los locales de tienda
 
-Qué hace distinto a cada uno de los 29 locales con interior (28 de hoy y CITY FASHIONS), antes de modelarlos en Blender (épica #75). **Propuesta de Claude (2026-12-18), pendiente del OK del usuario; sin construir.**
+Qué hace distinto a cada uno de los 29 locales con interior (28 de hoy y CITY FASHIONS), antes de modelarlos en Blender (épica #75). **Propuestas por Claude (2026-12-18) y aprobadas por el usuario (2026-12-20).** Construida: `licores_franja` (#82); las demás, con sus historias.
 
 El carácter de cada tipo ya está decidido (#58 a #66); la ficha solo dice en qué se distingue un local de otro.
 
