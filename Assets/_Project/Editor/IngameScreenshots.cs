@@ -184,7 +184,7 @@ namespace GTAChiraq.Editor
             ("7_nieve_noche", 23f, 0f, 1f),
         };
 
-        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Append("armas").Append("ropa").Distinct();
+        public static IEnumerable<string> Elements => Views.Select(v => v.element).Append("trap").Append("armas").Append("ropa").Append("bajos").Distinct();
 
         // "ropa" (2026-12-17): el jugador en su sitio de las capturas de "personaje", vestido con cada conjunto, de frente,
         // de tres cuartos y de espaldas. Para ver las prendas del catálogo nuevo (docs/npcs/catalogo_ropa.md).
@@ -214,14 +214,26 @@ namespace GTAChiraq.Editor
                 }
         }
 
-        /// <summary>Viste al jugador con el conjunto de la vista (null: el de inicio). Solo para el elemento "ropa".</summary>
+        // "bajos" (2026-12-20): cada pantalón con cada calzado, de cerca, para ver cómo cae el bajo sobre el pie.
+        static readonly string[] HemPants = { "vaqueros_claros", "pitillo_lavado", "pitillo_roto", "pantalon_caqui", "cargo_camuflaje", "chandal_gris" };
+        static readonly string[] HemShoes = { "zapatillas_blancas", "altas_rojas", "botas_trigo", "botas_sin_atar" };
+
+        static IEnumerable<(string name, Vector3 from, Vector3 to)> HemViews()
+        {
+            var feet = OutfitPlayer + new Vector3(0f, -0.75f, 0f);
+            foreach (var pants in HemPants)
+                foreach (var shoes in HemShoes)
+                    yield return ($"{pants}+{shoes}", feet + Quaternion.Euler(0f, 50f, 0f) * new Vector3(0f, 0.3f, 0.95f), feet);
+        }
+
+        /// <summary>Viste al jugador con el conjunto de la vista (null: el de inicio). Para los elementos "ropa" y "bajos".</summary>
         static void DressFor(string element, string view)
         {
-            if (element != "ropa") return;
+            if (element != "ropa" && element != "bajos") return;
             var outfit = Object.FindObjectsByType<PlayerOutfit>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
                 .FirstOrDefault(o => !o.GetComponent<NpcBrain>());
             if (!outfit) return;
-            var ids = OutfitLooks.First(l => view.StartsWith(l.name)).ids;
+            var ids = element == "bajos" ? ("camiseta_blanca+" + view).Split('+') : OutfitLooks.First(l => view.StartsWith(l.name)).ids;
             if (ids == null) outfit.PreviewInEditor();
             else outfit.Wear(ids);
         }
@@ -299,6 +311,11 @@ namespace GTAChiraq.Editor
             if (element == "ropa")
             {
                 foreach (var v in OutfitViews()) yield return v;
+                yield break;
+            }
+            if (element == "bajos")
+            {
+                foreach (var v in HemViews()) yield return v;
                 yield break;
             }
             if (element != "trap")
@@ -394,6 +411,7 @@ namespace GTAChiraq.Editor
             camera.fieldOfView = 60f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
+            camera.useOcclusionCulling = false; // solo hay datos de dentro de las tiendas (ShopCulling)
             camera.enabled = false;
 
             var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };

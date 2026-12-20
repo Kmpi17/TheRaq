@@ -134,15 +134,69 @@ def undershirt(arm, pants, prefix, mat):
 LEG_Z = [0.02, 0.12, 0.30, 0.38, 0.46, 0.56, 0.66, 0.78]
 LEG_Y = [0.000, 0.006, 0.014, 0.010, -0.002, -0.008, -0.008, 0.000]
 
-def pants_point(i, th, side, table, spec):
+# El bajo y el calzado (2026-12-20). Todo pantalón tiene que valer con todo calzado, así que la pernera se apoya en el
+# contorno de los cuatro: termina donde descansa sobre el empeine y nunca se mete en ellos.
+SHOE_SPECS = {
+    "Sneakers": {},
+    "HighTops": dict(collar=0.185, toe=0.112, sole=0.045, width=1.02, pad=0.010),
+    "Boots": dict(collar=0.205, toe=0.118, sole=0.050, width=1.06, pad=0.006),
+    "BootsOpen": dict(collar=0.200, toe=0.118, sole=0.050, width=1.06, pad=0.012),
+}
+HEM_TOP = 0.30        # por encima, la pernera no nota el calzado
+HEM_STACK = (0.7, -0.6, 1.0, -0.5, 0.3)   # cuánto sale o se mete cada anillo de abajo
+HEM_GAP = 0.008       # holgura de la tela sobre el calzado
+_shoe_trees = {}
+
+def leg_axis(z, th, side):
+    """Centro de la pernera a esa altura y dirección en la que crece su radio."""
+    return (Vector((side * 0.108, lerp_table(z, LEG_Z, LEG_Y), z)), Vector((math.sin(th), -0.97 * math.cos(th), 0.0)))
+
+def shoe_reach(z, th, side):
+    """Radio de pernera hasta donde llega, a esa altura y ángulo, el calzado que más abulta (0 si no hay)."""
+    if side not in _shoe_trees:
+        trees = []
+        for spec in SHOE_SPECS.values():
+            for ob in build_shoe_spec(side, **spec):
+                trees.append(BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons]))
+                bpy.data.objects.remove(ob, do_unlink=True)
+        _shoe_trees[side] = trees
+    o, d = leg_axis(z, th, side)
+    far, reach = 0.35, 0.0
+    for tree in _shoe_trees[side]:
+        hit = tree.ray_cast(o + d * far, -d, far * d.length)
+        if hit[0] is not None:
+            reach = max(reach, far - hit[3] / d.length)
+    return reach
+
+def hem_line(side, radius, spec, n=48):
+    """Altura del bajo por ángulo: cae hasta la de reposo (hem: delante, lados, detrás) o hasta donde toca el calzado."""
+    front, flank, back = spec.get("hem", (0.10, 0.055, 0.032))
+    room = radius * spec.get("flare", 1.12)
+    zs = []
+    for j in range(n):
+        c = math.cos(2 * math.pi * j / n)
+        z = flank + (front - flank) * max(c, 0) ** 1.5 + (back - flank) * max(-c, 0)
+        while z < 0.20 and shoe_reach(z, 2 * math.pi * j / n, side) + HEM_GAP > room:
+            z += 0.003
+        zs.append(z)
+    for _ in range(3):                                 # suave, pero sin bajar de donde toca
+        zs = [max(zs[j], (zs[j - 1] + 2 * zs[j] + zs[(j + 1) % n]) / 4) for j in range(n)]
+    return lambda th: float(np.interp((th / (2 * math.pi) * n) % n, range(n + 1), zs + zs[:1]))
+
+def pants_point(i, th, side, table, spec, hem):
     z, off, r = table[i]
+    if z < HEM_TOP:                                    # los anillos de abajo se reparten entre la espinilla y el bajo
+        low = hem(th)
+        z = low + (z - table[0][0]) / (HEM_TOP - table[0][0]) * (HEM_TOP - low)
     s, c = math.sin(th), math.cos(th)
     front, back = max(c, 0), max(-c, 0)
     k = 1.0 + cloth_folds(th, z, 0.75, 0.15, spec.get("ft", 0.010), spec.get("fb", 0.045), spec.get("seed", 20) + side) \
         * clamp01((0.70 - z) / 0.06)
     st = spec.get("stack", 0.035)
-    if st:                                             # amontonado sobre la zapatilla
-        k += st * math.sin(z * 2 * math.pi / 0.045 + 1.5 * math.sin(2 * th)) * max(0.0, (0.22 - z) / 0.20)
+    if i < len(HEM_STACK):                             # amontonado: un anillo sale y el siguiente se mete
+        k += st * HEM_STACK[i] * (1 + 0.35 * math.sin(2 * th + i))
+    if i < len(spec.get("cuff", ())):                  # puño elástico y tela embolsada encima
+        k += spec["cuff"][i]
     k += 0.070 * g1(z, 0.465, 0.035) * front ** 2                                                  # rótula
     k -= 0.090 * g1(z, 0.455, 0.030) * back ** 1.5                                                 # corva
     k += 0.030 * (g1(z, 0.505, 0.014) + g1(z, 0.405, 0.014)) * back                                # pliegues de la corva
@@ -153,10 +207,9 @@ def pants_point(i, th, side, table, spec):
     rr = r * k
     inner = max(-s * side, 0.0)
     rr *= 1.0 - spec.get("inner", 0.24) * inner ** 1.5 * clamp01((0.72 - z) / 0.25)
-    zz = z
-    if i == 0:
-        zz = z + spec.get("hem_front", 0.040) * front ** 2 - 0.005 * back
-    return (side * (off + 0.006) + rr * s, -rr * c * 0.97 + lerp_table(z, LEG_Z, LEG_Y), zz)
+    if z < HEM_TOP:
+        rr = max(rr, shoe_reach(z, th, side) + HEM_GAP)
+    return (side * (off + 0.006) + rr * s, -rr * c * 0.97 + lerp_table(z, LEG_Z, LEG_Y), z)
 
 def pants_table(bottom, knee, thigh):
     """Pernera por alturas: radio abajo, en la rodilla y en el muslo (arriba, bajo la prenda de arriba, se estrecha). Más
@@ -171,12 +224,13 @@ def make_pants(arm, name, mat, table, spec):
     legs = []
     for x in (1, -1):
         ths = front_angles(18, 1.0)
-        rows = [[pants_point(i, th, x, table, spec) for th in ths[:-1]] for i in range(len(table))]
+        hem = hem_line(x, table[0][2], spec)
+        rows = [[pants_point(i, th, x, table, spec, hem) for th in ths[:-1]] for i in range(len(table))]
         us = [(th + math.pi) / (2 * math.pi) for th in ths]
         vs = [(z - table[0][0]) / (table[-1][0] - table[0][0]) for z, _, _ in table]
         o = surface("Pernera" + ("Izq" if x > 0 else "Der"), rows, us, vs)
         give(o, mat)
-        skin_leg(o, arm, hem_front=0.45)
+        skin_leg(o, arm, hem_follow=spec.get("follow", 0.75))
         legs.append(o)
     return join(name, legs)
 
@@ -192,6 +246,7 @@ def build_shoe_spec(side, collar=0.132, toe=0.112, sole=0.043, width=1.0, pad=0.
     so = surface("Suela", sole_rows, us, [0.0, 0.15, 0.5, 0.85, 1.0], cap_start=(side * 0.1, SHOE_YC, 0.0), smooth=False)
     rows = []
     ts = [0.0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1.0]
+    ankle = min(collar, 0.135)                         # hasta aquí, el empeine; por encima, la caña sube recta
     for t in ts:
         row = []
         for th in ths[:-1]:
@@ -201,16 +256,20 @@ def build_shoe_spec(side, collar=0.132, toe=0.112, sole=0.043, width=1.0, pad=0.
             rad = 0.046 + pad
             cx = side * 0.1 + rad * s
             cy = 0.000 - (0.060 + pad) * max(c, 0) + (0.050 + pad) * min(c, 0)
-            cz = collar + 0.010 * max(-c, 0) - 0.012 * max(c, 0)
+            cz = ankle + 0.010 * max(-c, 0) - 0.012 * max(c, 0)
             front = max(c, 0) ** 2
             px = x0 * 0.92 + cx * 0.08
             py = y0 * (0.92 - 0.27 * front) + cy * (0.08 + 0.27 * front)
-            low = min(collar, 0.132)
-            pz = (low + (collar - low) * 0.3) * (1 - front) + toe * front
+            pz = ankle * (1 - front) + toe * front
             a, b, d = (1 - t) ** 2, 2 * t * (1 - t), t ** 2
             row.append((a * x0 + b * px + d * cx, a * y0 + b * py + d * cy, a * z0 + b * pz + d * cz))
         rows.append(row)
-    up = surface("Zapatilla", rows, us, ts)
+    vs = ts
+    if collar > ankle:                                 # caña de la bota o de la zapatilla alta
+        vs = [t * 0.74 for t in ts] + [0.88, 1.0]
+        for f in (0.5, 1.0):
+            rows.append([(x, y, z + (collar - ankle) * f) for x, y, z in rows[len(ts) - 1]])
+    up = surface("Zapatilla", rows, us, vs)
     return so, up
 
 def make_shoes(arm, name, upper_mat, sole_mat, **kw):
@@ -706,11 +765,11 @@ def tex_brim_sticker(name):
     return to_image(name, rgb)
 
 def build_tongue(side):
-    """Lengüeta de la bota sin atar: sale de la boca, sube y cae hacia delante."""
-    pts = [(0.178, -0.060), (0.203, -0.072), (0.218, -0.092), (0.220, -0.112)]       # (z, y) del centro
+    """Lengüeta de la bota sin atar: sale del empeine por delante del bajo del pantalón, sube y cae hacia delante."""
+    pts = [(0.102, -0.120), (0.124, -0.124), (0.142, -0.132), (0.150, -0.144)]       # (z, y) del centro
     rows = []
     for i, (z, y) in enumerate(pts):
-        w = 0.034 - 0.002 * i
+        w = 0.036 - 0.003 * i
         rows.append([(side * 0.1 + w * math.sin(a), y - 0.006 * math.cos(a), z) for a in
                      [-math.pi + 2 * math.pi * j / 8 for j in range(8)]])
     us = [j / 8 for j in range(9)]
@@ -720,7 +779,7 @@ def make_open_boots(arm, upper_mat, sole_mat):
     """Botas de trabajo color trigo sin atar: la caña algo más abierta y la lengüeta fuera."""
     parts = []
     for x in (1, -1):
-        so, up = build_shoe_spec(x, collar=0.200, toe=0.118, sole=0.050, width=1.06, pad=0.012)
+        so, up = build_shoe_spec(x, **SHOE_SPECS["BootsOpen"])
         tg = build_tongue(x)
         give(up, upper_mat); give(so, sole_mat); give(tg, upper_mat)
         parts += [up, so, tg]
@@ -938,16 +997,18 @@ def build_wardrobe(arm, pants_proxy, mats):
                                                              (1.545, 0.006, 0.088, 0.083)])])
 
     # Abajo.
-    out.append(make_pants(arm, "Ropa_Sweatpants", m["Chandal"], pants_table(0.060, 0.098, 0.112),
-                          {"stack": 0.0, "fb": 0.030, "hem_front": 0.0, "inner": 0.15, "seed": 21}))
+    out.append(make_pants(arm, "Ropa_Sweatpants", m["Chandal"], pants_table(0.074, 0.098, 0.112),
+                          {"stack": 0.0, "fb": 0.010, "inner": 0.08, "seed": 21, "hem": (0.122, 0.122, 0.125), "flare": 1.32,
+                           "cuff": (-0.02, 0.0, 0.16, 0.10), "follow": 0.9}))
     out.append(make_pants(arm, "Ropa_Khakis", m["Caqui"], pants_table(0.112, 0.112, 0.118),
-                          {"stack": 0.015, "fb": 0.030, "pocket": 0.12, "seed": 22}))
+                          {"stack": 0.030, "fb": 0.030, "pocket": 0.12, "seed": 22}))
     out.append(make_pants(arm, "Ropa_SkinnyJeans", m["Pitillo"], pants_table(0.080, 0.074, 0.090),
-                          {"stack": 0.060, "fb": 0.015, "hem_front": 0.010, "inner": 0.10, "seed": 23}))
+                          {"stack": 0.085, "fb": 0.015, "inner": 0.10, "seed": 23, "hem": (0.120, 0.112, 0.112), "flare": 1.20,
+                           "follow": 0.85}))
 
     # Pies.
-    out.append(make_shoes(arm, "Ropa_Boots", m["Bota"], m["SuelaBota"], collar=0.205, toe=0.118, sole=0.050, width=1.06, pad=0.006))
-    out.append(make_shoes(arm, "Ropa_HighTops", m["ZapatillaAlta"], mats["sole"], collar=0.185, toe=0.112, sole=0.045, width=1.02, pad=0.010))
+    out.append(make_shoes(arm, "Ropa_Boots", m["Bota"], m["SuelaBota"], **SHOE_SPECS["Boots"]))
+    out.append(make_shoes(arm, "Ropa_HighTops", m["ZapatillaAlta"], mats["sole"], **SHOE_SPECS["HighTops"]))
 
     # Cabeza.
     beanie = [head_shell("Gorro", 1.700, 0.018, 0.014, slouch=0.010), head_ring("Vuelta", [1.696, 1.712, 1.738], 0.025)]
@@ -989,7 +1050,7 @@ def build_wardrobe(arm, pants_proxy, mats):
     give(bpy.data.objects["Ropa_LeatherJacket_Cuello"], m["PuntoNegro"])
     # Cargo de camuflaje: recto y holgado, bolsillos de fuelle que abultan en el muslo, algo amontonado.
     out.append(make_pants(arm, "Ropa_CamoCargo", m["Camuflaje"], pants_table(0.106, 0.106, 0.118),
-                          {"stack": 0.022, "fb": 0.040, "pocket": 0.16, "seed": 24}))
+                          {"stack": 0.045, "fb": 0.040, "pocket": 0.16, "seed": 24}))
     # Pasamontañas (incursiones y atracos).
     out.append(make_balaclava(arm, m["Pasamontanas"]))
     # Camiseta estampada: la XL de inicio con el estampado (misma malla, otra construcción pintada).

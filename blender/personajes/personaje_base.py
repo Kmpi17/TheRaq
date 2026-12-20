@@ -11,6 +11,7 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 RNG = np.random.default_rng(7)
 TEX = 256
@@ -822,9 +823,10 @@ def smooth01(x):
     x = min(1.0, max(0.0, x))
     return x * x * (3 - 2 * x)
 
-def skin_leg(ob, arm, hem_front=0.0):
+def skin_leg(ob, arm, hem_follow=0.0):
     """Pesos de una pierna o pernera (2026-12-14): arriba, pelvis y muslo por distancia; la rodilla dobla en ±6,5 cm con la
-    rótula en medio, y de ahí al bajo todo es espinilla. hem_front: cuánto sigue al pie el bajo por delante (el empeine)."""
+    rótula en medio, y de ahí al bajo todo es espinilla. hem_follow: cuánto sigue al pie el bajo, que
+    descansa en el calzado (si fuera solo con la espinilla, el zapato lo atravesaría al doblar el tobillo)."""
     s = ob.name[-3:]
     skin(ob, arm, ["Cuerpo", "Cadera" + s], {"Cuerpo": 0.6}, side=s, power=2.5)
     out = []
@@ -836,7 +838,7 @@ def skin_leg(ob, arm, hem_front=0.0):
             out.append(mix({"Rotula" + s: 1.0}, own, smooth01(t)))
         else:
             ws = mix({"Rotula" + s: 1.0}, {"Rodilla" + s: 1.0}, smooth01(-t))
-            f = hem_front * smooth01((0.14 - v.co.z) / 0.12) * smooth01(-v.co.y / 0.08)
+            f = hem_follow * smooth01((0.25 - v.co.z) / 0.12)
             out.append(mix(ws, {"Tobillo" + s: 1.0}, f) if f > 0 else ws)
     set_weights(ob, out)
 
@@ -971,7 +973,7 @@ def build_outfit(arm, mats):
     skin_torso(tee, arm)
     skin_arm(sleeves, arm, 0.0)
 
-    jeans = make_pants(arm, "Ropa_Jeans", mats["denim"], pants_table(0.116, 0.101, 0.112), {})
+    jeans = make_pants(arm, "Ropa_Jeans", mats["denim"], pants_table(0.116, 0.101, 0.112), {"stack": 0.050})
 
     # Integración con las animaciones: la tela sigue a lo que tiene debajo. El faldón de la camiseta toma los pesos de
     # los vaqueros (sube con el muslo al correr o agacharse y no lo deja asomar); el hombro de la camiseta se reparte

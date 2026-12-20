@@ -20,7 +20,7 @@ Primera tanda, en `blender/personajes/vestuario.py` (bloque «piezas de calidad�
 - Capturas en el juego: `ingame/ropa/` (elemento `ropa` de `IngameScreenshots`: el jugador con cada conjunto, de frente, tres cuartos y espaldas). Renders de Blender en `blender/personajes/capturas/v06_piezas_de_calidad/`.
 - **Referencias visuales:** la búsqueda en Google se cortó (2026-12-17); esta tanda sale de la investigación de [ropa_epoca.md](ropa_epoca.md). Si el usuario trae fotos, se ajustan.
 
-**Bug pendiente (2026-12-17, el usuario lo probó en Unity):** la ropa nueva «aparentemente bien», salvo que **el bajo de algunos pantalones con las zapatillas queda raro** (el pantalón se mete o choca con la zapatilla). Revisar cada pantalón (vaqueros, pitillo, pitillo roto, cargo, camuflaje, chándal) con cada calzado (zapatillas, altas, botas, botas sin atar) de pie, andando y agachado, y arreglar el bajo (que caiga por encima de la zapatilla o se recoja sobre ella).
+**Arreglado (2026-12-20):** el bajo de los pantalones con cada calzado (fallo que vio el usuario el 2026-12-17). La pernera se apoya ahora en el calzado; ver *Bajos y calzado* en `blender/personajes/README.md`. Referencias: búsqueda de vaqueros amontonados con botas trigo y zapatillas altas (el ancho tapa el talón; el pitillo acaba encima de la bota).
 
 **Siguiente tanda** (por prioridad): fundas de oro. Y quitar las variantes que solo cambian de color cuando haya bastantes piezas.
 

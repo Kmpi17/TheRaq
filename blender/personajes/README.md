@@ -34,6 +34,14 @@ Queja del usuario: las animaciones de piernas se veían fatal. El pantalón era 
 - **Huesos auxiliares** (`Rotula*`, `Punta*`): no están en los clips, los mueve `BodyHelpers` en el juego. La rótula gira la mitad que la rodilla, así que el pantalón no se aplasta al agacharse. La punta dobla el pie por la bola (`TOE_Y`, `skin_foot`).
 - **Regla:** un pantalón nuevo lleva `skin_leg` y anillos en la rodilla (z 0,39–0,53), y el calzado, `skin_foot`. Nunca pesos por distancia a lo largo de toda la pierna.
 
+## Bajos y calzado (2026-12-20)
+Fallo que vio el usuario: el empeine atravesaba el pantalón, en los pitillos asomaba el talón y el puño del chándal quedaba como una tira sobre la zapatilla. La pernera se hacía sin saber nada del calzado.
+- **El bajo se apoya en el calzado** (`vestuario.py`): `shoe_reach` mide hasta dónde llega el que más abulta de los cuatro (`SHOE_SPECS`), `hem_line` baja el bajo hasta donde descansa en cada ángulo y `pants_point` no deja que la tela se meta dentro.
+- **Cada corte, a su manera** (`hem`: altura delante, a los lados y detrás; `flare`: cuánto se puede abrir): vaquero, caqui y cargo se rompen sobre el empeine y tapan el talón; el pitillo se amontona en el tobillo, encima del calzado (`HEM_STACK`); el chándal cierra con el puño (`cuff`).
+- **Pesos:** el bajo sigue al pie (`hem_follow` en `skin_leg`), porque descansa en él.
+- **Calzado alto:** el empeine acaba en el tobillo (0,135 m) y la caña sube recta, para caber en cualquier pernera. La lengüeta de la bota sin atar sale por delante del bajo.
+- **Regla:** un calzado nuevo va en `SHOE_SPECS` y un pantalón nuevo, con `make_pants`; después se pasa `prueba_bajos.py` (renders de cada combinación de pie, andando y agachado, y cuántas caras se cruzan) y se mira el elemento `bajos` de las capturas del juego.
+
 ## Tronco y brazos (2026-12-14)
 Petición del usuario: lo mismo que en las piernas, arriba. Antes y después en `ingame/animaciones/v23_tronco_y_brazos/`.
 - **Forma:** el tronco (`TEE_T*`) tiene pecho y cintura; antes era un barril casi tan hondo como ancho. Las mangas llevan punta de codo, pliegue y rollos de tela (`elbow_shape`) y anillos en el codo.
