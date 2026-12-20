@@ -3,6 +3,9 @@
 ## Historia y misiones (anunciado por el usuario el 2026-12-19, sin planificar)
 Habrá un mapa de planificación para la historia y las misiones. Ya le toca: la visita a la cárcel donde Avon te dice que te quedes la torre T2 (#70) y lo que haga Avon después. Cárcel inventada, sin nombre real. El **principio** de la historia (quién eres, la escena inicial y el primer encargo, que hace de tutorial) se decide antes, en el mapa [explicar las mecánicas dentro del juego](https://github.com/Kmpi17/TheRaq/issues/98); el resto parte de lo que salga ahí.
 
+## Territorios de las bandas más grandes (pedido el 2026-12-20, sin planificar)
+El usuario quiere zonas más grandes en vez de pequeñas y repartidas. Reparto de hoy en [facciones.md](../npcs/facciones.md). Al decidirlo, elegir también de qué banda es el que conducía el coche que mató a la madre de Kai ([#100](https://github.com/Kmpi17/TheRaq/issues/100)).
+
 ## Plan por fases (pedido el 2026-12-03)
 Una fase cada vez; al acabar, informe y **esperar el OK del usuario** antes de la siguiente (ver `CLAUDE.md`, *Planes por fases*). Petición entera en [peticiones/2026-12.md](peticiones/2026-12.md).
 1. ~~Animaciones e interacciones: puertas de las trap houses con bisagras, puertas de coche, subir, bajar y forzar.~~ Hecha (2026-12-03 a 06), pendiente del OK del usuario.
