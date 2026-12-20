@@ -60,3 +60,6 @@ desktop.ini
 
 # Copias de seguridad de Blender
 *.blend1
+
+# Configuración local de Maestro (cambia en cada sesión)
+/.mcp.json
