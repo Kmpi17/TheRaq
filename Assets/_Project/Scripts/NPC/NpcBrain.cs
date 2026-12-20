@@ -109,9 +109,7 @@ namespace GTAChiraq
             }
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
-            audioSource.spatialBlend = 1f;
-            audioSource.minDistance = 4f;
-            audioSource.maxDistance = 90f;
+            SpatialSound.Apply(audioSource, 6f, 120f);
             shotClip ??= ProceduralSfx.Gunshot();
             punchClip ??= ProceduralSfx.Punch();
             if (muzzle)

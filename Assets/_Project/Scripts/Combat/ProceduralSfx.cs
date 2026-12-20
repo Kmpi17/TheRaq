@@ -72,6 +72,23 @@ namespace GTAChiraq
             return clip;
         }
 
+        /// <summary>
+        /// Como <see cref="Make"/>, pasado por un filtro de graves (<paramref name="cut"/>, 0–1) que da dos vueltas al
+        /// bucle: la segunda empieza con el estado del final, así que empalma sin chasquido.
+        /// </summary>
+        static AudioClip MakeLoop(string name, float seconds, int seed, float cut, Func<float, float, float> sample)
+        {
+            var clip = Make(name, seconds, seed, sample);
+            var data = new float[clip.samples];
+            clip.GetData(data, 0);
+            var filtered = new float[data.Length];
+            float low = 0f;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < data.Length; i++) filtered[i] = low += (data[i] - low) * cut;
+            clip.SetData(filtered, 0);
+            return clip;
+        }
+
         /// <summary>Variantes de cada paso (para que no suenen todos iguales).</summary>
         public const int StepVariants = 3;
         static readonly System.Collections.Generic.Dictionary<int, AudioClip> steps = new();
@@ -143,13 +160,26 @@ namespace GTAChiraq
             weaponId ??= ItemCatalog.Pistol;
             if (gunshots.TryGetValue(weaponId, out var clip) && clip) return clip;
             var s = GunshotSound.For(weaponId);
+            float low = 0f;
             clip = Make("Disparo_" + weaponId, s.Length, s.Seed, (t, n) =>
-                n * Mathf.Exp(-t * s.NoiseDecay) * s.Noise
-                + Mathf.Sin(t * 2f * Mathf.PI * s.Body * (1f + 0.6f * Mathf.Exp(-t * 40f))) * Mathf.Exp(-t * s.BodyDecay) * s.BodyGain
-                + (s.Tail > 0f ? n * Mathf.Exp(-t * 4f) * s.Tail * Mathf.Clamp01(t * 20f) : 0f)); // eco de la calle
+            {
+                low += (n - low) * 0.14f; // ruido grave: la onda que rebota en las fachadas
+                float snap = n * Mathf.Exp(-t * 320f) * 0.9f;
+                float blast = n * Mathf.Exp(-t * s.NoiseDecay) * s.Noise;
+                // Golpe grave que cae de tono deprisa hasta Body (la fase es la integral de la frecuencia).
+                float phase = s.Body * (t + 2.2f * (1f - Mathf.Exp(-t * 35f)) / 35f);
+                float thump = Mathf.Sin(2f * Mathf.PI * phase) * Mathf.Exp(-t * s.BodyDecay) * s.BodyGain * 1.5f;
+                float echo = Mathf.Exp(-t * 6f) + Slap(t, 0.09f) * 0.8f + Slap(t, 0.19f) * 0.5f;
+                float tail = low * echo * Mathf.Clamp01(t * 30f) * s.Tail * 9f;
+                // Saturado: más cuerpo con el mismo pico, y los graves se notan también en altavoces pequeños.
+                return (float)Math.Tanh((snap + blast + thump + tail) * 1.7f) * 0.95f * Mathf.Clamp01((s.Length - t) * 12f);
+            });
             gunshots[weaponId] = clip;
             return clip;
         }
+
+        /// <summary>Un rebote del disparo que llega a los <paramref name="at"/> segundos.</summary>
+        static float Slap(float t, float at) => t < at ? 0f : Mathf.Exp(-(t - at) * 14f);
 
         /// <summary>El disparo con silenciador: un golpe seco y apagado, sin estampido ni eco (2026-12-06).</summary>
         public static AudioClip GunshotFor(string weaponId, bool suppressed)
@@ -205,18 +235,31 @@ namespace GTAChiraq
         // Los bucles duran 1 s y todas sus frecuencias son números enteros de Hz, para que empalmen sin chasquido.
 
         /// <summary>
-        /// Motor de gasolina en bucle: una base grave de 40 Hz con sus armónicos y pulsos de explosión. El coche sube el tono
-        /// con <c>AudioSource.pitch</c> según el régimen.
+        /// Motor V8 en bucle: 80 explosiones por segundo, cada una un golpe de escape que resuena y se apaga, con los ocho
+        /// cilindros desiguales (el gorgoteo). Filtrado para que suene grave y no a zumbido. El coche sube el tono con
+        /// <c>AudioSource.pitch</c> según el régimen.
         /// </summary>
-        public static AudioClip EngineLoop() => Make("Motor", 1f, 8, (t, n) =>
+        public static AudioClip EngineLoop()
         {
-            float w = 2f * Mathf.PI * t;
-            float firing = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(w * 80f), 6f);      // pulsos (V8 a ralentí)
-            float body = Mathf.Sin(w * 40f) * 0.6f + Mathf.Sin(w * 80f) * 0.35f + Mathf.Sin(w * 120f) * 0.2f
-                         + Mathf.Sign(Mathf.Sin(w * 160f)) * 0.06f;
-            float wobble = 1f + 0.15f * Mathf.Sin(w * 7f);
-            return (body * wobble + firing * 0.5f) * 0.32f;
-        });
+            const int firings = 80;
+            float[] cylinder = { 1f, 0.72f, 0.9f, 0.6f, 0.97f, 0.8f, 0.66f, 0.86f };
+            float[] late = { 0f, 0.08f, -0.04f, 0.1f, 0.02f, -0.06f, 0.07f, -0.02f };
+            return MakeLoop("Motor", 1f, 8, 0.3f, (t, n) =>
+            {
+                float x = 0f;
+                int current = Mathf.FloorToInt(t * firings);
+                for (int k = current - 4; k <= current + 1; k++)
+                {
+                    int c = (k + 8) % 8;
+                    float u = t - (k + late[c]) / firings;
+                    if (u < 0f) continue;
+                    x += cylinder[c] * (Mathf.Sin(2f * Mathf.PI * 62f * u) * Mathf.Exp(-u * 55f)
+                                        + Mathf.Sin(2f * Mathf.PI * 170f * u) * Mathf.Exp(-u * 110f) * 0.55f
+                                        + n * Mathf.Exp(-u * 190f) * 0.5f);
+                }
+                return (float)Math.Tanh(x * 1.1f) * 0.62f;
+            });
+        }
 
         /// <summary>Chirrido de ruedas en bucle: dos tonos agudos que tiemblan, con algo de ruido.</summary>
         public static AudioClip SkidLoop() => Make("Derrape", 1f, 9, (t, n) =>
@@ -226,16 +269,46 @@ namespace GTAChiraq
             return (Mathf.Sin(w * 1180f + Mathf.Sin(w * 13f) * 3f) * 0.5f + Mathf.Sin(w * 1630f + wob * 400f) * 0.3f + n * 0.25f) * 0.35f;
         });
 
-        /// <summary>Choque de coche: golpe sordo, chapa que tiembla y cristales.</summary>
-        public static AudioClip Crash() => Make("Choque", 0.9f, 10, (t, n) =>
+        /// <summary>Variantes de cada choque.</summary>
+        public const int CrashVariants = 3;
+        static readonly AudioClip[] crashes = new AudioClip[CrashVariants * 2];
+
+        /// <summary>
+        /// Choque de coche, generado una vez por variante. Fuerte (<paramref name="hard"/>): golpe grave, chapa que se
+        /// arruga a tirones y cristales que caen. Flojo: un toque sordo de parachoques.
+        /// </summary>
+        public static AudioClip Crash(bool hard, int variant)
         {
-            float w = 2f * Mathf.PI * t;
-            float thump = Mathf.Sin(w * 55f) * Mathf.Exp(-t * 14f);
-            float crunch = n * Mathf.Exp(-t * 9f) * 0.8f;
-            float metal = (Mathf.Sin(w * 430f) + Mathf.Sin(w * 1170f) * 0.6f + Mathf.Sin(w * 2210f) * 0.4f) * Mathf.Exp(-t * 6f) * 0.3f;
-            float glass = t > 0.05f && n > 0.93f ? n * Mathf.Exp(-(t - 0.05f) * 5f) * 0.6f : 0f;
-            return (thump + crunch + metal + glass) * 0.7f;
-        });
+            variant = Mathf.Abs(variant) % CrashVariants;
+            int key = variant + (hard ? CrashVariants : 0);
+            if (crashes[key]) return crashes[key];
+            float tune = 1f + (variant - 1) * 0.09f, low = 0f, mid = 0f;
+            if (!hard)
+                return crashes[key] = Make("Toque_" + variant, 0.4f, 60 + variant, (t, n) =>
+                {
+                    low += (n - low) * 0.2f;
+                    float thump = Mathf.Sin(2f * Mathf.PI * tune * (70f * t + 60f * (1f - Mathf.Exp(-t * 40f)) / 40f)) * Mathf.Exp(-t * 20f);
+                    return (float)Math.Tanh(thump * 0.8f + low * Mathf.Exp(-t * 24f) * 1.3f) * 0.6f * Mathf.Clamp01((0.4f - t) * 20f);
+                });
+            float[] folds = { 0f, 0.045f + 0.01f * variant, 0.12f, 0.2f + 0.02f * variant, 0.33f };
+            float[] force = { 1f, 0.75f, 0.55f, 0.4f, 0.22f };
+            return crashes[key] = Make("Choque_" + variant, 1.3f, 70 + variant, (t, n) =>
+            {
+                low += (n - low) * 0.1f;
+                mid += (n - mid) * 0.45f;
+                float w = 2f * Mathf.PI * tune * t;
+                float thump = Mathf.Sin(2f * Mathf.PI * tune * (46f * t + 90f * (1f - Mathf.Exp(-t * 28f)) / 28f)) * Mathf.Exp(-t * 9f) * 1.3f;
+                float crunch = 0f;
+                for (int i = 0; i < folds.Length; i++)
+                    if (t >= folds[i]) crunch += Mathf.Exp(-(t - folds[i]) * 26f) * force[i];
+                // Chapa: modos sin relación armónica y que se apagan pronto, para que no suene a campana.
+                float sheet = (Mathf.Sin(w * 223f) + Mathf.Sin(w * 387f) * 0.7f + Mathf.Sin(w * 641f) * 0.5f + Mathf.Sin(w * 1093f) * 0.3f)
+                              * Mathf.Exp(-t * 13f) * 0.3f;
+                float glass = t > 0.08f && Mathf.Abs(n) > 0.965f ? n * Mathf.Exp(-(t - 0.08f) * 4.5f) * 0.45f : 0f;
+                float body = thump + mid * crunch * 1.5f + low * Mathf.Exp(-t * 5f) * 1.6f + sheet + glass;
+                return (float)Math.Tanh(body * 1.3f) * 0.92f * Mathf.Clamp01((1.3f - t) * 8f);
+            });
+        }
 
         /// <summary>Cristal que se rompe (botella).</summary>
         public static AudioClip Glass() => Make("Cristal", 0.5f, 21, (t, n) =>
@@ -346,14 +419,14 @@ namespace GTAChiraq
 
         public static GunshotSound For(string id) => id switch
         {
-            ItemCatalog.Revolver => new GunshotSound(101, 0.6f, 1f, 11f, 62f, 14f, 0.9f, 0.12f),
-            ItemCatalog.AkPistol => new GunshotSound(102, 0.55f, 1f, 13f, 55f, 16f, 0.95f, 0.14f),
-            ItemCatalog.Shotgun => new GunshotSound(103, 0.7f, 1f, 8f, 48f, 10f, 1f, 0.16f),
-            ItemCatalog.CheapSmg => new GunshotSound(104, 0.25f, 0.85f, 26f, 120f, 30f, 0.55f, 0.05f),
-            ItemCatalog.MachinePistol => new GunshotSound(105, 0.2f, 0.8f, 32f, 140f, 36f, 0.45f, 0.04f),
-            ItemCatalog.AutoPistol => new GunshotSound(106, 0.28f, 0.85f, 22f, 105f, 26f, 0.6f, 0.06f),
-            ItemCatalog.Smg => new GunshotSound(107, 0.3f, 0.85f, 20f, 95f, 24f, 0.6f, 0.06f),
-            _ => new GunshotSound(1, 0.4f, 0.9f, 16f, 85f, 22f, 0.7f, 0.08f), // pistola de 9 mm
+            ItemCatalog.Revolver => new GunshotSound(101, 1.1f, 1f, 11f, 62f, 9f, 0.95f, 0.16f),
+            ItemCatalog.AkPistol => new GunshotSound(102, 1f, 1f, 13f, 55f, 10f, 1f, 0.17f),
+            ItemCatalog.Shotgun => new GunshotSound(103, 1.3f, 1f, 8f, 48f, 7f, 1.1f, 0.2f),
+            ItemCatalog.CheapSmg => new GunshotSound(104, 0.5f, 0.85f, 26f, 110f, 20f, 0.7f, 0.08f),
+            ItemCatalog.MachinePistol => new GunshotSound(105, 0.45f, 0.8f, 32f, 125f, 24f, 0.6f, 0.07f),
+            ItemCatalog.AutoPistol => new GunshotSound(106, 0.55f, 0.85f, 22f, 98f, 17f, 0.75f, 0.09f),
+            ItemCatalog.Smg => new GunshotSound(107, 0.55f, 0.85f, 20f, 88f, 16f, 0.75f, 0.09f),
+            _ => new GunshotSound(1, 0.8f, 0.9f, 16f, 80f, 14f, 0.85f, 0.12f), // pistola de 9 mm
         };
     }
 }

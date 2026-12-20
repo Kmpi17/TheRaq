@@ -23,6 +23,9 @@ namespace GTAChiraq
         [Tooltip("x de los pasos a nivel, para pitar antes de cada uno.")]
         [SerializeField] float[] crossings = new float[0];
 
+        /// <summary>Hasta dónde se oye la bocina (m): el polígono y poco más, no los barrios del norte.</summary>
+        public const float HornRange = 180f;
+
         Rigidbody body;
         AudioSource horn;
         FreightRun run;
@@ -49,12 +52,14 @@ namespace GTAChiraq
             body = GetComponent<Rigidbody>();
             body.isKinematic = true;
             body.interpolation = RigidbodyInterpolation.Interpolate;
-            horn = gameObject.AddComponent<AudioSource>();
+            // La bocina va en la locomotora de cabeza: el tren mira siempre hacia donde va.
+            var cab = new GameObject("Bocina");
+            cab.transform.SetParent(transform, false);
+            cab.transform.localPosition = new Vector3(0f, 4f, length / 2f);
+            horn = cab.AddComponent<AudioSource>();
             horn.clip = ProceduralSfx.TrainHorn();
-            horn.spatialBlend = 1f;
-            horn.minDistance = 25f;
-            horn.maxDistance = 400f;
-            horn.rolloffMode = AudioRolloffMode.Linear;
+            SpatialSound.Apply(horn, 20f, HornRange);
+            horn.dopplerLevel = 0f;
             horn.playOnAwake = false;
             honked = new bool[crossings.Length];
             run = FreightRun.Waiting(firstWait, fromX, toX, length);

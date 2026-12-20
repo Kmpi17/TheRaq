@@ -25,9 +25,9 @@ Petición del usuario (2026-11-17): «cuesta mucho girar». El coche lleva ayuda
 
 ## Sonido
 Todo con `ProceduralSfx` (generado en código), en `AudioSource` 3D del coche:
-- **Motor** (`EngineLoop`): arranca al subir el conductor y se apaga al bajar; el tono sigue el régimen de una caja automática de 4 marchas (`VehicleMath.EngineRpm`, cambia cada 9 m/s) y el volumen, el acelerador.
+- **Motor** (`EngineLoop`): arranca al subir el conductor y se apaga al bajar; el tono sigue el régimen de una caja automática de 4 marchas (`VehicleMath.EngineRpm`, cambia cada 9 m/s) y el volumen, el acelerador; los dos cambian poco a poco, sin saltos de tono al cambiar de marcha (2026-12-20).
 - **Derrape** (`SkidLoop`): según lo que patinan las ruedas (`Slip`, de `WheelHit`).
-- **Golpes** (`Crash`): al chocar a más de 2.5 m/s, más fuerte cuanto más rápido.
+- **Golpes** (`Crash(fuerte, variante)`): al chocar a más de 2.5 m/s, más fuerte cuanto más rápido; desde 7 m/s suena a choque (chapa y cristales) y por debajo, a toque. Hasta el 2026-12-20 ni los golpes ni el portazo se oían: su fuente se creaba con volumen 0.
 - **Puertas** (`CarDoor`) al subir y bajar, y **claxon** (`HornLoop`) mientras se mantiene **H** (`GameInput.Horn`).
 - Los coches del tráfico llevan su propio motor, más bajo y solo de cerca (`TrafficCar`).
 

@@ -94,9 +94,7 @@ namespace GTAChiraq
             if (!hornClip) hornClip = ProceduralSfx.Horn();
             horn = gameObject.AddComponent<AudioSource>();
             horn.clip = hornClip;
-            horn.spatialBlend = 1f;
-            horn.minDistance = 6f;
-            horn.maxDistance = 70f;
+            SpatialSound.Apply(horn, 6f, 70f);
             horn.playOnAwake = false;
 
             // Motor: el mismo bucle que el coche del jugador, bajo y solo de cerca (el autobús, más grave).

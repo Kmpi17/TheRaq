@@ -64,8 +64,9 @@ namespace GTAChiraq
         bool handbrakeNow;
 
         AudioSource engine, skid, impacts, horn;
-        static AudioClip engineClip, skidClip, crashClip, hornClip, doorClip;
-        float engineLevel, lastImpact;
+        static AudioClip engineClip, skidClip, hornClip, doorClip;
+        float engineLevel, engineRpm, engineLoad, lastImpact;
+        int crashVariant;
 
         /// <summary>Todos los coches activos, para buscar el más cercano sin recorrer la escena.</summary>
         public static readonly System.Collections.Generic.List<VehicleController> All = new();
@@ -389,14 +390,17 @@ namespace GTAChiraq
         const float RunOverSpeedKept = 0.93f;
         CarDamage damage;
 
+        /// <summary>Desde aquí (m/s) el golpe suena a choque de verdad, con chapa y cristales; por debajo, a toque.</summary>
+        const float HardCrashSpeed = 7f;
+
         void Impact(float speed)
         {
             if (speed < 2.5f || !impacts || Time.time - lastImpact < 0.15f) return;
             lastImpact = Time.time;
             // Conduciendo tú: la cámara se sacude con el golpe (2026-11-30).
             if (HasDriver && !autoInput) ThirdPersonCamera.Shake(Mathf.Clamp01((speed - 2.5f) / 14f));
-            impacts.pitch = UnityEngine.Random.Range(0.85f, 1.1f);
-            impacts.PlayOneShot(crashClip, Mathf.Clamp01(speed / 14f));
+            impacts.pitch = UnityEngine.Random.Range(0.9f, 1.08f);
+            impacts.PlayOneShot(ProceduralSfx.Crash(speed > HardCrashSpeed, crashVariant++), Mathf.Lerp(0.4f, 1f, (speed - 2.5f) / 11.5f));
         }
 
         // ---------- Sonido ----------
@@ -407,13 +411,13 @@ namespace GTAChiraq
             {
                 engineClip = ProceduralSfx.EngineLoop();
                 skidClip = ProceduralSfx.SkidLoop();
-                crashClip = ProceduralSfx.Crash();
                 hornClip = ProceduralSfx.HornLoop();
                 doorClip = ProceduralSfx.CarDoor();
             }
             engine = Source(engineClip, loop: true, minDistance: 4f, maxDistance: 60f);
             skid = Source(skidClip, loop: true, minDistance: 4f, maxDistance: 50f);
             impacts = Source(null, loop: false, minDistance: 5f, maxDistance: 70f);
+            impacts.volume = 1f; // golpes y portazo: el volumen va en cada PlayOneShot
             horn = Source(hornClip, loop: true, minDistance: 6f, maxDistance: 90f);
         }
 
@@ -455,8 +459,11 @@ namespace GTAChiraq
             {
                 if (!engine.isPlaying) engine.Play();
                 float rpm = VehicleMath.EngineRpm(ForwardSpeed, throttleNow, 4, 9f, out _);
-                engine.pitch = Mathf.Lerp(0.55f, 2.1f, rpm);
-                engine.volume = engineLevel * (0.22f + 0.3f * Mathf.Abs(throttleNow) + 0.1f * rpm);
+                // El régimen y la carga cambian poco a poco: sin saltos de tono al cambiar de marcha o tocar el acelerador.
+                engineRpm = Mathf.MoveTowards(engineRpm, rpm, dt * (rpm < engineRpm ? 2.8f : 1.4f));
+                engineLoad = Mathf.MoveTowards(engineLoad, Mathf.Abs(throttleNow), dt * 3f);
+                engine.pitch = Mathf.Lerp(0.5f, 1.6f, engineRpm);
+                engine.volume = engineLevel * (0.28f + 0.27f * engineLoad + 0.1f * engineRpm);
             }
             else if (engine.isPlaying) engine.Stop();
 

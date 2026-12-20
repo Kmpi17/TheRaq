@@ -39,9 +39,12 @@ Semáforos de un cruce de las calles grandes. El tráfico (`Scripts/Traffic/`) l
 **Limitaciones:** los coches del tráfico paran en rojo, pero los NPC no esperan a cruzar; el ciclo va con `Time.time` (no con la hora del juego).
 
 ## `FreightTrain` y `FreightRun`
-Tren de mercancías del polígono del sur (lo crea `PrototypeSceneBuilder.Freight.cs`). Cruza de un borde del mundo al otro por la vía norte (`Configure(from, to, z, y, largo, velocidad, xDeLosPasos)`), espera fuera del mundo 45–120 s y vuelve en sentido contrario (lleva una locomotora en cada punta). Pita (largo, largo, corto, largo: `ProceduralSfx.TrainHorn`) a 90 m de cada paso a nivel. Es cinemático, con una caja de colisión en la capa `Vehiculo`, así que el tráfico frena ante él.
+Tren de mercancías del polígono del sur (lo crea `PrototypeSceneBuilder.Freight.cs`). Cruza de un borde del mundo al otro por la vía norte (`Configure(from, to, z, y, largo, velocidad, xDeLosPasos)`), espera fuera del mundo 45–120 s y vuelve en sentido contrario (lleva una locomotora en cada punta). Pita (largo, largo, corto, largo: `ProceduralSfx.TrainHorn`) a 90 m de cada paso a nivel, desde la locomotora de cabeza; se oye hasta 180 m (`HornRange`). Es cinemático, con una caja de colisión en la capa `Vehiculo`, así que el tráfico frena ante él.
 
 `FreightRun` es la lógica pura: `Waiting`, `Step` (espera, sale desde el extremo contrario, avanza y se para al salir entero) y `Blocks(run, largo, x, aviso, margen)`: si el paso de `x` tiene que estar cerrado (la cabeza a menos de `aviso` m o el tren encima, hasta que la cola lo deja `margen` m atrás). Se testea en `Tests/EditMode/FreightRunTests.cs`.
+
+## `SpatialSound` (hasta dónde se oye algo)
+`SpatialSound.Apply(fuente, min, max)` pone una `AudioSource` en 3D con una caída natural que **llega a cero** en `max`. Todo sonido nuevo del mundo lo usa: la caída por defecto de Unity se queda sonando flojo en todo el mapa pasado `maxDistance` (así se colaban la campana del paso a nivel, los cláxones, las alarmas y los tiros lejanos, 2026-12-20). Tests en `Tests/EditMode/SoundTests.cs`.
 
 ## `LevelCrossing`
 Paso a nivel que funciona. Pregunta a los trenes (`FreightTrain.Approaching`, 85 m de aviso): cerrado, las luces parpadean alternas, suena la campana (`ProceduralSfx.CrossingBell`) y a los 2.5 s las barreras bajan en 5 s. Cuando la cola pasa 6 m, suben. El tráfico mira `Closed` en los tramos que cruzan la vía; `ArmLowered` sirve para los tests.

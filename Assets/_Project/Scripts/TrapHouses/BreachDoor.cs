@@ -78,7 +78,7 @@ namespace GTAChiraq
         {
             if (Broken) return;
             kicks++;
-            thud ??= ProceduralSfx.Crash();
+            thud ??= ProceduralSfx.Crash(false, 0);
             breakClip ??= ProceduralSfx.WoodBreak();
             AudioSource.PlayClipAtPoint(thud, transform.position, 1f);
             ThirdPersonCamera.Shake(kicks >= kicksNeeded ? 0.6f : 0.3f);

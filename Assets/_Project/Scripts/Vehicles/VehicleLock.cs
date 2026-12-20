@@ -77,9 +77,7 @@ namespace GTAChiraq
             if (!audioSource)
             {
                 audioSource = gameObject.AddComponent<AudioSource>();
-                audioSource.spatialBlend = 1f;
-                audioSource.minDistance = 4f;
-                audioSource.maxDistance = 60f;
+                SpatialSound.Apply(audioSource, 4f, 60f);
                 audioSource.playOnAwake = false;
             }
             if (loop)

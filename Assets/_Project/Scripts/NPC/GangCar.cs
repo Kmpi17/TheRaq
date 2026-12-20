@@ -56,9 +56,7 @@ namespace GTAChiraq
             // Que no se pueda robar con F mientras lo llevan ellos (la copia trae la cerradura del aparcado).
             if (TryGetComponent<VehicleLock>(out var carLock)) carLock.enabled = false;
             gunAudio = gameObject.AddComponent<AudioSource>();
-            gunAudio.spatialBlend = 1f;
-            gunAudio.minDistance = 6f;
-            gunAudio.maxDistance = 120f;
+            SpatialSound.Apply(gunAudio, 8f, 150f);
             shotClip ??= ProceduralSfx.Gunshot();
             cam = Camera.main;
         }

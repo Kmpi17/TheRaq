@@ -52,9 +52,7 @@ namespace GTAChiraq
             bell = source.AddComponent<AudioSource>();
             bell.clip = bellClip;
             bell.loop = true;
-            bell.spatialBlend = 1f;
-            bell.minDistance = 8f;
-            bell.maxDistance = 90f;
+            SpatialSound.Apply(bell, 8f, 90f);
             bell.playOnAwake = false;
             Apply(false, 0f);
         }
